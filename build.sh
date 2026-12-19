@@ -1,7 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# One command per platform (README.md "Building"):
+# One command per platform (see README.md and docs/development.md):
 #
+#   ./build.sh switch                 both games for Nintendo Switch (Docker):   build/switch-docker/*.nro
 #   ./build.sh mac                    Red Alert 2 for the Mac:                   build/mac/RA2.app
 #   ./build.sh mac-one                Red Alert 2 + Yuri's Revenge for the Mac:  build/mac/RA2YR.app
 #   ./build.sh ios [simulator|device] the iPhone/iPad app, both games:           build/ios-<platform>/RA2YR.app
@@ -13,17 +14,17 @@
 #   ./build.sh linux-one              both games for Linux (x86_64):             build/linux-one/ra2yr-native
 #   ./build.sh all                    mac, mac-one, ios simulator, windows, yr-windows and windows-one in turn
 #
-# Each configures its own build folder (Release), builds the game, packages it and prints the result's path.
-# Rerunning only rebuilds what changed. Extra arguments after the platform go to CMake's configure step;
-# RA2_BUILD_DIR picks another build folder. Nothing is downloaded or installed, and no game file is read or
-# bundled: the apps ask for the player's installed game at run time.
-#
+# RA2_BUILD_DIR picks another output folder. No game files are needed or bundled.
+# Switch uses Docker with BuildKit and Linux containers. Docker downloads the toolchain on the first
+# build. Extra arguments go to docker build, for example ./build.sh switch --build-arg JOBS=4.
+# Other targets use local tools and pass extra arguments to CMake's configure step.
+
 # The Windows targets (windows, yr-windows, windows-one) also run on a Windows PC under Git Bash or MSYS2, with
 # llvm-mingw's Windows release (llvm-mingw-20261020-ucrt-x86_64) and the SDL source named by RA2_LLVM_MINGW and
-# RA2_SDL_SOURCE, and CMake, Ninja and Python 3 on PATH (README "Building on a Windows PC").
+# RA2_SDL_SOURCE, and CMake, Ninja and Python 3 on PATH (docs/development.md "Building on a Windows PC").
 #
-# Prerequisites: a Mac on Apple silicon; Xcode (the command line tools are enough for mac), CMake 3.24+, Ninja,
-# Python 3 (brew install cmake ninja); for every build the
+# Builds on macOS need a Mac on Apple silicon, Xcode (the command line tools are enough for mac),
+# CMake 3.24+, Ninja, Python 3 (brew install cmake ninja) and the
 # llvm-mingw 20261020 macOS release extracted (its Win32 headers are read at build time, never copied):
 # RA2_LLVM_MINGW=<folder>, or extracted under toolchains/; the SDL 3.4.2 source: RA2_SDL_SOURCE=<folder>,
 # or toolchains/SDL3-3.4.2.tar.gz (SHA-256 checked) or an extracted toolchains/SDL3-3.4.2/ (the Mac builds: RA2_MAC_MIN,
@@ -41,6 +42,10 @@ SDL_SHA256=ef39a2e3f9a8a78296c40da701967dd1b0d0d6e267e483863ce70f8a03b4050c
 
 die() { echo "build.sh: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 not found: $2"; }
+
+usage() {
+  sed -n '3,/^$/s/^# \{0,1\}//p' "$root/build.sh"
+}
 
 windows_host() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; esac; return 1; }
 
@@ -109,8 +114,20 @@ mac_sdl_options() {
 
 # The combined app's launcher assets (lane P106: fonts and stb_truetype.h) are vendored (vendor/launcher-assets);
 # RA2_LAUNCHER_ASSETS may name another folder with the same pinned files (yr/combined.cmake checks them).
-launcher_opts=()
-if [[ -n "${RA2_LAUNCHER_ASSETS:-}" ]]; then launcher_opts=(-DRA2_LAUNCHER_ASSETS="$(native_dir "$RA2_LAUNCHER_ASSETS")"); fi
+launcher_options() {
+  launcher_opts=()
+  if [[ -n "${RA2_LAUNCHER_ASSETS:-}" ]]; then
+    launcher_opts=(-DRA2_LAUNCHER_ASSETS="$(native_dir "$RA2_LAUNCHER_ASSETS")")
+  fi
+}
+
+build_switch() {
+  need docker "install Docker with BuildKit and Linux containers enabled"
+  local b="${RA2_BUILD_DIR:-build/switch-docker}"
+  docker build --platform linux/amd64 -f Dockerfile.switch -o "$b" "$@" .
+  [[ -s "$b/ra2-native.nro" && -s "$b/yr-native.nro" ]] || die "expected both Switch NROs in $b"
+  echo "Built: $b/ra2-native.nro and $b/yr-native.nro"
+}
 
 build_mac() {
   common_checks
@@ -127,6 +144,7 @@ build_mac_one() {
   # Both games (yr/combined.cmake): the thin host ra2yr-native with the engine bundles ra2-engine.so (Red Alert 2 from
   # the rebuild) and yr-engine.so (Yuri's Revenge from vendor/ra2-decomp), packaged as RA2YR.app.
   common_checks
+  local launcher_opts; launcher_options
   local sdl_opts; mac_sdl_options
   local mingw; mingw=$(llvm_mingw)
   local b="${RA2_BUILD_DIR:-build/mac}"
@@ -139,6 +157,7 @@ build_mac_one() {
 
 build_ios() {
   common_checks
+  local launcher_opts; launcher_options
   local platform="${1:-simulator}"
   if [[ $# -gt 0 ]]; then shift; fi
   # The default: both games in one executable (yr/combined.cmake ra2yr-one, RA2YR.app); --ra2: Red Alert 2 alone.
@@ -188,6 +207,7 @@ build_ios() {
 # own folder (one SDL3.dll shared by the thin host and the two engine DLLs).
 windows_configure() {   # <build folder> <mingw> [CMake options]
   local b="$1" mingw="$2"; shift 2
+  local launcher_opts; launcher_options
   local sdl; sdl=$(sdl_source)
   if windows_host; then
     # The build's tools run llvm-mingw's clang++, llvm-nm and llvm-cxxfilt (tools/host_tools.py) from its bin.
@@ -278,6 +298,8 @@ build_linux_one() {
 what="${1:-}"
 if [[ $# -gt 0 ]]; then shift; fi
 case "$what" in
+  -h|--help) usage ;;
+  switch) build_switch "$@" ;;
   mac) build_mac "$@" ;;
   mac-one) build_mac_one "$@" ;;
   windows) build_windows "$@" ;;
@@ -287,5 +309,5 @@ case "$what" in
   linux-one) build_linux_one "$@" ;;
   all) build_mac; build_mac_one; build_ios simulator; build_windows; build_yr_windows; build_windows_one ;;
   ios) build_ios "$@" ;;
-  *) sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64 ;;
+  *) usage >&2; exit 64 ;;
 esac

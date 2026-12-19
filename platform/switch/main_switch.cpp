@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Nintendo Switch entry point for Red Alert 2 (redalert2-modern).
+// Nintendo Switch entry point for Red Alert 2 and Yuri's Revenge.
 #include "host_switch.hpp"
 #include "ra2port/win32_port.hpp"
 
@@ -36,6 +36,15 @@ void ra2_native_original_records();
 
 namespace {
 
+constexpr char kGameDir[] = "sdmc:/switch/redalert2";
+#ifdef RA2_NATIVE_YR
+constexpr char kGameName[] = "Yuri's Revenge";
+constexpr char kGameFiles[] = "game.exe, ra2.mix, gamemd.exe and ra2md.mix";
+#else
+constexpr char kGameName[] = "Red Alert 2";
+constexpr char kGameFiles[] = "game.exe and ra2.mix";
+#endif
+
 bool file_exists(const char *path)
 {
     struct stat st;
@@ -62,7 +71,7 @@ bool dir_has_ra2(const char *dir)
 const char *find_game_dir()
 {
     static const char *const kCandidates[] = {
-        "sdmc:/switch/redalert2",
+        kGameDir,
         "sdmc:/switch/ra2",
         "sdmc:/ra2",
         "sdmc:/games/ra2",
@@ -78,12 +87,10 @@ void show_missing_files_screen()
 {
     consoleInit(nullptr);
     printf("\n\n");
-    printf("  Red Alert 2 NX (redalert2-modern / deko3d)\n");
-    printf("  ==========================================\n\n");
-    printf("  Game files not found!\n\n");
-    printf("  Please copy your Red Alert 2 (1.006 / Steam) installation\n");
-    printf("  (including ra2.mix and game.exe) to:\n\n");
-    printf("      sdmc:/switch/redalert2/\n\n");
+    printf("  %s game files not found.\n\n", kGameName);
+    printf("  Copy the contents of your PC game folder to\n\n");
+    printf("      %s/\n\n", kGameDir);
+    printf("  Check that this folder contains %s.\n\n", kGameFiles);
     printf("  Press + (Plus) to exit.\n");
     consoleUpdate(nullptr);
 
@@ -154,8 +161,9 @@ int main(int argc, char **argv)
 
     const char *data_dir = find_game_dir();
     if (!data_dir) {
-        fprintf(stderr, "ra2-switch: no RA2 game files found in sdmc:/switch/redalert2/\n");
-        svcOutputDebugString("ra2-switch: game files NOT found\n", 34);
+        fprintf(stderr, "%s game files not found. Check %s in %s/\n", kGameName, kGameFiles, kGameDir);
+        constexpr char message[] = "ra2-switch: game files NOT found\n";
+        svcOutputDebugString(message, sizeof(message) - 1);
         show_missing_files_screen();
         socketExit();
         return 0;

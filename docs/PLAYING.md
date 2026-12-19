@@ -2,6 +2,8 @@
 
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
+**Nintendo Switch** users can check their PC game files in [section 1](#1-get-a-supported-copy-of-the-game), then follow the [Switch installation steps](../README.md#install-on-switch). The desktop and mobile instructions below cover the upstream ports.
+
 RA2 runs Red Alert 2 and Yuri's Revenge natively on the Mac, on Windows and on iPhone/iPad, and (built from source)
 on Linux. On Linux, the Windows build also runs under Wine (section 7). RA2 includes no game data. It reads the
 files of a copy of the game you own. This guide covers getting a supported copy, pointing RA2 at it on each platform,

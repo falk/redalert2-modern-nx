@@ -118,6 +118,7 @@ def compile_pack(args, archive, convert, RaMix):
 
 
 def write_pack(output, frames, convert):
+    output.parent.mkdir(parents=True, exist_ok=True)
     entries = {}
     tmp = output.with_suffix('.partial')
     with tempfile.TemporaryFile(dir=output.parent) as body:
@@ -148,21 +149,12 @@ def write_pack(output, frames, convert):
     tmp.replace(output)
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('game', type=Path)
-    parser.add_argument('archive', type=Path)
-    parser.add_argument('output', type=Path)
-    parser.add_argument('--ramix', type=Path, help="directory containing OpenCNC3D's ramix.py")
-    parser.add_argument('--hd2d', action='store_true', help='Import a VERA HD-2D art ZIP instead of a v1 ZIP')
-    args = parser.parse_args()
-    if args.archive.resolve() == args.output.resolve():
-        parser.error('Choose an output path separate from the source ZIP')
+def load_mix_reader(parser, directory):
     # Also support a sibling OpenCNC3D checkout and readers installed on PYTHONPATH.
-    reader = args.ramix or Path(__file__).resolve().parents[2] / 'OpenCNC3D/tools/ra3d'
+    reader = directory or Path(__file__).resolve().parents[2] / 'OpenCNC3D/tools/ra3d'
     if (reader / 'ramix.py').is_file():
         sys.path.insert(0, str(reader))
-    elif args.ramix:
+    elif directory:
         parser.error(f'No ramix.py in {reader}')
     try:
         from ramix import RaMix
@@ -170,13 +162,32 @@ if __name__ == '__main__':
         if e.name != 'ramix':
             raise
         parser.error("Pass --ramix with the directory containing OpenCNC3D's ramix.py")
+    return RaMix
+
+
+def build_converter(work):
+    lib = Path(work)/'convert.so'
+    subprocess.run(['c++', '-O3', '-std=c++17', '-fPIC', '-shared',
+                    Path(__file__).with_name('switch_asset_pixels.cpp'), '-lpng', '-o', lib], check=True)
+    return ctypes.CDLL(str(lib))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('game', type=Path, help='folder containing ra2.mix and optionally ra2md.mix')
+    parser.add_argument('archive', type=Path)
+    parser.add_argument('output', type=Path, help='destination .r2hd file (replaced on success)')
+    parser.add_argument('--ramix', type=Path, help="directory containing OpenCNC3D's ramix.py")
+    parser.add_argument('--hd2d', action='store_true', help='Import a VERA HD-2D art ZIP instead of a v1 ZIP')
+    args = parser.parse_args()
+    if args.archive.resolve() == args.output.resolve():
+        parser.error('Choose an output path separate from the source ZIP')
+    RaMix = load_mix_reader(parser, args.ramix)
     with tempfile.TemporaryDirectory() as work, zipfile.ZipFile(args.archive) as archive:
-        lib = Path(work)/'convert.so'
-        subprocess.run(['c++','-O3','-std=c++17','-fPIC','-shared',str(Path(__file__).with_name(
-            'switch_asset_pixels.cpp')),'-lpng','-o',str(lib)], check=True)
-        converter = ctypes.CDLL(str(lib))
+        converter = build_converter(work)
         if args.hd2d:
             from switch_hd2d import import_hd2d
             import_hd2d(args, archive, converter, write_pack, shape, RaMix)
         else:
             compile_pack(args, archive, converter.convert_frame, RaMix)
+    print('Wrote', args.output)

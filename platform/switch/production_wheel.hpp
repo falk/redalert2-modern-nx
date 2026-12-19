@@ -321,7 +321,7 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
     const bool root = w.layer == Wheel::Categories;
     const bool command = w.layer == Wheel::Commands;
     static constexpr const char *actions[] = {"SCREEN", "ARMY", "BASE", "REPAIR", "SELL", "GUARD", "SCATTER", "SLOW"};
-    static constexpr const char *help[] = {"ON SCREEN", "ALL UNITS", "FIND BASE", "REPAIR MODE",
+    static constexpr const char *help[] = {"ON SCREEN", "COMBAT UNITS", "FIND BASE", "REPAIR MODE",
                                            "SELL MODE", "GUARD AREA", "SCATTER", "SLOW MOTION"};
     int count = w.size();
     if (!count)

@@ -1,15 +1,18 @@
 # Development guide
 
-[Switch quick start](../README.md) · [Local Switch build](#switch-with-a-local-toolchain) · [Other platforms](#building) · [Checks](#checks) · [History](#history)
+[Switch quick start](../README.md) · [Local Switch build](#switch-with-a-local-toolchain) · [All platforms](#building) · [Checks](#checks) · [History](#history)
 
 Run all commands from the repository root. See [Playing RA2](PLAYING.md) for the desktop and mobile
 apps or [Installing on iOS](INSTALL-iOS.md) for device setup.
 
-## Switch with a local toolchain
+## Switch builds
 
-The Switch port uses libnx for controllers and audio, and deko3d for rendering. The
-[Docker build](../README.md#build-with-docker) supplies the tools automatically. To reduce parallel
-compilation from eight jobs to four, add `--build-arg JOBS=4` before the final `.` in the Docker command.
+The [Docker build](../README.md#build-with-docker) packages both games in Release mode.
+`./build.sh switch` exports the NROs to `build/switch-docker/`. Set `RA2_BUILD_DIR` to choose another
+output folder. The script passes extra arguments to Docker. For example, run
+`./build.sh switch --build-arg JOBS=4` to use four compiler jobs instead of eight.
+
+### Switch with a local toolchain
 
 On Linux, install CMake 3.24+, Ninja, Python 3, Clang with AArch64 and x86 targets, and devkitPro's Switch tools
 (devkitA64, libnx, deko3d, uam, switch-tools and switch-zlib). Set `DEVKITPRO` if installed outside
@@ -24,10 +27,12 @@ cmake -S . -B build/switch -G Ninja \
 cmake --build build/switch --target ra2-native-nro yr-native-nro
 ```
 
-Both NROs land in `build/switch/`. Use that directory in place of `build/switch-docker/` in the
+The local build writes `ra2-native.nro` and `yr-native.nro` to `build/switch/`.
+Use that directory in place of `build/switch-docker/` in the
 [installation steps](../README.md#install-on-switch).
 
-Release builds keep diagnostics on nxlink by default. Debug and Profile builds enable SD logging.
+Default builds and Release packages keep diagnostics on nxlink. To enable SD logging, configure a
+local build with `-DCMAKE_BUILD_TYPE=Debug` or `-DCMAKE_BUILD_TYPE=Profile`.
 See the [Switch guide](switch-controls.md) for [controller tests](switch-controls.md#replaying-the-controls-locally)
 and [performance diagnostics](switch-controls.md#ra2-combat-performance-test).
 
@@ -38,7 +43,7 @@ and [performance diagnostics](switch-controls.md#ra2-combat-performance-test).
 | `vendor/ra2-rebuild/` | the rebuild's `src/` and `include/` at a pinned commit of redalert2-decomp, unchanged, with its `LICENSE.md`, `adopted.csv` (per-file origin), `symbols.tsv` (names and addresses) and `PIN` (commit and SHA-256 of every file) |
 | `ra2/` | the Red Alert 2 build on that tree: the generator (`tools/ra2_units.py`), the clang fixups (`fixups.json`, each with its VC6 meaning), native glue for what the rebuild carries neither exact nor as a draft (`glue/`), data binding, the checks (`tests/`) and `ra2.cmake` |
 | `port/` | the platform seams: Win32, DirectDraw, DirectSound, Winsock, OLE and the VC6 C runtime the game imports, on POSIX and SDL3 |
-| `platform/switch/` | Native Switch host, controller input, audio, graphics and artwork loader |
+| `platform/switch/` | Native Switch host, libnx controller input and audio, deko3d renderer and HD artwork loader |
 | `platform/` | the SDL host (window, input, touch, the first-run setup, the combined app's launcher `platform/sdl/launcher.cpp`, the Enhancements page); `platform/win` is the Windows host (built by `./build.sh windows`, `yr-windows` and `windows-one`; played on Windows 10/11) |
 | `vendor/launcher-assets/` | the combined app's launcher fonts (Oxanium, IBM Plex; SIL OFL 1.1, their licences beside them) and `stb_truetype.h`, unchanged, with a `PIN` (upstream URLs at pinned commits, the SHA-256 of every file; `tools/fetch_launcher_assets.sh`) |
 | `vendor/ra2-decomp/`, `vendor/tibsun/` | the Yuri's Revenge tree (gibbo101/ra2-decomp) and the TibSun headers it falls back on, at pinned commits, unchanged, each with its `PIN` (`tools/update_yr_vendor.sh`) |
@@ -58,10 +63,11 @@ files and the `__rb_init_func` section): it means "built from the rebuild tree".
 
 ## Building
 
-Use `build.sh` on a Mac with Apple silicon for Apple platforms and Windows cross-builds. For Linux, see the [Linux port notes](linux-port-notes.md).
+Run `./build.sh --help` for the target list. Switch uses Docker. For Apple platforms and Windows cross-builds, use a Mac with Apple silicon. For Linux, see the [Linux port notes](linux-port-notes.md).
 
 | Command | Result |
 | --- | --- |
+| `./build.sh switch` | Docker builds `ra2-native.nro` and `yr-native.nro` in `build/switch-docker/` |
 | `./build.sh mac` | `build/mac/RA2.app`: Red Alert 2 for the Mac |
 | `./build.sh ios simulator` | `build/ios-simulator/RA2YR.app`: the iPhone/iPad app, both games in one executable, for the Simulator (home-screen name "RA2"; bundle id `io.github.ra2native.RA2`, the old app's, so its saves, settings and imported files carry over; `-DRA2_ONE_BUNDLE_ID=` names another). `./build.sh ios simulator --ra2`: Red Alert 2 alone, `RA2.app` (bundle id `io.github.ra2native.RA2Single`) |
 | `RA2_IOS_TEAM=<team id> ./build.sh ios device` | `build/ios-device/RA2YR.app`, signed for your devices |
@@ -78,7 +84,9 @@ and a two-player LAN game, and save and load games. Red Alert 2 saves have gone 
 and Windows builds, and Yuri's Revenge saves between Linux and the Mac. Some Yuri's Revenge checks still fail on
 Linux; `docs/linux-port-notes.md` lists them.
 
-Prerequisites (the script downloads and installs nothing):
+### Desktop and mobile prerequisites
+
+These targets use locally installed tools.
 
 - Xcode (for iOS; the command line tools are enough for the Mac), CMake 3.24 or later, Ninja and Python 3
   (`brew install cmake ninja`).
@@ -180,6 +188,9 @@ Yuri's Revenge installed. `python3 tools/check_tree.py --game-exe <your game.exe
 sampled portions of the executable’s code and resources.
 
 ## History
+
+This Switch fork builds on [meastes/redalert2-modern](https://github.com/meastes/redalert2-modern).
+The following history describes the upstream project.
 
 The port began on 2026-11-23 as a trial on redalert2-decomp's `ports-on-rebuild` branch (lanes P1 to
 P11): the native ports moved from the decompilation's `src/` tree onto its rebuild tree, checked frame for frame

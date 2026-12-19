@@ -1,8 +1,10 @@
-# Switch controls
+# Switch controls and graphics
 
-Switch input is controller-only. The right stick aims, the left stick moves the camera, ZR selects and ZL gives orders. Press A on the battlefield to select your entire army. In menus either stick moves the pointer and both ZR and A click.
+[Install on Switch](../README.md#install-on-switch) · [Battlefield](#battlefield) · [Production](#production) · [Graphics](#graphics) · [HD artwork](#hd-artwork)
 
-Both sticks use a circular 16% dead zone. Tilt a little for small adjustments or push to the rim for full speed in any direction. In menus, the stick tilted farther controls the pointer.
+Use a controller to play. On the battlefield, aim with the right stick, pan with the left stick, select with ZR and give orders with ZL. Press A to select all combat units. In menus, either stick moves the pointer and ZR or A clicks.
+
+L3 and R3 mean pressing the left and right sticks respectively. Both sticks use a circular 16% dead zone. Tilt a little for small adjustments or push to the rim for full speed in any direction. In menus, the stick tilted farther controls the pointer.
 
 ## First skirmish
 
@@ -22,7 +24,7 @@ Both sticks use a circular 16% dead zone. Tilt a little for small adjustments or
 | Select combat units across the whole map | Press A once |
 | Move, attack, enter or harvest | Aim and tap ZL |
 | Attack-move | Hold ZL for 0.3 seconds, aim, release to issue the order. B cancels while aiming |
-| Deselect or stop | Tap B to clear selection, hold B to stop |
+| Deselect or stop | Tap B to clear the selection or hold B for 0.3 seconds to stop |
 | Deploy or undeploy | X |
 | Pick up the most recently completed building | Y, even while units are selected |
 | Place a building or confirm a target | ZR or A |
@@ -30,9 +32,9 @@ Both sticks use a circular 16% dead zone. Tilt a little for small adjustments or
 | Save, recall or center a control group | Hold a D-pad direction for 0.45 seconds to assign, tap to recall, double-tap to center |
 | Select combat units in view | Hold Minus, choose Screen and press ZR or A |
 | Find base, repair, sell, guard, scatter or toggle tactical slow motion | Hold Minus, choose a command and press ZR or A |
-| Fine aim or toggle center lock | Hold the right stick button while moving the free cursor for precision. Double-click with the stick centered to switch aiming mode |
-| Fast pan or jump to last alert | Hold the left stick button while panning or tap it while stationary |
-| Zoom in or out | Hold the left stick button and tap X or Y |
+| Fine aim or toggle center lock | Hold R3 for precision. Double-click R3 with the stick centered to switch aiming modes |
+| Fast pan or jump to last alert | Hold L3 while panning or tap it while stationary |
+| Zoom in or out | L3 + X zooms in. L3 + Y zooms out |
 | Game menu | Plus |
 
 A uses the same combat-unit rules as **Army** on the command wheel. It works even with the pointer over the sidebar. Use ZR to click a sidebar icon. If there are no eligible units, your current selection stays intact.
@@ -41,7 +43,7 @@ D-pad groups run clockwise from Up (1), Right (2), Down (3) and Left (4). Empty 
 
 ## Command wheel
 
-Hold Minus to open the wheel immediately. Aim with either stick or step through commands with the D-pad. Press ZR or A while holding Minus to confirm. Release Minus to close without choosing anything, even after a quick tap.
+Hold Minus to open the wheel. Aim with either stick or step through commands with the D-pad. Confirm with ZR or A while holding Minus. Releasing Minus without confirming closes the wheel and issues no order.
 
 On both wheels, the right stick takes priority. If you were panning when you opened the wheel, releasing the right stick keeps your choice. Move the left stick to a different slice or center it and tilt again to take over.
 
@@ -53,15 +55,15 @@ Screen and Army need eligible units in view or on the map respectively. Repair a
 
 ## Production
 
-Hold L for structures and defenses or R for infantry and vehicles. The wheel opens immediately. Keep that shoulder held while choosing a category and an item. Release it at any point to close without placing another order.
+Hold L for structures and defenses or R for infantry and vehicles. Keep holding the button while choosing a category and an item. Releasing it closes the wheel without ordering the highlighted item.
 
-Boats and aircraft appear under Vehicles when available. Choose with either stick or D-pad left/right. Tap ZR or A to enter a category. Press B to return to the categories, or tap the opposite shoulder to switch production tabs. D-pad up/down changes pages of eight.
+Boats and aircraft appear under Vehicles when available. Choose with either stick or D-pad left/right. Tap ZR or A to enter a category. Tap the opposite shoulder to switch production tabs. D-pad up/down changes pages of eight.
 
 - ZR or A orders one item and closes the wheel. X orders five units. The map pointer stays where you opened the wheel.
-- B backs up one layer. Y closes the wheel immediately.
+- B backs up one layer. Y closes the wheel.
 - Base and Defense each hold up to 75 waiting orders. Use the wheel or the sidebar. The HUD shows totals and Q on an icon counts waiting copies. A completed building waits for placement. The next order starts when you place or cancel the current one.
 - ZL on an icon removes its newest waiting copy first. With no copies waiting, ZL pauses the active build and a second press cancels it. Confirm the held icon to resume.
-- Y picks up the newest ready building. To choose another ready building, confirm its icon. The game clears the selection when entering building placement.
+- On the battlefield, Y picks up the newest ready building. To choose another ready building, confirm its icon. The game clears the selection when entering building placement.
 - Waiting orders belong to the current session. Loading a save or starting a scenario clears them. The game handles in-progress construction through its normal saves. If a queued type becomes unavailable, the queue skips it when its turn arrives.
 
 ## Graphics
@@ -74,46 +76,80 @@ Under **Options → Enhancements**, choose **Original** for nearest-neighbor pix
 
 Adjust individual effects if desired. OK saves to `switch-graphics.cfg` in the game's save directory. Cancel discards the edits. Hold L3 and press R3 to switch temporarily between the two presets. Presets leave zoom settings unchanged.
 
-### Optional 2× artwork
+## HD artwork
 
-Put the locally compiled `enhanced.r2hd` (Waifu2x) and/or `yuri-hd2d.r2hd` (Yuri HD-2D) in `sdmc:/switch/redalert2_saves/` before starting either game. Both games share the packs. Choose **Options → Enhancements → HD artwork** and select **Waifu2x**, **Yuri HD-2D** or **Off**. Press **OK** to load the selection and save it separately for each game. Keep the original game data and MIX files installed. The Switch reads the compact file directly. The large source ZIP can stay on the PC.
+Both games can use the same optional 2× packs. Choose one to display at a time.
 
-Select **Enhanced** and set **Map zoom** to **2×** or **3×**. At 3× the game scales the same 2× detail. Only the exact Enhanced preset at zoom levels of at least 2× uses the pack. Original, custom settings and lower zoom levels use the regular image path. L3 + R3 is a quick comparison at 2×. Menus, the HUD, native voxel vehicles and effects such as shadows keep their usual drawing paths.
+| Pack | How to make it on your PC | File to copy from `build/` |
+| --- | --- | --- |
+| Waifu2x | [Generate from your game](#generate-a-waifu2x-pack-from-your-game) or [convert an existing v1 ZIP](#convert-an-existing-waifu2x-v1-zip) | `enhanced.r2hd` |
+| Yuri HD-2D | [Import the HD-2D 2.0 ZIP](#importing-yuri-hd-2d-20) | `yuri-hd2d.r2hd` |
 
-The host applies RGB565 differences from the unlit artwork to matching sprite and terrain pixels after the game has drawn them. It keeps up to 32 MiB of decoded frames in memory. In full application mode a worker prefetches compressed data from the SD card into RAM during startup (about 379 MiB for this pack, with a 448 MiB limit). Applet mode and allocation failures use on-demand reads. A log line with the prefetched byte count shows how far the worker got by the first enhanced frame. An absent or invalid file falls back to the standard renderer. A bad individual frame is skipped. Select **Off** to disable the artwork without changing presets. Look for `Enhanced 2x: loaded` and the first frame's pixel count on nxlink or in the [diagnostic log](#ra2-combat-performance-test).
+### Install and enable a pack
 
-To compile a matching local v1 graphics ZIP on Linux, use Python 3.11+, a C++17 compiler, libpng development headers and the OpenCNC3D `ramix.py` reader in its source tree. Run the following from the repository root. Set `RAMIX` to the directory that contains `ramix.py` in your OpenCNC3D checkout. You can omit `--ramix` if that checkout is next to this repository or the reader is on `PYTHONPATH`.
+1. Before launching either game, copy one or both `.r2hd` files to `/switch/redalert2_saves/` on the SD card. Use this folder for both games, including Yuri’s Revenge. Keep the original game files installed.
+2. Open **Options → Enhancements**. Choose **Enhanced**, set **Map zoom** to **2×** and select **Waifu2x** or **Yuri HD-2D** under **HD artwork**.
+3. Press **OK**. Each game saves its own choice. To disable a pack, select **Off**.
+
+At 3× the game scales the same 2× detail. Below 2× or with **Original** or **Custom**, the game uses the regular artwork. Changing an effect such as **Desktop CRT** switches the preset to **Custom**. At 2×, hold L3 and press R3 to compare Enhanced with Original.
+
+### PC requirements
+
+Build the packs locally on Linux with Python 3.11+, a C++17 compiler, libpng development headers and a full [OpenCNC3D checkout](https://github.com/freschism3000/OpenCNC3D) for its MIX reader. Run each command from this repository’s root and adjust the paths. The examples assume the two repositories are side by side. Keep generated packs private.
+
+### Generate a Waifu2x pack from your game
+
+Along with the [PC requirements](#pc-requirements), you need Pillow, a Vulkan GPU and [waifu2x-ncnn-vulkan 20250915](https://github.com/nihui/waifu2x-ncnn-vulkan/releases/tag/20250915). Keep `models-cunet/` beside the executable. Allow about 1 GB of free space for a 380 MiB pack with both games.
 
 ```sh
-RAMIX="/path/to/OpenCNC3D/tools/ra3d"
-python3 tools/switch_assets.py "$HOME/Games/RA2-Steam" \
-  build/enhanced-assets/RA2-YR-Enhanced-2x.zip \
-  build/enhanced-assets/enhanced.r2hd \
-  --ramix "$RAMIX"
+python3 tools/switch_waifu.py "$HOME/Games/RA2-Steam" \
+  --ramix "../OpenCNC3D/tools/ra3d" \
+  --waifu "$HOME/Tools/waifu2x-ncnn-vulkan-20250915-linux/waifu2x-ncnn-vulkan"
 ```
 
-The compiler checks the original archive hashes and uses the ZIP's full-color frames for map artwork. It excludes cameos and indexed-only entries. Keep the generated pack private.
+The generator runs CUnet at 2× with denoising and test-time augmentation off. [Install `build/enhanced.r2hd`](#install-and-enable-a-pack) when it finishes. If that file exists, choose another path with `--output`.
+
+Use `--scan` to count frames without running the GPU, `--gpu 1` to select Vulkan device 1 or `--tile 128` to reduce GPU memory use.
+
+### Convert an existing Waifu2x v1 ZIP
+
+If you already have a v1 ZIP, you can skip generation. This CPU conversion needs only the [common tools](#pc-requirements). It checks the archive against your game files and uses the full-color frames, excluding cameos and indexed-only entries.
+
+```sh
+python3 tools/switch_assets.py "$HOME/Games/RA2-Steam" \
+  "$HOME/Downloads/RA2-YR-Enhanced-2x.zip" build/enhanced.r2hd \
+  --ramix "../OpenCNC3D/tools/ra3d"
+```
+
+The converter replaces the output file on success. [Install `build/enhanced.r2hd`](#install-and-enable-a-pack).
 
 ### Importing Yuri HD-2D 2.0
 
-The Switch pack compiler can also read a local [Yuri HD-2D 2.0 ZIP](https://www.moddb.com/mods/cc-yuris-revenge-hd-2d/downloads/yuri-hd-2d-version-20). Use the same game directory, reader and build dependencies as above, plus Pillow with PNG and WebP support. No Waifu2x archive is required.
+Use the [PC requirements](#pc-requirements), Pillow with PNG and WebP support, and a local [Yuri HD-2D 2.0 ZIP](https://www.moddb.com/mods/cc-yuris-revenge-hd-2d/downloads/yuri-hd-2d-version-20). This importer runs on the CPU and works independently of Waifu2x.
 
 ```sh
-mkdir -p build/enhanced-assets
 python3 tools/switch_assets.py "$HOME/Games/RA2-Steam" \
-  "$HOME/Downloads/Yuri-HD2D-2.0.zip" \
-  build/enhanced-assets/yuri-hd2d.r2hd --hd2d --ramix "$RAMIX"
+  "$HOME/Downloads/Yuri-HD2D-2.0.zip" build/yuri-hd2d.r2hd \
+  --ramix "../OpenCNC3D/tools/ra3d" --hd2d
 ```
 
-The importer matches [VERA frame IDs](https://github.com/YuriPlanet/vera20k/blob/main/docs/en/hd-art.md) against decoded SHP sprites and TMP tiles in local MIX files. It accepts a ZIP with one `hd_art/pack/reference.pal` and hashed PNG or WebP pictures. The converter reads art only. It ignores scripts, rules, and other mod files. The game still uses Switch lighting, team colors, zoom and coverage. Results can differ from VERA's renderer.
+The importer replaces the output file on success. [Install `build/yuri-hd2d.r2hd`](#install-and-enable-a-pack).
 
-Keep both filenames unchanged and choose **Yuri HD-2D** under **HD artwork** to use the imported pack. Only one pack is active at a time. Vehicle pictures, sidebar art, widescreen menus, terrain overlays stored as SHPs in the terrain directory and unmatched images keep their normal graphics. This does not change pathfinding, AI, campaign scripts or save data.
+The importer matches [VERA frame IDs](https://github.com/YuriPlanet/vera20k/blob/main/docs/en/hd-art.md) against SHP sprites and TMP tiles in your MIX files. The ZIP must contain a single `hd_art/pack/reference.pal` and hashed PNG or WebP images. It imports artwork only. Rules, scripts, AI, pathfinding and saves stay unchanged. Lighting and team colors come from the Switch renderer, so some images can look different from VERA.
 
-Run `PYTHONPATH="$RAMIX" python3 -B tests/switch_hd2d.py` for the synthetic import test.
+### Artwork coverage and troubleshooting
 
-## Replaying the controls locally
+Packs enhance matching terrain and sprites. Menus, the HUD, voxel vehicles, shadows and unmatched frames keep their normal graphics. Yuri HD-2D also skips SHP overlays in the terrain directory.
 
-From the repository root run
+If you see **HD PACK UNAVAILABLE**, check the filename and shared folder. The game restores your previous selection if a new pack fails to load. With no valid pack at startup, it uses the standard artwork. It skips damaged frames individually.
+
+The renderer applies RGB565 differences to matching pixels and caches up to 32 MiB of decoded frames. Full application mode can preload up to 448 MiB of compressed artwork. Applet mode and allocation failures use on-demand reads. Check nxlink or the [diagnostic log](#ra2-combat-performance-test) for `Enhanced 2x: loaded`, the prefetched byte count and the first frame’s pixel count.
+
+## Testing and diagnostics
+
+### Replaying the controls locally
+
+Run the controller simulator from the repository root.
 
 ```sh
 c++ -std=c++17 -O2 tests/switch_controls.cpp -o /tmp/switch-controls
@@ -122,6 +158,8 @@ for ms in 1 4 8 16 17 33; do /tmp/switch-controls "$ms" || exit 1; done
 ```
 
 The simulator runs the Switch input handler, construction queues and wheel renderer with a simulated clock, controller, factories and match. It checks stick response at every degree, fine aim, wheel stability and handoff, thumb reach during combat, held inputs, pause transitions, queue ordering, placement, selection, orders, page navigation and pixel boundaries. It does not measure console latency or run the game AI.
+
+Run `python3 -B tests/switch_graphics.py` with ModernGL and EGL to check the display effects. To test the HD-2D importer with synthetic artwork, run `PYTHONPATH="../OpenCNC3D/tools/ra3d" python3 -B tests/switch_hd2d.py` with the [import dependencies](#importing-yuri-hd-2d-20).
 
 ### Switch loading and frame pacing
 

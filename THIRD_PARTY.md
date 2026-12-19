@@ -116,9 +116,14 @@ binary form; the release's Windows zip carries llvm-mingw's `LICENSE.TXT` anyway
 
 The Switch port links libnx for platform services and audio, deko3d for rendering and
 switch-zlib for the optional artwork reader. These come from devkitPro. The build uses
-devkitA64, uam and switch-tools to compile and package the NROs. The optional artwork
-compiler uses OpenCNC3D's `ramix.py` and libpng. The HD-2D importer also uses Pillow.
-These dependencies and the artwork packs are external to this repository.
+devkitA64, uam and switch-tools to compile and package the NROs.
+
+The optional [HD artwork tools](docs/switch-controls.md#hd-artwork) use
+[OpenCNC3D](https://github.com/freschism3000/OpenCNC3D)'s `ramix.py` and libpng.
+The Waifu2x generator uses Pillow and
+[waifu2x-ncnn-vulkan](https://github.com/nihui/waifu2x-ncnn-vulkan) with the CUnet models.
+The [Yuri HD-2D](https://www.moddb.com/mods/cc-yuris-revenge-hd-2d) importer also uses Pillow.
+These dependencies, models and artwork packs are external to this repository.
 
 The sharpening filter in `platform/switch/shaders/present_fsh.glsl` uses the RCAS algorithm
 from [AMD FidelityFX Super Resolution](https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/master/ffx-fsr/ffx_fsr1.h).

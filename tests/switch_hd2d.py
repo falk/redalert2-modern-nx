@@ -32,7 +32,7 @@ def test():
         source = work/'ra2.mix'
         source.write_bytes(struct.pack('<HI3I', 1, len(shp), 42, 0, len(shp)) + shp)
         archive = work/'example.zip'
-        output = work/'pack.r2hd'
+        output = work/'build/yuri-hd2d.r2hd'
         prefix = 'Mod/hd_art/pack/'
         name = prefix+'f10ced57af42a1d5'
         with zipfile.ZipFile(archive, 'w') as z:
