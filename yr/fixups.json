@@ -2,6 +2,60 @@
  "about": "Native-only text substitutions for the pinned YR tree (vendor/ra2-decomp, vendor/tibsun headers; lane Y1), applied by yr/tools/yr_units.py before the port rewrites, where clang rejects VC6 dialect. 'file' is a path under the tree's header directory ('hdr/<name>') or its sources ('src/<path>'), or '*' for every file; 'old' is literal text (every occurrence; a fixup that matches nothing fails the generation), or with 'regex': true a Python regular expression. Each keeps the original behaviour; 'why' says how. Like port/fixups.json for the RA2 tree, it never edits yr/. A row with 'cut' instead of 'old' removes the function whose marker (// FUNCTION: GAMEMD <address>) it names, up to the next marker or the end of the file; yr/glue supplies the native version. A row with 'skip_unit' leaves that source out of the native build (its functions are link-closure traps until yr/glue or a later stage supplies them).",
  "fixups": [
   {
+   "file": "src/tactical.cpp",
+   "old": "#include \"draw.h\"",
+   "new": "#include \"draw.h\"\n#ifdef __SWITCH__\n#include \"switch_detail.h\"\n#endif",
+   "why": "Follow the native terrain surface when scrolling a zoomed Switch view."
+  },
+  {
+   "file": "src/tactical.cpp",
+   "old": "CompositeSurface->Blit_From(destrect, *TileSurface, sourcerect);",
+   "new": "CompositeSurface->Blit_From(destrect, *TileSurface, sourcerect);\n#ifdef __SWITCH__\n                    ra2_detail_pan(sourcerect.X, sourcerect.Y, destrect.X, destrect.Y,\n                                   destrect.Width, destrect.Height);\n#endif",
+   "why": "Follow the native terrain surface when scrolling a zoomed Switch view."
+  },
+  {
+   "file": "src/draw.cpp",
+   "old": "#include \"draw.h\"",
+   "new": "#include \"draw.h\"\n#ifdef __SWITCH__\n#include \"switch_detail.h\"\n#endif",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/isotype.cpp",
+   "old": "#include \"draw.h\"",
+   "new": "#include \"draw.h\"\n#ifdef __SWITCH__\n#include \"switch_detail.h\"\n#endif",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/draw.cpp",
+   "old": "\tif (shp->HasCompression(shapenum)) {",
+   "new": "#ifdef __SWITCH__\n    {\n        SwitchShapeDetail<Surface> detail(surface, buffer, shp->HasCompression(shapenum), shape.Get_Width(), shape.Get_Height(),\n            x+bounds.X, y+bounds.Y, flags);\n#endif\n\tif (shp->HasCompression(shapenum)) {",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/draw.cpp",
+   "old": "\ndone:\n",
+   "new": "\n#ifdef __SWITCH__\n    }\n#endif\ndone:\n",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/isotype.cpp",
+   "old": "unsigned char const * image_start = IsoDrawData.SrcPixel;",
+   "new": "unsigned char const * image_start = IsoDrawData.SrcPixel;\n#ifdef __SWITCH__\n    SwitchTileDetail detail(!fill && !fog && !depth_only, image_start, 2, 60, 30, x, y,\n        IsoDrawData.DestPtr, surface.Stride(), lock_x, lock_y, IsoDrawData.SpanWidth, IsoDrawData.SpanHeight);\n#endif",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/isotype.cpp",
+   "old": "IsoDrawData.SrcPixel = (unsigned char const *)record + record->ExtraOffset + IsoDrawData.ClipLeft;",
+   "new": "IsoDrawData.SrcPixel = (unsigned char const *)record + record->ExtraOffset + IsoDrawData.ClipLeft;\n#ifdef __SWITCH__\n    SwitchTileDetail detail(true, (unsigned char const *)record + record->ExtraOffset, 3,\n        record->ExtraWidth, record->ExtraHeight, x+record->ExtraX-record->X, y+record->ExtraY-record->Y,\n        IsoDrawData.DestPtr, surface.Stride(), lock_x, lock_y, IsoDrawData.SpanWidth, IsoDrawData.SpanHeight);\n#endif",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/isotype.cpp",
+   "old": "surface.Unlock();",
+   "new": "\n#ifdef __SWITCH__\n    detail.finish();\n#endif\n    surface.Unlock();",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
    "file": "hdr/int.h",
    "old": "friend Int<PRECISION> Generate_Prime(Straw & rng, int pbits, Int<PRECISION> const * = 0);",
    "new": "friend Int<PRECISION> Generate_Prime(Straw & rng, int pbits, Int<PRECISION> const *);",

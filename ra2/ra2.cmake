@@ -44,6 +44,12 @@ elseif(WIN32)
     set(rb_probe_target --target windows --host-headers "${RB_ROOT}/yr/data/host_c_headers.txt")
   endif()
   set(rb_layouts_target --target windows "--cxx=${CMAKE_CXX_COMPILER}")
+elseif(RA2_SWITCH)
+  set(RB_IOS OFF)
+  set(RB_SDL3 "")
+  set(rb_closure_sys --target switch "--nm=${CMAKE_NM}" --system-libs ${RA2_SWITCH_SYSTEM_LIBS})
+  set(rb_probe_target --target switch)
+  set(rb_layouts_target --target switch "--cxx=clang++")
 elseif(RA2_LINUX)
   # The x86_64 Linux build (lane L1; cmake/linux.cmake): ELF objects, named as COFF's (no leading underscore) and read
   # in the Mach-O spelling by the link tools as on Windows (RB_TARGET=linux for the rebuild's own); the units with the
@@ -67,6 +73,8 @@ else()
 endif()
 if(WIN32)
   set(rb_tool_target windows)
+elseif(RA2_SWITCH)
+  set(rb_tool_target linux)
 elseif(RA2_LINUX)
   set(rb_tool_target linux)
 else()
@@ -104,7 +112,7 @@ file(GLOB rb_appends "${RB_DIR}/glue/*.inc")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${rb_appends} "${RB_DIR}/PIN" "${RB_DIR}/fixups.json"
   "${RB_DIR}/tools/ra2_units.py" "${RB_DIR}/tools/ra2_probe.py")
 include("${RB_GEN}/units.cmake")
-if(WIN32 OR RA2_LINUX)
+if(WIN32 OR RA2_LINUX OR RA2_SWITCH)
   # COFF spellings of the units' assembler labels (yr/tools/yr_coff.py): RB_NATIVE_UNITS names the copies. ELF's
   # spelling is the same (lane L1).
   execute_process(COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/yr/tools/yr_coff.py" --gen "${RB_GEN}" --out "${RB_GEN}/coff_units.cmake"
@@ -121,6 +129,8 @@ endif()
 file(GLOB rb_unit_glue CONFIGURE_DEPENDS "${RB_DIR}/glue/unit/*.cpp")
 if(WIN32)
   ra2_windows_coff_sources(rb_unit_glue ${rb_unit_glue})
+elseif(RA2_SWITCH)
+  ra2_switch_elf_sources(rb_unit_glue ${rb_unit_glue})
 elseif(RA2_LINUX)
   ra2_linux_elf_sources(rb_unit_glue ${rb_unit_glue})
 endif()
@@ -136,6 +146,8 @@ file(GLOB rb_glue_sources CONFIGURE_DEPENDS "${RB_DIR}/glue/*.cpp")
 list(APPEND rb_glue_sources "${RB_ROOT}/yr/glue/yr_crt.cpp")
 if(WIN32)
   ra2_windows_coff_sources(rb_glue_sources ${rb_glue_sources})
+elseif(RA2_SWITCH)
+  ra2_switch_elf_sources(rb_glue_sources ${rb_glue_sources})
 elseif(RA2_LINUX)
   ra2_linux_elf_sources(rb_glue_sources ${rb_glue_sources})
 endif()
@@ -166,6 +178,8 @@ add_custom_command(
 set(rb_data_sources "${RB_GEN}/rb_bss_globals.cpp" "${RB_GEN}/rb_original_data.cpp" "${RB_GEN}/rb_original_layouts.cpp")
 if(WIN32)
   ra2_windows_coff_sources(rb_data_sources ${rb_data_sources})   # their __asm__ names in the COFF spelling
+elseif(RA2_SWITCH)
+  ra2_switch_elf_sources(rb_data_sources ${rb_data_sources})     # ELF's is the same
 elseif(RA2_LINUX)
   ra2_linux_elf_sources(rb_data_sources ${rb_data_sources})      # ELF's is the same
 endif()
@@ -290,6 +304,10 @@ elseif(RB_IOS)
   add_dependencies(ra2-native ra2-ios-icons)
   add_custom_command(TARGET ra2-native POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy ${rb_icon_files} "$<TARGET_BUNDLE_DIR:ra2-native>" VERBATIM)
+elseif(RA2_SWITCH)
+  target_link_libraries(ra2-native PRIVATE ra2_port)
+  ra2_switch_game_link(ra2-native "${RB_GEN}/alias_list.txt")
+  ra2_switch_add_nro(ra2-native "Red Alert 2 NX" "redalert2-modern" "${PROJECT_VERSION}")
 elseif(RA2_LINUX)
   # Lane L1: lld with the address aliases as --defsym lines (alias_list.txt) and repeated definitions kept first in link
   # order, as on Windows (cmake/linux.cmake), so no weaken_duplicates.py; defer_initializers.py moves the units'
@@ -302,7 +320,7 @@ else()
   target_link_options(ra2-native PRIVATE "LINKER:-alias_list,${RB_GEN}/alias_list.txt" "LINKER:-rpath,/opt/homebrew/lib")
 endif()
 set_property(TARGET ra2-native APPEND PROPERTY LINK_DEPENDS "${RB_GEN}/alias_list.txt")
-if(NOT RA2_LINUX)   # Linux: lld --allow-multiple-definition instead (lane L1)
+if(NOT RA2_LINUX AND NOT RA2_SWITCH)   # Linux/Switch: --allow-multiple-definition instead (lane L1)
   add_custom_command(TARGET ra2-native PRE_LINK
     COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tools/weaken_duplicates.py" --inputs "${RB_GEN}/link_order.txt"
             --report "${RB_GEN}/duplicates.json"

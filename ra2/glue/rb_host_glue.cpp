@@ -32,12 +32,15 @@ void ra2_native_original_records()
     }
     fprintf(stderr, "ra2-native: %lu static initialisers run after the original data\n", count);
 }
-#elif defined(__linux__)
-// The x86_64 Linux build (lane L5): defer_initializers.py renamed the units' .init_array sections
-// rb_init_func (plain data, so the loader leaves them alone); lld lays them out in link order and
-// marks the list's ends with __start_rb_init_func and __stop_rb_init_func. Weak, so a link without
-// the units (no section, no bounds) still resolves; hidden, so each image walks its own list.
+#elif defined(__linux__) || defined(__SWITCH__)
+// The x86_64 Linux (lane L5) and Nintendo Switch ELF builds: defer_initializers.py renamed the
+// units' .init_array sections rb_init_func (plain data, so the loader leaves them alone); the
+// linker lays them out in link order and marks the list's ends with __start_rb_init_func and
+// __stop_rb_init_func. Weak, so a link without the units still resolves; hidden, so each image
+// walks its own list.
+#if !defined(__SWITCH__)
 #include <dlfcn.h>
+#endif
 
 typedef void (*RbInitialiser)(void);
 extern "C" {
@@ -54,9 +57,13 @@ void ra2_native_original_records()
     for (RbInitialiser *p = first; p && p < last; ++p) {
         if (!*p) continue;
         if (trace) {
+#if !defined(__SWITCH__)
             Dl_info at = {};
             dladdr((const void *)*p, &at);
             fprintf(stderr, "ra2-native: initialiser %lu %s\n", count, at.dli_sname ? at.dli_sname : "?");
+#else
+            fprintf(stderr, "ra2-native: initialiser %lu %p\n", count, (const void *)*p);
+#endif
         }
         (*p)();
         ++count;

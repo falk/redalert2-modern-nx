@@ -2,6 +2,154 @@
  "about": "Native-only text fixups on the rebuild tree at native/rb/PIN (lane P1, branch ports-on-rebuild), applied by native/rb/tools/rb_units.py to the generated copies; rebuild/ is never edited. 'file' is hdr/<header> or src/<unit>.cpp (or '*'). Each keeps the VC6 meaning and says why.",
  "fixups": [
   {
+   "file": "src/conquer.cpp",
+   "prepend": "#ifdef __SWITCH__\nstatic void RB_Preload_Art();\n#endif",
+   "why": "Preload after the scenario rules and theatre have been selected."
+  },
+  {
+   "file": "src/conquer.cpp",
+   "append": "switch_preload.inc",
+   "why": "Use the scenario's own building and warhead lists."
+  },
+  {
+   "file": "src/map.cpp",
+   "prepend": "#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/cell.cpp",
+   "prepend": "#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/display.cpp",
+   "prepend": "#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/techno.cpp",
+   "prepend": "#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/conquer.cpp",
+   "prepend": "#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/cell.cpp",
+   "old": "^(\\s*(?:IsMapped|IsVisible|IsToShroud|ShadowFrame) = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(CellID);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours.",
+   "regex": true
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "^(\\s*((?:s?c|cell)ptr)->(?:IsMapped|IsVisible|IsToShroud|ShadowFrame) = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(\\2->CellID);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours.",
+   "regex": true
+  },
+  {
+   "file": "src/map.cpp",
+   "old": "^(\\s*(Map\\[newcell\\]\\.|cellptr\\.|cellptr->)(?:IsMapped|IsVisible|IsToShroud|ShadowFrame) = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(\\2CellID);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours.",
+   "regex": true
+  },
+  {
+   "file": "src/techno.cpp",
+   "old": "^(\\s*Map\\[cell\\]\\.(?:IsMapped|IsVisible|IsToShroud|ShadowFrame) = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(Map[cell].CellID);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours.",
+   "regex": true
+  },
+  {
+   "file": "src/map.cpp",
+   "old": "void MapClass::Init_Cells(void)\n{",
+   "new": "void MapClass::Init_Cells(void)\n{\n#ifdef __SWITCH__\n    SwitchShroud::pending.full = true;\n#endif",
+   "why": "Discard sparse refresh state across maps."
+  },
+  {
+   "file": "src/map.cpp",
+   "old": "(void MapClass::Refresh_Shroud\\(void\\)[^\\n]*\\n\\{)(\\n\\s*Reset_Iterator\\(\\);\\n\\s*CellClass \\* cellptr = Iterate\\(\\);\\n\\s*while \\(cellptr != NULL\\) \\{\\n([\\s\\S]*?)\\n\\s*cellptr = Iterate\\(\\);\\n\\s*\\}\\s*Reset_Iterator\\(\\);\\n\\s*cellptr = Iterate\\(\\);\\n\\s*while \\(cellptr != NULL\\) \\{\\n([\\s\\S]*?)\\n\\s*cellptr = Iterate\\(\\);\\n\\s*\\})",
+   "new": "\\1\n#ifdef __SWITCH__\n    auto hide = [&](CellClass *cellptr) {\n\\3\n    };\n    auto update = [&](CellClass *cellptr) {\n\\4\n    };\n    static_assert(MAP_CELL_W == SwitchShroud::Changes::side && MAP_CELL_H == MAP_CELL_W);\n    if (SwitchShroud::refresh([&](int x, int y) -> CellClass * {\n        Cell c(x, y);\n        return In_Radar(c) ? &Map[c] : nullptr;\n    }, [&](CellClass *c, int pass) { if (pass) update(c); else hide(c); })) return;\n#endif\\2",
+   "why": "Run the original two pass bodies in diamond order for changed cells only.",
+   "regex": true
+  },
+  {
+   "file": "src/conquer.cpp",
+   "old": "ScenarioInit = 0;\t\t// Kludge.",
+   "new": "ScenarioInit = 0;\t\t// Kludge.\n#ifdef __SWITCH__\nRB_Preload_Art();\n#endif",
+   "why": "Warm construction and combat effects before gameplay."
+  },
+  {
+   "file": "src/builtype.cpp",
+   "old": "void BuildingTypeClass::Free_Buildup_Data(void)\n{",
+   "new": "void BuildingTypeClass::Free_Buildup_Data(void)\n{\n#ifdef __SWITCH__\n    if (IsDemandLoadBuildup && BuildupLoaded) return;\n#endif",
+   "why": "Keep preloaded construction shapes until theatre change or destruction."
+  },
+  {
+   "file": "src/tactical.cpp",
+   "old": "Project_Tile_Left(*this, Coord_Whole(Coord(cell)), pixel);\n\t\t\t\tif (render.Is_Valid() && inter.Is_Valid()) {",
+   "new": "if (render.Is_Valid() && inter.Is_Valid()) {\n\t\t\t\t\tProject_Tile_Left(*this, Coord_Whole(Coord(cell)), pixel);",
+   "why": "Only project tiles that overlap the redraw rectangle."
+  },
+  {
+   "file": "src/tactical.cpp",
+   "old": "#include \"draw.h\"",
+   "new": "#include \"draw.h\"\n#ifdef __SWITCH__\n#include \"switch_detail.h\"\n#endif",
+   "why": "Follow the native terrain surface when scrolling a zoomed Switch view."
+  },
+  {
+   "file": "src/tactical.cpp",
+   "old": "CompositeSurface->Blit_From(destrect, *TileSurface, sourcerect);",
+   "new": "CompositeSurface->Blit_From(destrect, *TileSurface, sourcerect);\n#ifdef __SWITCH__\n                    ra2_detail_pan(sourcerect.X, sourcerect.Y, destrect.X, destrect.Y,\n                                   destrect.Width, destrect.Height);\n#endif",
+   "why": "Follow the native terrain surface when scrolling a zoomed Switch view."
+  },
+  {
+   "file": "src/draw.cpp",
+   "old": "#include \"draw.h\"",
+   "new": "#include \"draw.h\"\n#ifdef __SWITCH__\n#include \"switch_detail.h\"\n#endif",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/isotype.cpp",
+   "old": "#include \"draw.h\"",
+   "new": "#include \"draw.h\"\n#ifdef __SWITCH__\n#include \"switch_detail.h\"\n#endif",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/draw.cpp",
+   "old": "\tif (shapefile->Is_RLE_Compressed(shapenum)) {",
+   "new": "#ifdef __SWITCH__\n    {\n        SwitchShapeDetail<Surface> detail(surface, buffer, shapefile->Is_RLE_Compressed(shapenum), shape.Get_Width(), shape.Get_Height(),\n            x+window.X, y+window.Y, flags);\n#endif\n\tif (shapefile->Is_RLE_Compressed(shapenum)) {",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/draw.cpp",
+   "old": "\ndone:\n",
+   "new": "\n#ifdef __SWITCH__\n    }\n#endif\ndone:\n",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/isotype.cpp",
+   "old": "unsigned char const * image_start = IsoDrawData.SrcPixel;",
+   "new": "unsigned char const * image_start = IsoDrawData.SrcPixel;\n#ifdef __SWITCH__\n    SwitchTileDetail detail(!fill && !fog && !depth_only, image_start, 2, 60, 30, x, y,\n        IsoDrawData.DestPtr, surface.Stride(), lock_x, lock_y, IsoDrawData.SpanWidth, IsoDrawData.SpanHeight);\n#endif",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/isotype.cpp",
+   "old": "IsoDrawData.SrcPixel = (unsigned char const *)record + record->ExtraOffset + IsoDrawData.ClipLeft;",
+   "new": "IsoDrawData.SrcPixel = (unsigned char const *)record + record->ExtraOffset + IsoDrawData.ClipLeft;\n#ifdef __SWITCH__\n    SwitchTileDetail detail(true, (unsigned char const *)record + record->ExtraOffset, 3,\n        record->ExtraWidth, record->ExtraHeight, x+record->ExtraX-record->X, y+record->ExtraY-record->Y,\n        IsoDrawData.DestPtr, surface.Stride(), lock_x, lock_y, IsoDrawData.SpanWidth, IsoDrawData.SpanHeight);\n#endif",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
+   "file": "src/isotype.cpp",
+   "old": "surface.Unlock();",
+   "new": "\n#ifdef __SWITCH__\n    detail.finish();\n#endif\n    surface.Unlock();",
+   "why": "Capture visible high-resolution detail for the optional Switch graphics pack."
+  },
+  {
    "file": "hdr/int.h",
    "old": "\t\tfriend Int<PRECISION> Generate_Prime(Straw & rng, int pbits, Int<PRECISION> const * = 0);\n\t\tfriend Int<PRECISION> Gcd(const Int<PRECISION> & a, const Int<PRECISION> & b);\n",
    "new": "\t\ttemplate<class T> friend T Generate_Prime(Straw & rng, int pbits, T const *);   // native: friend templates (native/rb/fixups.json)\n\t\ttemplate<class T> friend T Gcd(const T & a, const T & n);\n",

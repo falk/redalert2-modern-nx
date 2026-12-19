@@ -19,16 +19,28 @@ extern "C" void ra2port_progress(const char * milestone, const char * detail);
 extern "C" void ra2port_frame(int frame);          // scripted input due at the next frame; the frame count
 extern "C" int ra2port_skirmish_frames(void);      // --frames=N
 
+static int sw_tactical_slowmo = 0;
+
+extern "C" void ra2_switch_set_slowmo(int on)
+{
+	sw_tactical_slowmo = on ? 1 : 0;
+}
+
+extern "C" int ra2_switch_get_slowmo(void)
+{
+	return sw_tactical_slowmo;
+}
+
 static void RB_Frame_Floor(void)
 {
 	static int uncapped = -1;
 	if (uncapped < 0) uncapped = getenv("RA2_NATIVE_UNCAPPED") ? 1 : 0;
 	static uint64_t deadline = 0;
-	uint64_t const period = 16000000u;
-	// Only at game speed 0 (the fastest, where the original's frame timer gives no wait), as main's
-	// Native_Frame_Floor (native/link/harness_skirmish.cpp: Options.GameSpeed, 0x00A40B18, > 0 skips it);
-	// the slower speeds keep the original's own pacing alone (lane P12, the parity audit).
-	if (uncapped || Options.GameSpeed > 0 || (Session.Type != GAME_NORMAL && Session.Type != GAME_SKIRMISH)) {
+	bool sp = (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH);
+	bool slow = sp && sw_tactical_slowmo != 0;
+	uint64_t const period = slow ? 50000000u : 16000000u; // ~0.3x Tactical Slow-Mo (20 Hz) vs 60 Hz normal
+	// Only at game speed 0 (or during Switch Tactical Slow-Mo in single-player/skirmish).
+	if (!slow && (uncapped || Options.GameSpeed > 0 || !sp)) {
 		deadline = 0;
 		return;
 	}

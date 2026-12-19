@@ -33,13 +33,18 @@ if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
 endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # Lane L1: the native x86_64 Linux build (cmake/linux.cmake).
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch" OR RA2_SWITCH)
+  set(RA2_SWITCH ON)
+  set(RA2_LINUX OFF)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(RA2_SWITCH OFF)
   set(RA2_LINUX ON)
   # libc++ for every C++ object and the link (the port, the host, the glue and the units alike, so the C++ names they
   # share have one ABI), as on the Mac and Windows: the units cannot take libstdc++ (ra2/tools/ra2_probe.py, lane L2).
   add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>")
   add_link_options(-stdlib=libc++)
 else()
+  set(RA2_SWITCH OFF)
   set(RA2_LINUX OFF)
 endif()
 
@@ -49,7 +54,9 @@ endif()
 # The Mac release build (build.sh mac / mac-one, lane P98) also builds SDL from source, with the same deployment target
 # as the game (CMAKE_OSX_DEPLOYMENT_TARGET), so the app runs on Macs older than the one it was built on.
 set(RA2_SDL_SOURCE "" CACHE PATH "SDL 3.4.2 source folder to build (iOS and Windows; the Mac release build)")
-if(RA2_SDL_SOURCE)
+if(RA2_SWITCH)
+  # Nintendo Switch uses native libnx + deko3d + audren host (platform/switch), no SDL3 needed.
+elseif(RA2_SDL_SOURCE)
   # The combined app on Windows shares one SDL3.dll between its host and its two engine DLLs (one SDL owns the window
   # both games draw in): SDL3::SDL3 is then the shared library; the static one stays for the link closure. The Mac
   # links SDL3::SDL3 as the shared library always (libSDL3.0.dylib, bundled by packaging/make_app.sh), the same shape as
@@ -94,16 +101,30 @@ endif()
 # The platform seams: Win32 / DirectDraw / DirectSound / Winsock / OLE and the VC6 C runtime surface the game
 # imports, implemented on POSIX and SDL3 under the same C names (port/). Built without the VC6 dialect.
 file(GLOB RA2_PORT_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/port/src/*.cpp")
-if(RA2_LINUX)
-  list(FILTER RA2_PORT_SOURCES EXCLUDE REGEX "/os_apple\\.cpp$")   # lane L1: os_linux.cpp is Linux's
+if(RA2_SWITCH)
+  list(FILTER RA2_PORT_SOURCES EXCLUDE REGEX "/os_(apple|linux)\\.cpp$")
+elseif(RA2_LINUX)
+  list(FILTER RA2_PORT_SOURCES EXCLUDE REGEX "/os_(apple|switch)\\.cpp$")
+else()
+  list(FILTER RA2_PORT_SOURCES EXCLUDE REGEX "/os_switch\\.cpp$")
 endif()
 add_library(ra2_port STATIC ${RA2_PORT_SOURCES})
 target_include_directories(ra2_port PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/port/include")
 target_compile_options(ra2_port PRIVATE -Wall -Wno-unused-parameter -Wno-unused-function)
+if(RA2_SWITCH)
+  # GCC 16 devirtualizes calls on abstract COM structs in anonymous namespaces (e.g. ole.cpp's IUnknownPort)
+  # directly to __cxa_pure_virtual when no concrete subclass exists in that TU.
+  target_compile_options(ra2_port PRIVATE -fno-devirtualize)
+  option(RA2_SWITCH_SD_LOG "Write diagnostic stderr to SD for RA2 and Yuri's Revenge" OFF)
+  target_compile_definitions(ra2_port INTERFACE
+    "$<$<OR:$<CONFIG:Debug,Profile>,$<BOOL:${RA2_SWITCH_SD_LOG}>>:RA2_SWITCH_SD_LOG=1>")
+endif()
 if(WIN32)
   # The x86_64 Windows build (cmake/llvm-mingw-x86_64.cmake): the port's Windows layer (platform/win).
   include(cmake/windows.cmake)
   ra2_windows_port()
+elseif(RA2_SWITCH)
+  include(cmake/switch.cmake)
 elseif(RA2_LINUX)
   # The x86_64 Linux build (lane L1): the port's own os_linux.cpp (port/src, with the other sources) is its
   # operating-system layer.
@@ -112,15 +133,25 @@ endif()
 
 # The SDL host (platform/sdl): window, input, touch, the app's setup and the Enhancements page, in its game mode
 # (RA2_NATIVE_GAME: the players' app mode, which asks for the user's game folder on first start).
-set(ra2_host_sources platform/sdl/main.cpp platform/sdl/host.cpp platform/sdl/touch.cpp platform/sdl/enhancements.cpp
-    platform/sdl/mod_import.cpp)
-if(APPLE)
-  list(APPEND ra2_host_sources platform/sdl/host_apple.mm)
-  set_source_files_properties(platform/sdl/host_apple.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
-elseif(WIN32)
-  list(APPEND ra2_host_sources platform/win/host_win.cpp)
-elseif(RA2_LINUX)
-  list(APPEND ra2_host_sources platform/linux/host_linux.cpp)   # lane L1: the host's Linux services
+if(RA2_SWITCH)
+  set(ra2_host_sources
+    platform/switch/main_switch.cpp
+    platform/switch/host_switch.cpp
+    platform/switch/asset_pack.cpp
+    platform/switch/workers.cpp
+    platform/switch/deko_renderer.cpp
+    platform/switch/audio_switch.cpp)
+else()
+  set(ra2_host_sources platform/sdl/main.cpp platform/sdl/host.cpp platform/sdl/touch.cpp platform/sdl/enhancements.cpp
+      platform/sdl/mod_import.cpp)
+  if(APPLE)
+    list(APPEND ra2_host_sources platform/sdl/host_apple.mm)
+    set_source_files_properties(platform/sdl/host_apple.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  elseif(WIN32)
+    list(APPEND ra2_host_sources platform/win/host_win.cpp)
+  elseif(RA2_LINUX)
+    list(APPEND ra2_host_sources platform/linux/host_linux.cpp)   # lane L1: the host's Linux services
+  endif()
 endif()
 # libarchive (vendor/libarchive, BSD-2-Clause, unchanged) on the Mac, iOS and Linux: mod import reads .rar (RAR4 and RAR5)
 # with it, and a .zip its own reader cannot (platform/sdl/mod_import.cpp). Only what reading those needs is built:
@@ -152,12 +183,52 @@ if(APPLE OR RA2_LINUX)
     COMPILE_DEFINITIONS "RA2_HAVE_LIBARCHIVE=1;LIBARCHIVE_STATIC"
     INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive")
 endif()
+option(RA2_SWITCH_SPECULATIVE_PATHS "Diagnostic parallel hierarchy with serial fallback" OFF)
+if(RA2_SWITCH_SPECULATIVE_PATHS AND NOT RA2_SWITCH)
+  list(APPEND ra2_host_sources platform/switch/workers.cpp)
+endif()
 add_library(ra2_host_objs OBJECT ${ra2_host_sources})
-target_link_libraries(ra2_host_objs PRIVATE SDL3::SDL3 ra2_port)
+if(RA2_SWITCH)
+  target_link_libraries(ra2_host_objs PRIVATE ra2_port)
+  target_include_directories(ra2_host_objs PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/platform/switch" "${CMAKE_CURRENT_BINARY_DIR}/switch_shaders")
+  add_dependencies(ra2_host_objs ra2_switch_shaders)
+  option(RA2_SWITCH_COMBAT_TEST "Auto-start a scripted RA2 combat stress test (test builds only)" OFF)
+  if(RA2_SWITCH_COMBAT_TEST)
+    set(RA2_SWITCH_COMBAT_ORDERS "${CMAKE_CURRENT_SOURCE_DIR}/tests/switch_combat.orders"
+        CACHE FILEPATH "Orders for the scripted RA2 Switch skirmish")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RA2_SWITCH_COMBAT_ORDERS}")
+    file(READ "${RA2_SWITCH_COMBAT_ORDERS}" combat_orders)
+    string(REPLACE "\n" " " combat_orders "${combat_orders}")
+    configure_file(tests/switch_combat.inc.in switch_shaders/switch_combat.inc @ONLY)
+    target_compile_definitions(ra2_host_objs PRIVATE RA2_SWITCH_COMBAT_TEST=1)
+  endif()
+else()
+  target_link_libraries(ra2_host_objs PRIVATE SDL3::SDL3 ra2_port)
+endif()
 target_compile_definitions(ra2_host_objs PRIVATE RA2_NATIVE_GAME=1)
 
 enable_testing()
+option(RA2_SWITCH_VERIFY_PATHS "Compare Switch A* with original requests in diagnostic builds" OFF)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  tools/switch_astar.py tools/switch_target.py tools/switch_range.inc tools/switch_predict.inc
+  tools/switch_topology.py tools/switch_routes.inc tools/switch_lookup.inc tools/switch_remember.inc
+  tools/switch_open_ground.inc)
+function(ra2_check_paths unit)
+  if(RA2_SWITCH_SPECULATIVE_PATHS)
+    set_property(SOURCE "${unit}" APPEND PROPERTY COMPILE_DEFINITIONS RA2_SWITCH_SPECULATIVE_PATHS=1)
+  endif()
+  if(RA2_SWITCH OR RA2_SWITCH_VERIFY_PATHS OR RA2_SWITCH_SPECULATIVE_PATHS)
+    set_property(SOURCE "${unit}" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/platform/switch")
+  endif()
+  if(RA2_SWITCH_VERIFY_PATHS)
+    get_filename_component(units "${unit}" DIRECTORY)
+    set_property(SOURCE "${unit}" "${units}/foot.cpp" "${units}/techno.cpp"
+      "${units}/map.cpp" "${units}/mouse.cpp" APPEND PROPERTY COMPILE_DEFINITIONS RA2_SWITCH_VERIFY_PATHS=1)
+    set_property(SOURCE "${unit}" APPEND PROPERTY INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  endif()
+endfunction()
 include(ra2/ra2.cmake)
+ra2_check_paths("${RB_GEN}/units/astar.cpp")
 
 # Yuri's Revenge (yr/yr.cmake: yr-native, from the pinned ra2-decomp tree in vendor/ra2-decomp) and the combined app
 # (yr/combined.cmake: Red Alert 2 from the rebuild and Yuri's Revenge behind one thin host). From redalert2-decomp's
@@ -201,6 +272,15 @@ if(RA2_NATIVE_YR)
     # has -fno-strict-return by default; mingw's clang put a trap (int3) there (lane P19: Yuri's Revenge's
     # TechnoClass::VoiceDeploy at an MCV's deploy click, "Red Alert 2 stopped" on codex1's PC).
     target_compile_options(ra2_dialect INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:-fno-strict-return>")
+  elseif(RA2_SWITCH)
+    target_compile_options(ra2_dialect BEFORE INTERFACE
+      "$<$<COMPILE_LANGUAGE:CXX>:-nostdinc++>"
+      "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-isystem ${CMAKE_CURRENT_SOURCE_DIR}/platform/switch/vc6_inc>"
+      "$<$<COMPILE_LANGUAGE:CXX>:--sysroot=${DEVKITPRO}/devkitA64/aarch64-none-elf>"
+      "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-isystem ${DEVKITPRO}/devkitA64/aarch64-none-elf/include>"
+      "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/platform/switch/dialect_switch.hpp>")
+    target_compile_options(ra2_dialect INTERFACE
+      "$<$<COMPILE_LANGUAGE:CXX>:-fno-strict-return;-fsigned-char;-Wno-unknown-pragmas;-Wno-ignored-attributes;-Wno-inconsistent-dllimport>")
   elseif(RA2_LINUX)
     # x86_64 Linux (lanes L2, L8, L10): the Red Alert 2 units' Linux flags (ra2/tools/ra2_probe.py): the VC6 dialect on
     # mingw-w64 headers and glibc (platform/linux/dialect_linux.hpp), before the prelude, and a function that falls off
@@ -216,6 +296,9 @@ if(RA2_NATIVE_YR)
   elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set(ra2_closure_frameworks Foundation UIKit UniformTypeIdentifiers AVFAudio CoreGraphics)
     set(RA2_NATIVE_CLOSURE_SYSTEM_LIBS "$<TARGET_FILE:SDL3-static>")
+  elseif(RA2_SWITCH)
+    set(ra2_closure_frameworks "")
+    set(RA2_NATIVE_CLOSURE_SYSTEM_LIBS ${RA2_SWITCH_SYSTEM_LIBS})
   elseif(RA2_LINUX)
     # Lane L1: no frameworks; the installed libSDL3.so (cmake/linux.cmake).
     set(ra2_closure_frameworks "")
@@ -240,6 +323,8 @@ if(RA2_NATIVE_YR)
   set(ra2_original_layouts_target "")
   if(WIN32)
     set(ra2_original_layouts_target --target windows "--cxx=${CMAKE_CXX_COMPILER}")
+  elseif(RA2_SWITCH)
+    set(ra2_original_layouts_target --target switch "--cxx=clang++")
   elseif(RA2_LINUX)
     set(ra2_original_layouts_target --target linux "--cxx=${CMAKE_CXX_COMPILER}")
   endif()
@@ -306,6 +391,7 @@ if(RA2_NATIVE_YR)
   set(RA2_NATIVE_YR_DATA_DIR "${RB_DATA_DIR}" CACHE PATH "Installed RA2 + Yuri's Revenge folder for the YR checks (read only)")
   set(RA2_NATIVE_CENSUS_GAME_EXE "${RB_GAME_EXE}")
   include(yr/yr.cmake)
+  ra2_check_paths("${RA2_NATIVE_YR_GEN}/units/astar.cpp")
 endif()
 
 # Hygiene (no device, no game): the vendored files equal their PIN list, no game data or oversized file is

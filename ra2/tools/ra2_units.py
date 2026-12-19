@@ -176,7 +176,17 @@ def main():
                 r['hits'] += 1
             continue
         target = out / 'units' / rel
-        emit(target, '#line 1 "vendor/ra2-rebuild/src/%s"\n' % rel + native_units.port(apply_fixups(key, read(src), fixups)))
+        text = native_units.port(apply_fixups(key, read(src), fixups))
+        if rel in ('foot.cpp', 'techno.cpp'):
+            import switch_target
+            text = switch_target.transform(rel, text)
+        if rel in ('map.cpp', 'mouse.cpp'):
+            import switch_topology
+            text = switch_topology.transform(rel, text)
+        if rel == 'astar.cpp':
+            import switch_astar
+            text = switch_astar.generate(text)
+        emit(target, '#line 1 "vendor/ra2-rebuild/src/%s"\n' % rel + text)
         units.append(target)
     unused = [r.get('old', r.get('cut_function', r['file'])) for r in fixups
               if not r['hits'] and (not only or r['file'] == '*' or r['file'].startswith('hdr/'))]

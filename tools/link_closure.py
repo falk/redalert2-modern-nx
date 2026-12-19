@@ -160,6 +160,25 @@ LINUX_LINKER_NAMES = {'_GLOBAL_OFFSET_TABLE_', '_DYNAMIC', '__dso_handle', '__eh
                       '__preinit_array_end', '__rela_iplt_start', '__rela_iplt_end', '_TLS_MODULE_BASE_'}
 
 
+def switch_system_exports(libs=()):
+    """Names the Nintendo Switch link's static libraries define (libc, libm, libstdc++, libgcc, libnx, libdeko3d, libz)."""
+    paths = [p for p in libs if p and os.path.exists(p)]
+    names = set()
+    for batch in host_tools.batches([NM, '-g', '--defined-only'], paths, 50):
+        out = subprocess.run([NM, '-g', '--defined-only'] + batch, capture_output=True, text=True).stdout
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) < 3:
+                continue
+            names.add(PREFIX + parts[-1].split('@')[0])
+    names.update(PREFIX + n for n in LINUX_LINKER_NAMES)
+    names.update(PREFIX + n for n in ('__eh_frame_hdr_start', '__eh_frame_hdr_end', '__got_start__', '__got_end__',
+                                      '__tdata_lma', '__tdata_lma_end', '__tls_start', '__tls_end', '__bss_end__',
+                                      '__end__', '__code_start__', '__rodata_start__', '__data_start__',
+                                      '__nx_module_runtime', '__argdata__'))
+    return names
+
+
 def linux_system_exports(cxx='clang++', libs=()):
     """Names the Linux link's libraries define: the dynamic exports (nm -D) of the
     shared libraries CXX's driver links and of the shared libraries given, the
@@ -349,7 +368,7 @@ def main():
     ap.add_argument('--sdk', default='', help='SDK path or name for the system exports (default: the host macOS SDK)')
     ap.add_argument('--frameworks', nargs='*', default=[], help='SDK frameworks the host links (their exports are system)')
     ap.add_argument('--system-libs', nargs='*', default=[], help='libraries whose exports are system (default: Homebrew SDL3)')
-    ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple', help='object format and system libraries')
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux', 'switch'), default='apple', help='object format and system libraries')
     ap.add_argument('--data-from', type=lambda v: int(v, 0), default=0x79A000,
                     help="address-named symbols at or past this are data (yr-native: gamemd.exe's .rdata, 0x7E1000)")
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
@@ -363,7 +382,7 @@ def main():
     if args.target == 'windows':
         PREFIX = '_'
         WINDOWS = True
-    elif args.target == 'linux':
+    elif args.target in ('linux', 'switch'):
         PREFIX = '_'
         LINKER_PREFIXES = (PREFIX + '__start_', PREFIX + '__stop_')
         CXXFILT_FLAGS = ['--strip-underscore']
@@ -375,6 +394,8 @@ def main():
         system = windows_system_exports(args.sysroot, args.system_libs)
     elif args.target == 'linux':
         system = linux_system_exports(args.cxx, [l for l in args.system_libs if l])
+    elif args.target == 'switch':
+        system = switch_system_exports([l for l in args.system_libs if l])
     else:
         system = system_exports(args.sdk, args.frameworks, [l for l in args.system_libs if l])
         # No SDL among the system libraries (none given and no Homebrew sdl3): every SDL call
@@ -384,8 +405,8 @@ def main():
                      '<libSDL3>, or install Homebrew\'s sdl3)')
     missing, alias_list = missing_symbols(paths, args.aliases, system)
     taken = {a for _, a in alias_list}
-    if args.alias_list and args.target == 'linux':
-        # ELF: lld options in the ELF spelling, read with -Wl,@alias_list.txt.
+    if args.alias_list and args.target in ('linux', 'switch'):
+        # ELF: linker options in the ELF spelling, read with -Wl,@alias_list.txt.
         args.alias_list.write_text(''.join('--defsym=%s=%s\n' % (alias[len(PREFIX):], target[len(PREFIX):])
                                            for target, alias in sorted(set(alias_list))))
     elif args.alias_list:

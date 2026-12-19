@@ -22,7 +22,33 @@
 #include <chrono>
 #include <errno.h>
 #include <fcntl.h>
+#if !defined(__SWITCH__)
 #include <ifaddrs.h>
+#else
+struct ifaddrs {
+    struct ifaddrs *ifa_next;
+    char *ifa_name;
+    unsigned int ifa_flags;
+    struct sockaddr *ifa_addr;
+    struct sockaddr *ifa_netmask;
+    union { struct sockaddr *ifu_broadaddr; struct sockaddr *ifu_dstaddr; } ifa_ifu;
+    void *ifa_data;
+};
+#ifndef ifa_broadaddr
+#define ifa_broadaddr ifa_ifu.ifu_broadaddr
+#endif
+#ifndef IFF_UP
+#define IFF_UP 0x1
+#endif
+#ifndef IFF_BROADCAST
+#define IFF_BROADCAST 0x2
+#endif
+#ifndef IFF_LOOPBACK
+#define IFF_LOOPBACK 0x8
+#endif
+static inline int getifaddrs(struct ifaddrs **ifap) { *ifap = nullptr; return -1; }
+static inline void freeifaddrs(struct ifaddrs *) {}
+#endif
 #include <net/if.h>
 #include <map>
 #include <mutex>
@@ -62,8 +88,8 @@ void to_bsd(const void *win, struct sockaddr_in *bsd)
 {
     const WinSockAddrIn *w = (const WinSockAddrIn *)win;
     memset(bsd, 0, sizeof *bsd);
-#if !defined(__linux__)
-    bsd->sin_len = sizeof *bsd;   // (Linux's sockaddr_in has no sin_len, lane L7)
+#if !defined(__linux__) && !defined(__SWITCH__)
+    bsd->sin_len = sizeof *bsd;   // (Linux/Switch sockaddr_in has no sin_len)
 #endif
     bsd->sin_family = (sa_family_t)w->family;
     bsd->sin_port = w->port;

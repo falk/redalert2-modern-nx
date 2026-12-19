@@ -80,7 +80,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ra2_yr_appends}
 include("${RA2_NATIVE_YR_GEN}/units.cmake")
 file(GLOB ra2_yr_glue CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/yr/glue/*.cpp")
 set(ra2_yr_headers "SHELL:-idirafter ${RA2_NATIVE_YR_GEN}/mingw")
-if(WIN32 OR ra2_yr_linux)
+if(WIN32 OR ra2_yr_linux OR RA2_SWITCH)
   # COFF spellings of the Mach-O assembler labels in the units and the glue (cmake/windows.cmake); the ELF spelling is
   # the same (lane L8: no leading underscore).
   execute_process(
@@ -91,10 +91,14 @@ if(WIN32 OR ra2_yr_linux)
     message(FATAL_ERROR "yr_coff.py failed")
   endif()
   include("${RA2_NATIVE_YR_GEN}/coff_units.cmake")
-  if(NOT COMMAND ra2_windows_coff_sources)
-    message(FATAL_ERROR "RA2_NATIVE_YR (Linux): ra2_windows_coff_sources (cmake/windows.cmake) is not defined for this build")
+  if(RA2_SWITCH)
+    ra2_switch_elf_sources(ra2_yr_glue ${ra2_yr_glue})
+  else()
+    if(NOT COMMAND ra2_windows_coff_sources)
+      message(FATAL_ERROR "RA2_NATIVE_YR (Linux): ra2_windows_coff_sources (cmake/windows.cmake) is not defined for this build")
+    endif()
+    ra2_windows_coff_sources(ra2_yr_glue ${ra2_yr_glue})
   endif()
-  ra2_windows_coff_sources(ra2_yr_glue ${ra2_yr_glue})
   set(ra2_yr_glue_dir "${CMAKE_CURRENT_SOURCE_DIR}/yr/glue")   # the copies' "" includes
   if(WIN32)
     set(ra2_yr_headers "SHELL:-isystem ${RA2_NATIVE_YR_GEN}/mingw")
@@ -125,15 +129,26 @@ endif()
 target_include_directories(yr_units_objs BEFORE PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/yr/sdk"
   "${RA2_NATIVE_YR_GEN}/hdr" "${RA2_NATIVE_YR_GEN}/hdr/vqalib" ${ra2_yr_glue_dir})
 
-# The host (platform/sdl), compiled again for this game.
+# The host (platform/sdl or platform/switch), compiled again for this game.
 add_library(yr_host_objs OBJECT ${ra2_host_sources})
-target_link_libraries(yr_host_objs PRIVATE SDL3::SDL3 ra2_port)
+if(RA2_SWITCH)
+  add_dependencies(yr_host_objs ra2_switch_shaders)
+  target_include_directories(yr_host_objs PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/platform/switch"
+    "${CMAKE_CURRENT_BINARY_DIR}/switch_shaders")
+  target_link_libraries(yr_host_objs PRIVATE ra2_port)
+else()
+  target_link_libraries(yr_host_objs PRIVATE SDL3::SDL3 ra2_port)
+endif()
 target_compile_definitions(yr_host_objs PRIVATE RA2_NATIVE_GAME=1 RA2_NATIVE_YR=1)
 
 # How the link tools read the objects (lane Y13: COFF on Windows, read in the Mach-O spelling).
 if(WIN32)
   set(ra2_yr_obj_args --target windows "--nm=${CMAKE_NM}")
   set(ra2_yr_sys_args --target windows "--nm=${CMAKE_NM}" "--sysroot=${RA2_LLVM_MINGW}/x86_64-w64-mingw32")
+elseif(RA2_SWITCH)
+  set(ra2_yr_obj_args --target linux "--nm=${CMAKE_NM}")
+  set(ra2_yr_sys_args --target switch "--nm=${CMAKE_NM}")
 elseif(ra2_yr_linux)
   # Lane L8: ELF objects, read in the Mach-O spelling as the Windows build's are (link_closure.py --target linux, lane
   # L3); the system's exports are the ELF libraries the link takes (glibc, libstdc++, libgcc, zlib: found through the
@@ -199,6 +214,21 @@ add_custom_command(
   COMMAND_EXPAND_LISTS VERBATIM)
 add_executable(yr-native $<TARGET_OBJECTS:yr_host_objs> $<TARGET_OBJECTS:yr_units_objs> $<TARGET_OBJECTS:yr_data_obj>
                "${RA2_NATIVE_YR_GEN}/link_closure.c")
+if(RA2_SWITCH)
+  target_link_libraries(yr-native PRIVATE ra2_port)
+  target_compile_definitions(yr-native PRIVATE RA2_NATIVE_GAME=1 RA2_NATIVE_YR=1)
+  ra2_switch_game_link(yr-native "${RA2_NATIVE_YR_GEN}/alias_list.txt")
+  add_custom_command(TARGET yr-native PRE_LINK
+    COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/defer_initializers.py"
+            --inputs "${RA2_NATIVE_YR_GEN}/link_inputs.txt" --only /yr_units_objs.dir/
+    VERBATIM)
+  ra2_switch_add_nro(yr-native "Yuri's Revenge" "redalert2-modern" "0.1.0")
+  # This check runs on the host. A failed Switch layout dump can still produce a linkable partial table.
+  add_test(NAME yr-native-original-layouts COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/original_layouts.py"
+           --game yr --build "${CMAKE_CURRENT_BINARY_DIR}" --out "${CMAKE_CURRENT_BINARY_DIR}/yr_original_layouts_check.cpp"
+           ${ra2_original_layouts_target} --check)
+  return()
+endif()
 target_link_libraries(yr-native PRIVATE SDL3::SDL3 ra2_port ${ra2_host_frameworks})
 target_compile_definitions(yr-native PRIVATE RA2_NATIVE_GAME=1 RA2_NATIVE_YR=1)
 if(WIN32)

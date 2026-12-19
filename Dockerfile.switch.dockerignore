@@ -1,0 +1,14 @@
+# Limit the build context to source and generator inputs.
+**
+!CMakeLists.txt
+!cmake/
+!manifests/
+!platform/
+!port/
+!ra2/
+!tests/
+!tools/
+!vendor/
+!yr/
+**/__pycache__/
+**/*.pyc

@@ -2,6 +2,14 @@
 /build/
 /toolchains/
 /private/
+# Switch binaries, generated artwork and diagnostic logs
+*.nro
+*.nacp
+*.dksh
+*.elf
+*.r2hd
+ra2_switch.log
+yr_switch.log
 __pycache__/
 *.pyc
 .DS_Store

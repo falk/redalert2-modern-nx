@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Included only in RA2_SWITCH_COMBAT_TEST builds. Use the existing order
+// harness and ordinary input paths. No commands enter normal game builds.
+void combat_test_start()
+{
+    g_autotest_enabled = 1;
+    // Keep starting armies and combat rolls comparable across profiling runs.
+    setenv("RA2_NATIVE_SOAK_SEED", "12345", 1);
+    graphics.zoom.level = 1;
+    graphics.begin();
+    setenv("RA2_NATIVE_ORDERS", R"orders(@combat_orders@)orders", 1);
+}
+
+// Harness orders execute after game_frame. Attribute the interval ending
+// at the next presentation to the loop that issued the order.
+struct CombatSample { unsigned work_us, interval_us; };
+static CombatSample combat_samples[1500];
+static int combat_loop;
+void combat_sample(uint64_t previous, uint64_t start, uint64_t end)
+{
+    // A modal wheel may present several times in one simulation loop.
+    // Keep the worst interval and its corresponding work measurement.
+    if (combat_loop > 0 && combat_loop < 1500) {
+        auto &sample = combat_samples[combat_loop];
+        unsigned interval = unsigned(armTicksToNs(end-previous)/1000);
+        if (interval > sample.interval_us)
+            sample = {unsigned(armTicksToNs(start-previous)/1000), interval};
+    }
+}
+
+void combat_test_frame(int frame)
+{
+    combat_loop = frame;
+    if (frame == 1500) {
+        for (int i = 91; i < frame; ++i) {
+            const auto &s = combat_samples[i];
+            if (s.interval_us > 18000 || i % 120 == 0 || i == 141 ||
+                i == 421 || i == 701 || i == 961)
+                fprintf(stderr, "combat loop=%d work_us=%u interval_us=%u\n",
+                        i, s.work_us, s.interval_us);
+        }
+        fflush(stderr);
+    }
+    if (!battlefield_active()) return;
+    static unsigned seq = 0;
+    ++seq;
+    float angle = seq * .09f;
+    if (seq > 300 && seq <= 540)
+        move_pointer(530 + 265 * std::cos(angle), 340 + 185 * std::sin(angle));
+    if (seq == 541) show_categories(0);
+    if (seq == 721) wheel_input(HidNpadButton_Minus, {}, {}, 0);
+    if (seq > 540 && seq <= 900) {
+        // HID has positive Y up. Keep the same clockwise full-tilt sweep.
+        HidAnalogStickState right{int(JOYSTICK_MAX * std::cos(angle)), int(-JOYSTICK_MAX * std::sin(angle))};
+        wheel_input(0, {}, right, 0);
+    }
+    if (seq == 901) close_wheel();
+}

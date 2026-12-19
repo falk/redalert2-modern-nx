@@ -10,12 +10,26 @@
 
 #include <chrono>
 #include <condition_variable>
+#if !defined(__SWITCH__)
 #include <execinfo.h>
+#else
+static inline int backtrace(void **, int) { return 0; }
+static inline void backtrace_symbols_fd(void *const *, int, int) {}
+#endif
 #include <map>
 #include <pthread.h>
 #include <mutex>
 #include <signal.h>
+#if !defined(__SWITCH__)
 #include <dlfcn.h>
+#else
+#ifndef RTLD_DEFAULT
+#define RTLD_DEFAULT ((void *)0)
+#endif
+struct Dl_info { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; };
+static inline void *dlsym(void *, const char *) { return nullptr; }
+static inline int dladdr(const void *, Dl_info *) { return 0; }
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -161,9 +175,14 @@ void on_signal(int sig, siginfo_t *info, void *context)
     bool registers = os::fault_registers(context, &pc, &lr, &frame);
     Dl_info where = {};
     if (pc) dladdr((void *)pc, &where);
+#if !defined(__SWITCH__)
     snprintf(what, sizeof what, "signal %d at %s+%ld (fault address %p)", sig,
              where.dli_sname ? where.dli_sname : "?", where.dli_sname ? (long)(pc - (uintptr_t)where.dli_saddr) : 0L,
              info ? info->si_addr : nullptr);
+#else
+    (void)info;
+    snprintf(what, sizeof what, "signal %d", sig);
+#endif
     summary_locked(what);
     void *frames[48];
     int n = backtrace(frames, 48);
@@ -255,6 +274,7 @@ void ra2port_run_to(const char *target, int seconds)
     s.target = target ? target : "";
     s.seconds = seconds > 0 ? seconds : 5;
     s.start = std::chrono::steady_clock::now();
+#if !defined(__SWITCH__)
     struct sigaction action = {};
     action.sa_sigaction = on_signal;
     action.sa_flags = SA_SIGINFO;
@@ -262,6 +282,7 @@ void ra2port_run_to(const char *target, int seconds)
     for (int sig : {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT}) sigaction(sig, &action, nullptr);
     main_thread = pthread_self();
     signal(SIGUSR2, on_stall);
+#endif
     State *run = &s;
     s.watchdog = new std::thread([run] {
         {

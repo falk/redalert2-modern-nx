@@ -7,6 +7,7 @@
 #include "os.hpp"
 #include <ctype.h>
 
+#include <algorithm>
 #include <condition_variable>
 #include <dirent.h>
 #include <errno.h>
@@ -49,7 +50,92 @@ DWORD errno_to_win32(int e)
     }
 }
 
-struct File : HandleObject { int fd = -1; std::string path; ~File() { if (fd >= 0) close(fd); } };
+#ifdef __SWITCH__
+static std::mutex &switch_fs_lock() { static std::mutex m; return m; }
+#define SWITCH_FS_GUARD() std::lock_guard<std::mutex> _sw_fs_g(switch_fs_lock())
+#else
+#define SWITCH_FS_GUARD() ((void)0)
+#endif
+
+#ifdef __SWITCH__
+// Immutable installation archives. Cache the raw file below CCFileClass:
+// engine-owned images must remain separately allocated and deletable.
+// Access is serialized by switch_fs_lock. Every handle has its own cursor.
+struct MixSnapshot {
+    std::string path;
+    unsigned char *data = nullptr;
+    size_t size = 0;
+    struct stat metadata{};
+    ~MixSnapshot() { free(data); }
+};
+MixSnapshot *switch_mix(const char *path)
+{
+    if (!getenv("RA2_SWITCH_RESIDENT_MIX")) return nullptr;
+    const char *leaf = strrchr(path, '/');
+    if (!leaf || size_t(leaf - path) != strlen(data_dir()) ||
+        strncasecmp(path, data_dir(), leaf - path)) return nullptr;
+    static const char *names[] = {"ra2.mix", "ra2md.mix", "language.mix", "langmd.mix"};
+    static MixSnapshot files[4];
+    static size_t remaining = 640u * 1024 * 1024;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (strcasecmp(leaf + 1, names[i])) continue;
+        auto &f = files[i];
+        if (!f.path.empty()) return f.data && f.path == path ? &f : nullptr;
+        f.path = path;
+        struct stat st{};
+        if (stat(path, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
+            uint64_t(st.st_size) > remaining) return nullptr;
+        int fd = open(path, O_RDONLY);
+        if (fd < 0) return nullptr;
+        size_t size = size_t(st.st_size);
+        auto *data = static_cast<unsigned char *>(malloc(size));
+        size_t pos = 0;
+        while (data && pos < size) {
+            ssize_t n = read(fd, data + pos, std::min<size_t>(4 * 1024 * 1024, size - pos));
+            if (n <= 0) break;
+            pos += size_t(n);
+        }
+        close(fd);
+        if (pos != size) { free(data); return nullptr; }
+        f.data = data;
+        f.size = size;
+        f.metadata = st;
+        remaining -= size;
+        fprintf(stderr, "Switch MIX: cached %s (%zu bytes)\n", leaf + 1, size);
+        return &f;
+    }
+    return nullptr;
+}
+#endif
+
+struct File : HandleObject {
+    int fd = -1;
+    std::string path;
+#ifdef __SWITCH__
+    const MixSnapshot *mix = nullptr;
+    static constexpr size_t kReadBufSize = 131072; // 128 KiB read-ahead cache per read-only handle
+    uint8_t *rbuf = nullptr;
+    int64_t rbuf_start = 0;
+    size_t  rbuf_len   = 0;
+    int64_t pos        = 0;
+    int64_t fd_pos     = 0;
+    bool    writable   = false;
+#endif
+    bool information(struct stat &st) const {
+#ifdef __SWITCH__
+        if (mix) { st = mix->metadata; return true; }
+#endif
+        return fstat(fd, &st) == 0;
+    }
+    ~File() {
+        SWITCH_FS_GUARD();
+#ifdef __SWITCH__
+        delete[] rbuf;
+        rbuf = nullptr;
+#endif
+        if (fd >= 0) close(fd);
+    }
+};
 
 // FILETIME: 100 ns ticks since 1601-01-01 UTC.
 const uint64_t EPOCH_DIFF = 116444736000000000ull;
@@ -225,6 +311,19 @@ HANDLE CreateFileA(const char *name, DWORD access, DWORD share, void *security, 
             return RA2_INVALID_HANDLE;
         }
     }
+#ifdef __SWITCH__
+    if (!writes && disposition == 3 && (access & 0x10000000u) == 0) {
+        SWITCH_FS_GUARD();
+        if (const auto *mix = switch_mix(path)) {
+            File *f = new File;
+            f->kind = H_FILE;
+            f->path = path;
+            f->mix = mix;
+            set_last_error(0);
+            return handle_new(f);
+        }
+    }
+#endif
     int mode = 0;
     mode = (rd && wr) ? O_RDWR : wr ? O_WRONLY : O_RDONLY;
     switch (disposition) {
@@ -251,6 +350,9 @@ HANDLE CreateFileA(const char *name, DWORD access, DWORD share, void *security, 
     f->kind = H_FILE;
     f->fd = fd;
     f->path = path;
+#ifdef __SWITCH__
+    f->writable = writes;
+#endif
     set_last_error(0);
     progress_count(writes ? "files written" : "files opened", name);
     return handle_new(f);
@@ -259,8 +361,61 @@ HANDLE CreateFileA(const char *name, DWORD access, DWORD share, void *security, 
 BOOL ReadFile(HANDLE handle, void *buffer, DWORD size, DWORD *read_bytes, void *overlapped)
 {
     (void)overlapped;
+    SWITCH_FS_GUARD();
     File *f = (File *)handle_get(handle, H_FILE);
     if (!f) { set_last_error(ERROR_INVALID_HANDLE); return 0; }
+#ifdef __SWITCH__
+    if (f->mix) {
+        size_t pos = size_t(f->pos);
+        size_t n = pos < f->mix->size ? std::min<size_t>(size, f->mix->size - pos) : 0;
+        if (n) memcpy(buffer, f->mix->data + pos, n);
+        f->pos += n;
+        if (read_bytes) *read_bytes = DWORD(n);
+        return 1;
+    }
+    if (!f->writable) {
+        uint8_t *dst = (uint8_t *)buffer;
+        DWORD total = 0;
+        while (total < size) {
+            DWORD rem = size - total;
+            if (f->rbuf && f->pos >= f->rbuf_start && f->pos < f->rbuf_start + (int64_t)f->rbuf_len) {
+                size_t off = (size_t)(f->pos - f->rbuf_start);
+                size_t avail = f->rbuf_len - off;
+                size_t take = rem < avail ? (size_t)rem : avail;
+                memcpy(dst + total, f->rbuf + off, take);
+                f->pos += (int64_t)take;
+                total += (DWORD)take;
+                continue;
+            }
+            if (f->fd_pos != f->pos) {
+                fs_op(FS_SEEK);
+                off_t r = lseek(f->fd, (off_t)f->pos, SEEK_SET);
+                if (r < 0) { set_last_error(errno_to_win32(errno)); if (read_bytes) *read_bytes = total; return 0; }
+                f->fd_pos = (int64_t)r;
+            }
+            if (rem >= File::kReadBufSize) {
+                fs_op(FS_READ);
+                ssize_t n = read(f->fd, dst + total, rem);
+                if (n < 0) { set_last_error(errno_to_win32(errno)); if (read_bytes) *read_bytes = total; return 0; }
+                if (n == 0) break;
+                f->pos += n;
+                f->fd_pos += n;
+                total += (DWORD)n;
+                continue;
+            }
+            if (!f->rbuf) f->rbuf = new uint8_t[File::kReadBufSize];
+            fs_op(FS_READ);
+            ssize_t n = read(f->fd, f->rbuf, File::kReadBufSize);
+            if (n < 0) { set_last_error(errno_to_win32(errno)); if (read_bytes) *read_bytes = total; return 0; }
+            if (n == 0) break;
+            f->rbuf_start = f->pos;
+            f->rbuf_len = (size_t)n;
+            f->fd_pos += n;
+        }
+        if (read_bytes) *read_bytes = total;
+        return 1;
+    }
+#endif
     fs_op(FS_READ);
     ssize_t n = read(f->fd, buffer, size);
     if (n < 0) { set_last_error(errno_to_win32(errno)); if (read_bytes) *read_bytes = 0; return 0; }
@@ -271,22 +426,47 @@ BOOL ReadFile(HANDLE handle, void *buffer, DWORD size, DWORD *read_bytes, void *
 BOOL WriteFile(HANDLE handle, const void *buffer, DWORD size, DWORD *written, void *overlapped)
 {
     (void)overlapped;
+    SWITCH_FS_GUARD();
     File *f = (File *)handle_get(handle, H_FILE);
     if (!f) { set_last_error(ERROR_INVALID_HANDLE); return 0; }
+#ifdef __SWITCH__
+    if (f->mix) { set_last_error(ERROR_ACCESS_DENIED); return 0; }
+    f->rbuf_len = 0;
+#endif
     ssize_t n = write(f->fd, buffer, size);
     if (n < 0) { set_last_error(errno_to_win32(errno)); if (written) *written = 0; return 0; }
+#ifdef __SWITCH__
+    f->pos += n;
+    f->fd_pos += n;
+#endif
     if (written) *written = (DWORD)n;
     return 1;
 }
 
 DWORD SetFilePointer(HANDLE handle, LONG distance, LONG *high, DWORD method)
 {
+    SWITCH_FS_GUARD();
     File *f = (File *)handle_get(handle, H_FILE);
     if (!f) { set_last_error(ERROR_INVALID_HANDLE); return 0xFFFFFFFFu; }
     int64_t offset = high ? (((int64_t)*high << 32) | (uint32_t)distance) : (int64_t)distance;
+#ifdef __SWITCH__
+    if (!f->writable && (method == 0 || method == 1 || f->mix)) {
+        int64_t base = method == 0 ? 0 : method == 1 ? f->pos : int64_t(f->mix->size);
+        if (offset > INT64_MAX - base) { set_last_error(131); return 0xFFFFFFFFu; }
+        int64_t next_pos = base + offset;
+        if (next_pos < 0) { set_last_error(131); return 0xFFFFFFFFu; }
+        f->pos = next_pos;
+        if (high) *high = (LONG)((uint64_t)f->pos >> 32);
+        return (DWORD)f->pos;
+    }
+#endif
     fs_op(FS_SEEK);
     off_t r = lseek(f->fd, offset, method == 0 ? SEEK_SET : method == 1 ? SEEK_CUR : SEEK_END);
     if (r < 0) { set_last_error(131); return 0xFFFFFFFFu; }   // ERROR_NEGATIVE_SEEK
+#ifdef __SWITCH__
+    f->pos = (int64_t)r;
+    f->fd_pos = (int64_t)r;
+#endif
     if (high) *high = (LONG)((uint64_t)r >> 32);
     return (DWORD)r;
 }
@@ -295,7 +475,7 @@ DWORD GetFileSize(HANDLE handle, DWORD *high)
 {
     File *f = (File *)handle_get(handle, H_FILE);
     struct stat st;
-    if (!f || fstat(f->fd, &st) != 0) { set_last_error(ERROR_INVALID_HANDLE); return 0xFFFFFFFFu; }
+    if (!f || !f->information(st)) { set_last_error(ERROR_INVALID_HANDLE); return 0xFFFFFFFFu; }
     if (high) *high = (DWORD)((uint64_t)st.st_size >> 32);
     return (DWORD)st.st_size;
 }
@@ -304,7 +484,7 @@ BOOL GetFileTime(HANDLE handle, FILETIME *created, FILETIME *accessed, FILETIME 
 {
     File *f = (File *)handle_get(handle, H_FILE);
     struct stat st;
-    if (!f || fstat(f->fd, &st) != 0) { set_last_error(ERROR_INVALID_HANDLE); return 0; }
+    if (!f || !f->information(st)) { set_last_error(ERROR_INVALID_HANDLE); return 0; }
     ra2port::os::FileTimes times = ra2port::os::file_times(st);
     if (created) to_filetime(times.created, created);
     if (accessed) to_filetime(times.accessed, accessed);
@@ -319,7 +499,7 @@ BOOL SetFileTime(HANDLE handle, const FILETIME *created, const FILETIME *accesse
     if (!f) { set_last_error(ERROR_INVALID_HANDLE); return 0; }
     struct timeval tv[2];
     struct stat st;
-    fstat(f->fd, &st);
+    if (fstat(f->fd, &st) != 0) { set_last_error(ERROR_INVALID_HANDLE); return 0; }
     auto conv = [](const FILETIME *ft, struct timeval &out) {
         uint64_t v = ft64(ft) - EPOCH_DIFF;
         out.tv_sec = (time_t)(v / 10000000ull);
@@ -343,7 +523,7 @@ BOOL GetFileInformationByHandle(HANDLE handle, BY_HANDLE_FILE_INFORMATION *info)
 {
     File *f = (File *)handle_get(handle, H_FILE);
     struct stat st;
-    if (!f || fstat(f->fd, &st) != 0) { set_last_error(ERROR_INVALID_HANDLE); return 0; }
+    if (!f || !f->information(st)) { set_last_error(ERROR_INVALID_HANDLE); return 0; }
     memset(info, 0, sizeof *info);
     info->dwFileAttributes = attributes(st);
     ra2port::os::FileTimes times = ra2port::os::file_times(st);
@@ -580,6 +760,17 @@ BOOL FileTimeToSystemTime(const FILETIME *ft, SYSTEMTIME *st)
     return 1;
 }
 
+#if defined(__SWITCH__)
+static time_t switch_timegm(struct tm *tm)
+{
+    int y = tm->tm_year + 1900;
+    int m = tm->tm_mon + 1;
+    if (m <= 2) { y -= 1; m += 12; }
+    int64_t days = 365LL * y + y / 4 - y / 100 + y / 400 + (153 * m - 457) / 5 + tm->tm_mday - 719469;
+    return (time_t)(days * 86400LL + tm->tm_hour * 3600LL + tm->tm_min * 60LL + tm->tm_sec);
+}
+#endif
+
 BOOL SystemTimeToFileTime(const SYSTEMTIME *st, FILETIME *ft)
 {
     struct tm tm = {};
@@ -589,7 +780,11 @@ BOOL SystemTimeToFileTime(const SYSTEMTIME *st, FILETIME *ft)
     tm.tm_hour = st->wHour;
     tm.tm_min = st->wMinute;
     tm.tm_sec = st->wSecond;
+#if defined(__SWITCH__)
+    time_t s = switch_timegm(&tm);
+#else
     time_t s = timegm(&tm);
+#endif
     struct timespec t = {s, (long)st->wMilliseconds * 1000000L};
     to_filetime(t, ft);
     return 1;
@@ -603,6 +798,8 @@ BOOL FileTimeToLocalFileTime(const FILETIME *in, FILETIME *out)
 #if defined(_WIN32)
     // The Windows build (no tm_gmtoff): the local time read back as UTC, less now.
     int64_t gmtoff = (int64_t)_mkgmtime(&tm) - (int64_t)now;
+#elif defined(__SWITCH__)
+    int64_t gmtoff = (int64_t)switch_timegm(&tm) - (int64_t)now;
 #else
     int64_t gmtoff = tm.tm_gmtoff;
 #endif

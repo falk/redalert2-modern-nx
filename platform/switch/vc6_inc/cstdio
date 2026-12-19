@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <stdio.h>
+namespace std {
+using ::FILE; using ::size_t;
+using ::fopen; using ::fclose; using ::fread; using ::fwrite; using ::fseek; using ::ftell;
+using ::fflush; using ::feof; using ::ferror; using ::clearerr; using ::rewind;
+using ::fgetc; using ::fgets; using ::fputc; using ::fputs; using ::getc; using ::putc;
+using ::printf; using ::fprintf; using ::sprintf; using ::snprintf;
+using ::vprintf; using ::vfprintf; using ::vsprintf; using ::vsnprintf;
+using ::scanf; using ::fscanf; using ::sscanf;
+using ::puts; using ::putchar; using ::remove; using ::rename; using ::perror;
+}

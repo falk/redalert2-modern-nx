@@ -50,6 +50,9 @@ bool Is_Current_Channel_Flag_8(void)
 extern "C" char *getenv(char const *);
 extern "C" int dprintf(int, char const *, ...);
 extern "C" int ra2__vsnprintf(char *dst, unsigned long cap, char const *fmt, __builtin_va_list ap);   // native/port/src/crt.cpp
+#if defined(__SWITCH__) && !defined(__cdecl)
+#define __cdecl
+#endif
 void __cdecl DebugString(char const *format, ...)
 {
     static int enabled = -1;

@@ -19,6 +19,10 @@ namespace ra2port { void toggle_watch(const void *pixels, int width, int height,
 #include <string.h>
 #include <vector>
 
+#ifdef __SWITCH__
+namespace ra2switch { void forget_surface(const void *pixels); }
+#endif
+
 using namespace ra2port;
 
 namespace {
@@ -128,7 +132,13 @@ struct Surface {
     virtual HRESULT PageLock(DWORD) { return DD_OK; }
     virtual HRESULT PageUnlock(DWORD) { return DD_OK; }
     virtual HRESULT SetSurfaceDesc(DDSURFACEDESC *, DWORD) { return E_NOTIMPL; }
-    virtual ~Surface() {}
+    virtual ~Surface()
+    {
+#ifdef __SWITCH__
+        // The Switch host borrows the pixel buffer until the frame ends.
+        ra2switch::forget_surface(pixels.data());
+#endif
+    }
 
     ULONG refs = 1;
     LONG width = 0, height = 0, pitch = 0, bytes = 2;

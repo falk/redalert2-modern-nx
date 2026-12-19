@@ -109,14 +109,16 @@ ROT64 = ('    __MINGW_EXTENSION unsigned __int64 __cdecl _rotl64(unsigned __int6
          '    __MINGW_EXTENSION unsigned __int64 __cdecl _rotr64(unsigned __int64 Value,int Shift);\n')
 SELECT = ('  WINSOCK_API_LINKAGE int WSAAPI select(int nfds,ra2ws_fd_set *readfds,ra2ws_fd_set *writefds,'
           'ra2ws_fd_set *exceptfds,const TIMEVAL *timeout);\n')
-SELECT_LINUX = '#if !defined(__linux__)\n' + SELECT + '#endif\n'
+SELECT_LINUX = '#if !defined(__linux__) && !defined(__SWITCH__)\n' + SELECT + '#endif\n'
 POST = {
     '_mingw.h': [('#ifdef _MSC_VER\n#define USE___UUIDOF\t1', '#if defined(_MSC_VER) || defined(__clang__)\n#define USE___UUIDOF\t1')],
     'rpcndr.h': [('#define MIDL_INTERFACE(x) struct\n', '#define MIDL_INTERFACE(x) struct __declspec(uuid(x)) __declspec(novtable)\n')],
     'winnt.h': [('#ifndef DECLSPEC_UUID\n#define DECLSPEC_UUID(x)\n', '#ifndef DECLSPEC_UUID\n#define DECLSPEC_UUID(x) __declspec(uuid(x))\n'),
-                (ROT64, '#if !defined(__linux__)\n' + ROT64 + '#endif\n')],
+                (ROT64, '#if !defined(__linux__) && !defined(__SWITCH__)\n' + ROT64 + '#endif\n'),
+                ('#if defined (__aarch64__) || defined(__arm64ec__)\n    register struct _TEB *__mingw_current_teb __asm__("x18");',
+                 '#if (defined (__aarch64__) || defined(__arm64ec__)) && !defined(__SWITCH__)\n    register struct _TEB *__mingw_current_teb __asm__("x18");')],
     'corecrt.h': [('#ifndef __CYGWIN__ /* Cygwin defines mbstate_t themselves */',
-                   '#if !defined(__CYGWIN__) && !defined(__APPLE__) && !defined(__linux__) /* the host defines mbstate_t */')],
+                   '#if !defined(__CYGWIN__) && !defined(__APPLE__) && !defined(__linux__) && !defined(__SWITCH__) /* the host defines mbstate_t */')],
     'comip.h': [('bool operator!=(int null) { return !(operator==(null)); }',
                  'bool operator!=(int null) { return !(operator==(null)); }\n'
                  '  bool operator==(__typeof__(0L) null) { return operator==((int)null); }\n'

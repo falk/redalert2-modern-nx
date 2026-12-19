@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build the two homebrew executables without an installed SDK or game data.
+FROM devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282 AS builder
+
+# llvm-mingw provides the Windows headers and the Linux clang++, llvm-nm
+# and llvm-cxxfilt executables used by the source and save layout generators.
+ENV RA2_LLVM_MINGW=/opt/llvm-mingw
+RUN set -eu; \
+    curl -fsSL --retry 3 -o /tmp/llvm-mingw.tar.xz \
+        https://github.com/mstorsjo/llvm-mingw/releases/download/20261020/llvm-mingw-20261020-ucrt-ubuntu-22.04-x86_64.tar.xz; \
+    echo '55064b60b991a1e1e8090b8c2f84e82b22cfe5903d12c159d65064cf5e8ae335  /tmp/llvm-mingw.tar.xz' | sha256sum -c -; \
+    mkdir -p "$RA2_LLVM_MINGW"; \
+    tar -xJf /tmp/llvm-mingw.tar.xz -C "$RA2_LLVM_MINGW" --strip-components=1 --wildcards \
+        '*/bin' '*/lib/lib*.so*' '*/lib/clang/*/include' '*/generic-w64-mingw32/include'; \
+    rm /tmp/llvm-mingw.tar.xz
+ENV PATH="${RA2_LLVM_MINGW}/bin:${PATH}"
+
+ARG JOBS=8
+RUN --network=none --mount=type=bind,target=/src --mount=type=tmpfs,target=/build \
+    cmake -S /src -B /build -G Ninja \
+        -DCMAKE_TOOLCHAIN_FILE=/src/cmake/switch-toolchain.cmake \
+        -DCMAKE_BUILD_TYPE=Release -DRA2_NATIVE_YR=ON && \
+    cmake --build /build --parallel "$JOBS" --target ra2-native-nro yr-native-nro && \
+    mkdir /out && cp /build/ra2-native.nro /build/yr-native.nro /out/
+
+FROM scratch AS artifacts
+COPY --from=builder /out/ /

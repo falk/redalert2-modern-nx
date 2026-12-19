@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <math.h>
+#include <stdlib.h>
+namespace std {
+using ::sin; using ::cos; using ::tan; using ::asin; using ::acos; using ::atan; using ::atan2;
+using ::sinh; using ::cosh; using ::tanh; using ::exp; using ::log; using ::log10;
+using ::pow; using ::sqrt; using ::ceil; using ::floor; using ::fabs; using ::fmod;
+using ::frexp; using ::ldexp; using ::modf;
+using ::abs; using ::labs;
+inline float abs(float x) { return ::fabsf(x); }
+inline double abs(double x) { return ::fabs(x); }
+}

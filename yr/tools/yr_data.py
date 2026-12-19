@@ -185,16 +185,16 @@ def main():
     ap.add_argument('--system-libs', nargs='*', default=[])
     ap.add_argument('--frameworks', nargs='*', default=[])
     ap.add_argument('--sdk', default='', help="the SDK whose system libraries count (the iOS build's; lane Y7)")
-    ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple',
-                    help='object format (lane Y13: x86_64 Windows; lane L2: x86_64 Linux)')
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux', 'switch'), default='apple',
+                    help='object format (lane Y13: x86_64 Windows; lane L2: x86_64 Linux; Nintendo Switch ELF)')
     ap.add_argument('--nm', default='nm', help="nm for the objects (Windows: the toolchain's llvm-nm)")
     ap.add_argument('--sysroot', default='', help='Windows: the mingw-w64 sysroot')
     ap.add_argument('--cxx', default='clang++', help="Linux: the build's C++ compiler (its driver finds the system libraries)")
     a = ap.parse_args()
     if a.target == 'windows':
         link_closure.NM, link_closure.PREFIX = a.nm, '_'
-    elif a.target == 'linux':
-        # ELF names read in the Mach-O spelling, as link_closure.py --target linux reads them (lane L3).
+    elif a.target in ('linux', 'switch'):
+        # ELF names read in the Mach-O spelling, as link_closure.py --target linux/switch reads them (lane L3).
         link_closure.NM, link_closure.PREFIX = a.nm, '_'
         link_closure.LINKER_PREFIXES = ('___start_', '___stop_')
         link_closure.CXXFILT_FLAGS = ['--strip-underscore']
@@ -203,6 +203,8 @@ def main():
     paths = [p for p in paths if not p.endswith(a.out.with_suffix('.cpp.o').name)]
     if a.target == 'windows':
         system = link_closure.windows_system_exports(a.sysroot, a.system_libs)
+    elif a.target == 'switch':
+        system = link_closure.switch_system_exports([l for l in a.system_libs if l])
     elif a.target == 'linux':
         system = link_closure.linux_system_exports(a.cxx, [l for l in a.system_libs if l])
     else:
@@ -363,7 +365,7 @@ def main():
             '    {0x%08X, %d, %s, %d},' % p for p in sorted(places)] + ['    {0, 0, 0, 0}};', '}', '']
     a.out.parent.mkdir(parents=True, exist_ok=True)
     body = '\n'.join(text)
-    if a.target in ('windows', 'linux'):
+    if a.target in ('windows', 'linux', 'switch'):
         import coff_asm_labels   # the COFF spellings of the labels (no leading underscore; ELF's are the same)
         body = coff_asm_labels.coff_text(body)
     a.out.write_text(body)

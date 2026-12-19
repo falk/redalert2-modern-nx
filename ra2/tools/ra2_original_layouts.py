@@ -57,7 +57,7 @@ def rb_args(unit, triple, cache):
     # additions are missing -- -stdlib=libc++ and the dialect header's force-include -- and the dump
     # stops at "fatal error: 'cmath' file not found" (the Mac's flags on an x86_64 host), after which
     # 70 of the save-format classes have no layout. -arch arm64 is dropped below as before.
-    base = [f for f in rb_flags(GEN, linux=(triple == 'linux64'))
+    base = [f for f in rb_flags(GEN, linux=(triple == 'linux64'), switch=(triple == 'switch64'))
             if f not in ('-O2', '-arch', 'arm64', '-fno-zero-initialized-in-bss', '-ferror-limit=50')]
     # rb_flags is a flat list: drop the native prelude pair and the mingw include, re-added per triple.
     out, skip = [], 0
@@ -83,6 +83,11 @@ def rb_args(unit, triple, cache):
         return ([ol.CXX['win64'], '-include', str(ol.YR_SDK / 'yr_win_first.h'), '-include', str(ROOT / 'platform/win/dialect_win.hpp')]
                 + out + dump + ['-include', str(ol.PRELUDE), '-include', str(ol.YR_SDK / 'yr_prelude.h'),
                                 '-isystem', str(GEN / 'mingw'), str(unit)])
+    if triple == 'switch64':
+        # Nintendo Switch (aarch64-none-elf): use rb_flags(..., switch=True) directly with clang++.
+        sw_flags = [f for f in rb_flags(GEN, switch=True)
+                    if f not in ('-O2', '-fno-zero-initialized-in-bss', '-ferror-limit=50')]
+        return ([ol.CXX['switch64'], '--target=aarch64-none-elf'] + sw_flags + dump + [str(unit)])
     if triple == 'linux64':
         # The Linux build (lane L6; ra2/ra2.cmake passes --target linux): the Mac's units' flags on the host's own
         # target (LP64, Itanium; clang refuses -arch for ELF; TRIPLES adds RA2PORT_ALLOW_HOST for prelude.hpp's arm64

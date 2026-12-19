@@ -17,6 +17,7 @@ with their own section names (defer_coff, defer_elf).
     python3 yr/tools/defer_initializers.py --inputs <link_inputs.txt>
 """
 import argparse
+import os
 import struct
 from pathlib import Path
 
@@ -115,7 +116,9 @@ def defer_elf(path, data, section):
         flags = struct.unpack_from('<Q', data, h + 8)[0]
         struct.pack_into('<II', data, h, name_off, SHT_PROGBITS)
         struct.pack_into('<Q', data, h + 8, flags | SHF_GNU_RETAIN)
+    st = path.stat()
     path.write_bytes(bytes(data))
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
     return len(targets)
 
 

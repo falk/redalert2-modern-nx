@@ -112,6 +112,38 @@ statically and carries its licence (`ra2/ra2.cmake`, `yr/combined.cmake`; `packa
 it); the Windows folder carries `SDL3.dll` and its licence. The LLVM exception asks no notice for the runtime in
 binary form; the release's Windows zip carries llvm-mingw's `LICENSE.TXT` anyway. Neither library is copied into Git.
 
+## Switch dependencies
+
+The Switch port links libnx for platform services and audio, deko3d for rendering and
+switch-zlib for the optional artwork reader. These come from devkitPro. The build uses
+devkitA64, uam and switch-tools to compile and package the NROs. The optional artwork
+compiler uses OpenCNC3D's `ramix.py` and libpng. The HD-2D importer also uses Pillow.
+These dependencies and the artwork packs are external to this repository.
+
+The sharpening filter in `platform/switch/shaders/present_fsh.glsl` uses the RCAS algorithm
+from [AMD FidelityFX Super Resolution](https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/master/ffx-fsr/ffx_fsr1.h).
+
+```text
+FidelityFX Super Resolution Sample
+//
+Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files(the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and / or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions :
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
 ## Vendored launcher assets: `vendor/launcher-assets` (lane P106)
 
 The combined app's launcher (`platform/sdl/launcher.cpp`) draws its text with these, vendored unchanged in

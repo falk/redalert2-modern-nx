@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <stddef.h>
+namespace std {
+class type_info {
+public:
+    virtual ~type_info();
+    const char *name() const noexcept { return __name[0] == '*' ? __name + 1 : __name; }
+    bool before(const type_info &arg) const noexcept { return __name < arg.__name; }
+    bool operator==(const type_info &arg) const noexcept { return __name == arg.__name; }
+    bool operator!=(const type_info &arg) const noexcept { return !operator==(arg); }
+    size_t hash_code() const noexcept { return reinterpret_cast<size_t>(__name); }
+protected:
+    const char *__name;
+    explicit type_info(const char *n) : __name(n) {}
+private:
+    type_info(const type_info &) = delete;
+    type_info &operator=(const type_info &) = delete;
+};
+}

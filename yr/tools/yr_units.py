@@ -183,7 +183,17 @@ def main():
             continue
         name = rel[:-4].replace('/', '__')
         target = out / 'units' / (name + '.cpp')
-        emit(target, '#line 1 "vendor/ra2-decomp/src/%s"\n' % rel + native_units.port(apply_fixups('src/' + rel, read(src), fixups)) +
+        text = native_units.port(apply_fixups('src/' + rel, read(src), fixups))
+        if rel in ('foot.cpp', 'techno.cpp'):
+            import switch_target
+            text = switch_target.transform(rel, text)
+        if rel in ('map.cpp', 'mouse.cpp'):
+            import switch_topology
+            text = switch_topology.transform(rel, text)
+        if rel == 'astar.cpp':
+            import switch_astar
+            text = switch_astar.generate(text)
+        emit(target, '#line 1 "vendor/ra2-decomp/src/%s"\n' % rel + text +
              member_alias_text(members.get(target.name, [])))
         units.append(target)
     unused = [r.get('old', r.get('cut', r['file'])) for r in fixups if not r['hits'] and (not only or r['file'] == '*' or r['file'].startswith('hdr/'))]

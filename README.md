@@ -1,5 +1,7 @@
 # redalert2-modern
 
+**Nintendo Switch** · [Build and install both games](#building-for-nintendo-switch) · [Controls, graphics and optional artwork](docs/switch-controls.md)
+
 Red Alert 2 and Yuri's Revenge as native apps for the Mac (Apple silicon), iPhone/iPad and Windows (x86_64). Red Alert 2
 is built from the **rebuild tree** of
 redalert2-decomp: C++ reconstructed from the base Red Alert 2 executable (1.006) and checked there against it
@@ -67,10 +69,10 @@ Prerequisites (the script downloads and installs nothing):
 
 - Xcode (for iOS; the command line tools are enough for the Mac), CMake 3.24 or later, Ninja and Python 3
   (`brew install cmake ninja`).
-- All builds: the llvm-mingw 20261020 macOS release (`llvm-mingw-20261020-ucrt-macos-universal`,
+- Builds on a Mac use the llvm-mingw 20261020 macOS release (`llvm-mingw-20261020-ucrt-macos-universal`,
   github.com/mstorsjo/llvm-mingw) extracted, at `RA2_LLVM_MINGW` or under `toolchains/`. The game's Win32 and
   DirectX headers come from it at build time; nothing of it is copied or linked.
-- All builds: the SDL 3.4.2 source, `RA2_SDL_SOURCE` or `toolchains/SDL3-3.4.2.tar.gz` (SHA-256 checked). iOS builds
+- The SDL builds use the SDL 3.4.2 source, `RA2_SDL_SOURCE` or `toolchains/SDL3-3.4.2.tar.gz` (SHA-256 checked). iOS builds
   it statically into the app; windows-one as the one `SDL3.dll` beside the thin host and the two engine DLLs; the Mac
   as `libSDL3.0.dylib` in the app's Frameworks, with the deployment target `RA2_MAC_MIN` (default 13.0), so the Mac
   app runs on macOS 13 and later (lane P98). `RA2_MAC_SDL=system` uses Homebrew's SDL3 instead (`brew install sdl3`;
@@ -89,6 +91,51 @@ Prerequisites (the script downloads and installs nothing):
 The Mac and Simulator apps are signed ad hoc; nothing is notarised or signed with a developer identity. The release
 (`packaging/make_release.sh`) ships the Mac app ad-hoc signed and the iOS app unsigned, for players to sign with
 their own Apple ID (`docs/PLAYING.md`).
+
+### Building for Nintendo Switch
+
+The Switch port builds one NRO per game. It uses libnx for controllers and audio, and deko3d for rendering.
+
+#### Docker
+
+From the repository root, run this command with Docker BuildKit and Linux containers enabled.
+The first build downloads the pinned devkitPro image and llvm-mingw toolchain. Compilation runs
+offline and needs no local SDK or game installation.
+
+```sh
+docker build --platform linux/amd64 -f Dockerfile.switch \
+  --output type=local,dest=build/switch-docker .
+```
+
+The output directory contains `ra2-native.nro` and `yr-native.nro`, both built in Release mode.
+Add `--build-arg JOBS=4` before the final `.` to reduce parallel compilation from eight jobs to four.
+
+#### Local toolchain
+
+On Linux, install CMake 3.24+, Ninja, Python 3, Clang with AArch64 support, and devkitPro's Switch tools
+(devkitA64, libnx, deko3d, uam, switch-tools and switch-zlib). Set `DEVKITPRO` if installed outside
+`/opt/devkitpro`. Set `RA2_LLVM_MINGW` to an extracted llvm-mingw release containing
+`generic-w64-mingw32/include`, or extract it under `toolchains/`.
+
+```sh
+cmake -S . -B build/switch -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/switch-toolchain.cmake \
+  -DCMAKE_BUILD_TYPE=Release -DRA2_NATIVE_YR=ON
+cmake --build build/switch --target ra2-native-nro yr-native-nro
+```
+
+#### Installation
+
+Copy `ra2-native.nro` and `yr-native.nro` from `build/switch-docker/` (Docker) or `build/switch/`
+(local toolchain) to `sdmc:/switch/`.
+Copy the contents of your own game installation to `sdmc:/switch/redalert2/` so that
+`game.exe` and `ra2.mix` are directly inside that folder. Yuri's Revenge also needs
+`gamemd.exe`, `ra2md.mix` and the rest of the expansion data. Launch the desired game in full
+application mode. Saves and settings go under `sdmc:/switch/redalert2_saves/`, with a separate
+`YR/` subfolder for the expansion.
+
+Release builds keep diagnostics on nxlink by default. Choosing Debug or Profile enables SD logging.
+See the [Switch guide](docs/switch-controls.md) for controller mappings, optional graphics packs and local tests.
 
 ### Building on a Windows PC
 

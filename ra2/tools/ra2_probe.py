@@ -27,8 +27,28 @@ import host_tools  # noqa: E402
 MINGW = os.environ.get('RA2_LLVM_MINGW', '')
 
 
-def flags(gen, windows=False, linux=False):
+def flags(gen, windows=False, linux=False, switch=False):
     sdk = ROOT / 'yr/sdk'
+    if switch:
+        # Nintendo Switch (aarch64-none-elf / libnx / newlib): LP64 like Mac/Linux, compiled with
+        # host clang++ --target=aarch64-none-elf via switch_cxx_wrapper.sh using minimal vc6_inc C++
+        # headers so VC6 -fno-wchar does not collide with devkitA64's libstdc++.
+        dkp = os.environ.get('DEVKITPRO', '/opt/devkitpro')
+        out = flags(gen)
+        i = out.index('-arch')
+        del out[i:i + 2]
+        out.append('-fno-strict-return')
+        # AArch64 ELF defaults `char` to unsigned, whereas VC6/x86/Darwin default `char` to signed
+        # (e.g. FootClass::CurrentTube == -1 < TUBE_FIRST). Must match VC6 signed-char semantics!
+        out.append('-fsigned-char')
+        return [
+            '-D__SWITCH__', '-D_GNU_SOURCE', '-nostdinc++',
+            '-isystem', str(ROOT / 'platform/switch/vc6_inc'),
+            '--sysroot=' + dkp + '/devkitA64/aarch64-none-elf',
+            '-isystem', dkp + '/devkitA64/aarch64-none-elf/include',
+            '-isystem', dkp + '/libnx/include',
+            '-include', str(ROOT / 'platform/switch/dialect_switch.hpp'),
+        ] + out
     if linux:
         # The x86_64 Linux build (lane L2): LP64 as the Mac, so the Mac's flags, the same rewritten Win32 headers
         # (long -> RA2_LONG, after the host's C library: -idirafter, glibc's headers win) and the host's own target
@@ -43,6 +63,9 @@ def flags(gen, windows=False, linux=False):
         # A function that falls off its end returns what eax held, as on the Mac (Apple clang's default
         # -fno-strict-return; the Windows build's lane P19): the host's clang would trap there.
         out.append('-fno-strict-return')
+        # AArch64 ELF defaults `char` to unsigned, whereas VC6/x86/Darwin default `char` to signed
+        # (e.g. FootClass::CurrentTube == -1 < TUBE_FIRST). Must match VC6 signed-char semantics!
+        out.append('-fsigned-char')
         # The dialect's collisions with glibc (GNU inline, the 64-bit MS intrinsics, mm_malloc.h) are settled in one
         # forced include ahead of the prelude (lane L10), as platform/win/dialect_win.hpp does for Windows.
         return ['-include', str(ROOT / 'platform/linux/dialect_linux.hpp')] + out
@@ -61,6 +84,9 @@ def flags(gen, windows=False, linux=False):
         # clang has -fno-strict-return by default; mingw's clang trapped there (int3: lane P19, Yuri's Revenge's
         # TechnoClass::VoiceDeploy at an MCV's deploy click, "Red Alert 2 stopped" on codex1's PC).
         out.append('-fno-strict-return')
+        # AArch64 ELF defaults `char` to unsigned, whereas VC6/x86/Darwin default `char` to signed
+        # (e.g. FootClass::CurrentTube == -1 < TUBE_FIRST). Must match VC6 signed-char semantics!
+        out.append('-fsigned-char')
         # PR #19: keep a destructor's stores to its own object (the original calls ~EBolt() by hand and keeps
         # using the bolt); clang 23 drops them under -flifetime-dse. Apple clang rejects the flag: Windows only.
         out.append('-fno-lifetime-dse')
@@ -77,13 +103,13 @@ def flags(gen, windows=False, linux=False):
             '-idirafter', str(gen / 'mingw'), '-fno-zero-initialized-in-bss']
 
 
-def cmake_flags(gen, windows=False, linux=False):
+def cmake_flags(gen, windows=False, linux=False, switch=False):
     """The units' flags as ra2/ra2.cmake reads them (';'-separated), every path in forward slashes (lane P48).
 
     ra2.cmake passes each two-word option (-include <path>, ...) as one SHELL: option, which CMake splits as a Unix
     shell would: on a Windows host pathlib's backslashes were taken as escapes and dropped, so clang was asked for
     C:ra2w...yrsdkyr_win_first.h (codex1's PC, ahtoi.cpp and audattr.cpp, the first units built)."""
-    return ';'.join(host_tools.slashed(f) for f in flags(gen, windows, linux))
+    return ';'.join(host_tools.slashed(f) for f in flags(gen, windows, linux, switch))
 
 
 ERR = re.compile(r'^(.*?):(\d+):\d+: (?:fatal )?error: (.*)$', re.M)
@@ -95,7 +121,7 @@ def main():
     ap.add_argument('--asan', action='store_true', help='AddressSanitizer objects (OUT/obj[-nm]-asan), for diagnosing heap faults')
     ap.add_argument('--print-flags', action='store_true',
                     help="make the rewritten mingw headers if needed, print the units' compile flags (';'-separated, for CMake) and stop")
-    ap.add_argument('--target', choices=('apple', 'windows', 'linux'), default='apple',
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux', 'switch'), default='apple',
                     help="windows: the x86_64 Windows build's flags and headers (the macOS SDK's C headers named by --host-headers); "
                          "linux: the x86_64 Linux build's (the Mac's headers and flags on the host's target; no --host-headers)")
     ap.add_argument('--host-headers', default='', help='the Windows build: <macOS SDK>/usr/include (yr_sdk.py --host-headers)')
@@ -123,12 +149,14 @@ def main():
         subprocess.run([sys.executable, '-B', str(ROOT / 'yr/tools/yr_sdk.py'), '--mingw', str(mingw[0]),
                         '--out', str(gen / 'mingw-i686')], check=True, stdout=sys.stderr)
     if a.print_flags:
-        print(cmake_flags(gen, a.target == 'windows', a.target == 'linux'), end='')
+        print(cmake_flags(gen, a.target == 'windows', a.target == 'linux', a.target == 'switch'), end='')
         return
     only = set(x for x in a.only.split(',') if x)
     units = sorted(u for u in (gen / 'units').glob('*.cpp') if not only or u.stem in only or u.name in only)
-    # The Linux build's units compile with its own flags (lane L2); the Mac's otherwise, as before.
-    base = ['clang++'] + flags(gen, linux=a.target == 'linux') + (['-DRA2_NON_MATCHING'] if a.non_matching else [])
+    # The Linux/Switch build's units compile with their own flags; the Mac's otherwise, as before.
+    base = ['clang++'] + (['--target=aarch64-none-elf'] if a.target == 'switch' else []) + \
+           flags(gen, linux=a.target == 'linux', switch=a.target == 'switch') + \
+           (['-DRA2_NON_MATCHING'] if a.non_matching else [])
     objdir = gen / ('obj-nm' if a.non_matching else 'obj')
     if a.asan:
         base += ['-fsanitize=address', '-fsanitize-recover=address', '-fno-sanitize-address-use-after-scope', '-fno-omit-frame-pointer', '-g1']   # Westwood's straws unlink from destroyed neighbours (benign)

@@ -150,6 +150,12 @@ static bool RB_Point_In_View(Point2D const & pixel, char const * spec)
 	return(false);
 }
 
+#ifdef __SWITCH__
+#define SWITCH_YR_SIDEBAR
+#include "../../platform/switch/sidebar_native.inc"
+#undef SWITCH_YR_SIDEBAR
+#endif
+
 extern "C" int yr_step_resolve_point(char const * spec, int * x, int * y)
 {
 	HouseClass * player = PlayerPtr;

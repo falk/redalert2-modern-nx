@@ -225,12 +225,31 @@ static void yr_native_harness_save(int frame)
 void yr_native_harness_frame(int frame);
 extern "C" void yr_step_server_frame(int frame);   // glue/yr_stepserver.cpp (lane P50)
 
+#ifdef __SWITCH__
+// Match RA2's single-player tactical speed without changing network pacing.
+#include <stdint.h>
+extern "C" uint64_t ra2port_monotonic_ns(void);
+extern "C" void ra2port_sleep_until_ns(uint64_t deadline);
+static bool sw_slow = false;
+extern "C" void ra2_switch_set_slowmo(int on) { sw_slow = on != 0; }
+#endif
+
 void Yr_Map_Zoom_Frame();   // glue/yr_map_zoom.cpp: a zoom gesture's step (lane N18)
 void Yr_Map_Zoom_End();     // glue/yr_map_zoom.cpp: play is over (lane N21)
 bool yr_native_main_loop(void)
 {
     static int frames = 0;
     ra2_enh_in_play(1);
+#ifdef __SWITCH__
+    static uint64_t deadline = 0;
+    if (sw_slow && (Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH)) {
+        uint64_t now = ra2port_monotonic_ns();
+        if (now < deadline) ra2port_sleep_until_ns(deadline);
+        deadline = (now < deadline ? deadline : now) + 50000000u;
+    } else {
+        deadline = 0;
+    }
+#endif
     bool over = Main_Loop();
     // Main_Loop returned true (won, lost, restarted or aborted: the game loop's end check runs next):
     // play is over and a zoomed game's last frame is cleared, as Red Alert 2 does at the same point
