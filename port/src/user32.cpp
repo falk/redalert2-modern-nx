@@ -41,6 +41,9 @@ struct Window : HandleObject {
     std::vector<Item> items;
     int cursel = -1, top = 0, item_height = 16, pos = 0, range_min = 0, range_max = 100;
     bool visible = false, enabled = true;
+#ifdef __SWITCH__
+    bool multiplayer_button = false;
+#endif
     bool destroying = false;          // between DestroyWindow's entry and its removal (no paint, no invalidate)
     std::string cls, title;
     void *host_window = nullptr;
@@ -1810,6 +1813,13 @@ LRESULT dialog_manager_proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpara
 {
     Window *w = win(hwnd);
     if (!w) return 0;
+#ifdef __SWITCH__
+    // A shortcut or a posted WM_COMMAND can bypass disabled-button hit testing.
+    if (message == 0x0111) {
+        Window *button = child_with(w, (LONG)(wparam & 0xFFFF));
+        if (button && button->multiplayer_button) return 0;
+    }
+#endif
     if (message == 0x0111 && (LONG)(wparam & 0xFFFF) == kToggleId && hwnd == toggle_menu) {   // WM_COMMAND
         if ((wparam >> 16) == 0 && toggle_clicked && !game_exit_pending) {
             fprintf(stderr, "port: game toggle clicked\n");
@@ -1920,6 +1930,13 @@ HWND build_dialog(const void *templ, unsigned id, HWND parent, DLGPROC proc, LPA
         c->parent = hdlg;
         c->visible = (cstyle & 0x10000000u) != 0;
         c->enabled = (cstyle & 0x08000000u) == 0;
+#ifdef __SWITCH__
+        // Indirect templates can lack a dialog ID. Match the original resource
+        // keys before localization in both games' main and Options menus.
+        c->multiplayer_button = ((cid == 0x578 || cid == 0x5CD) && text == "GUI:Network") ||
+                                (cid == 0x684 && text == "GUI:WWOnline");
+        if (c->multiplayer_button) c->enabled = false;
+#endif
         auto it = classes.find(ccls);
         c->proc = it != classes.end() ? it->second : predefined_proc(ccls);
         c->rect = {dialog_units_x(ix), dialog_units_y(iy), dialog_units_x(ix + icx), dialog_units_y(iy + icy)};

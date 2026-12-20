@@ -344,6 +344,12 @@ extern "C" {
 
 int WSAStartup(uint16_t version, void *data)
 {
+#ifdef __SWITCH__
+    // Report multiplayer unavailable to the game's IPX probe. nxlink uses libnx directly.
+    (void)version;
+    (void)data;
+    return 10091;   // WSASYSNOTREADY
+#else
     // WSADATA: wVersion, wHighVersion, szDescription[257], szSystemStatus[129],
     // iMaxSockets, iMaxUdpDg, lpVendorInfo.
     unsigned char *d = (unsigned char *)data;
@@ -356,6 +362,7 @@ int WSAStartup(uint16_t version, void *data)
         strcpy((char *)d + 4 + 257, "Running");
     }
     return 0;
+#endif
 }
 int WSACleanup(void) { return 0; }
 int WSAGetLastError(void) { return wsa_error; }
@@ -382,6 +389,13 @@ int EnumProtocolsA(int *protocols, void *buffer, uint32_t *length)
 
 SOCKET ra2_socket(int family, int type, int protocol)
 {
+#ifdef __SWITCH__
+    (void)family;
+    (void)type;
+    (void)protocol;
+    wsa_error = 10093;   // WSANOTINITIALISED
+    return ~0u;         // INVALID_SOCKET
+#else
     if (family == AF_IPX_WIN) {
         // An IPX datagram socket: a UDP socket that may broadcast (see the file comment).
         if (type != SOCK_DGRAM || protocol != NSPROTO_IPX_WIN) { wsa_error = 10043; return ~0u; }   // WSAEPROTONOSUPPORT
@@ -396,6 +410,7 @@ SOCKET ra2_socket(int family, int type, int protocol)
     int s = socket(family, type, protocol);
     if (s < 0) { set_error(); return ~0u; }
     return (SOCKET)s;
+#endif
 }
 int closesocket(SOCKET s)
 {
