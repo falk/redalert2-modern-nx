@@ -633,6 +633,9 @@ void ra2_enh_loading(void) { ra2_enh_in_play(0); }
 int ra2_enh_modern_controls(void) { return 1; }
 int ra2_enh_queue_five(void) { return 1; }
 int ra2_host_touch_click(void) { return 0; }
+int ra2_enh_tap_clear(void) { return 0; }
+// Keep upstream's default menu timer behavior independent of graphics presets.
+int ra2_enh_bug_fixes(void) { return 0; }
 
 int ra2_host_widescreen_target(int cur_w, int cur_h, int *w, int *h)
 {
