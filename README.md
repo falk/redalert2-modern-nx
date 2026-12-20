@@ -2,7 +2,7 @@
 
 This Switch port is a fork of [meastes/redalert2-modern](https://github.com/meastes/redalert2-modern). Both games run natively with dual-stick controls, radial menus and integer map zoom.
 
-**Source preview.** Play campaign or skirmish against the AI. Multiplayer is disabled on Switch. Campaign testing is still underway.
+**Source preview.** Play the campaigns or battle the AI in skirmishes. Campaign testing is still underway. Multiplayer is disabled and isn’t a current goal for the Switch port.
 
 You’ll need a homebrew-enabled Switch and your own [PC game files](docs/PLAYING.md#1-get-a-supported-copy-of-the-game).
 
