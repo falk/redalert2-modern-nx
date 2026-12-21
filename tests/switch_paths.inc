@@ -7,7 +7,7 @@
 
 namespace {
 bool verify_reference, verify_running;
-unsigned path_requests, path_failures, path_skips, route_hits, route_misses, open_checks;
+unsigned path_requests, path_failures, path_skips, route_hits, route_misses, open_checks, denied_skips;
 
 template<class SearchFn>
 PathStruct *verify_paths(Cell const &from, Cell const &to, SearchFn search)
@@ -46,8 +46,8 @@ PathStruct *verify_paths(Cell const &from, Cell const &to, SearchFn search)
         __builtin_trap();
     }
     if (path_requests == 1 || path_requests % 100 == 0) {
-        fprintf(stderr, "A* matched=%u no_path=%u visited_skips=%u cached=%u misses=%u open=%u\n",
-                path_requests, path_failures, path_skips, route_hits, route_misses, open_checks);
+        fprintf(stderr, "A* matched=%u no_path=%u visited_skips=%u cached=%u misses=%u open=%u denied=%u\n",
+                path_requests, path_failures, path_skips, route_hits, route_misses, open_checks, denied_skips);
         fflush(stderr);
     }
     return actual;

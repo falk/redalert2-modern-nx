@@ -4,6 +4,96 @@ import textwrap
 from pathlib import Path
 
 
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f'Expected once in A*: {old.strip()}')
+    return text.replace(old, new)
+
+
+def compact(fast):
+    """Keep the search marks of a cell in one record and remember dead cells.
+
+    Within one search the map does not change, so a neighbour that can only
+    lead to `continue` again is skipped before its CellClass is loaded:
+    - both height layers visited. A cell without a bridge has one layer, so
+      visiting it, or finding it outside the corridor, closes both.
+    - entry denied. Without tunnels the verdict depends on the cell and, via
+      Can_Reach, on the search height and the height, bridge and ramp of the
+      cell we come from. These form the key.
+    The goal is never skipped: it can end the search when it is blocked.
+    """
+    for layer, field in (('RegularVisited', 'ground'), ('RegularBridgeVisited', 'bridge')):
+        for index in ('start_index', 'neighbor_index'):
+            fast = replace_once(fast, f'{layer}[{index}] = UniqueID;', f'search_cells[{index}].{field} = UniqueID;')
+    fast = replace_once(fast, 'bool visited = Is_Visited(0, base_level, node_index);',
+                        'bool visited = (base_level ? mark.ground : mark.bridge) == UniqueID;')
+    fast = replace_once(fast, 'RegularVisited[node_index] = UniqueID;',
+                        'mark.ground = UniqueID;\n'
+                        '\t\t\t\t\tif (!neighbor_cell->IsUnderBridge && working_to != to_pptr) mark.bridge = UniqueID;')
+    fast = replace_once(fast, 'RegularBridgeVisited[node_index] = UniqueID;', 'mark.bridge = UniqueID;')
+    # Costs are only read back at the goal.
+    for costs in ('RegularMovementCosts', 'RegularBridgeMovementCosts'):
+        fast = replace_once(fast, f'{costs}[node_index] = new_node->MovementCost;',
+                            f'if (working_to == to_pptr) {costs}[node_index] = new_node->MovementCost;')
+
+    # Only a tunnel mouth has a ninth neighbour.
+    loop = fast.index('\twhile (working_node && tries < max_loops) {')
+    begin = fast.index('\t\tfor (face = FACING_FIRST;', loop)
+    finish = fast.index('\n', begin)
+    fast = fast[:begin] + """\t\tCellClass const * const from_cell = *working_from;
+		int const from_key = !rememberable || from_cell->Tube != TUBE_NONE ? -1 :
+			(CurrentCellHeight & 0xFFF) << 12 | (unsigned char)from_cell->Height << 2 |
+			(from_cell->IsUnderBridge ? 2 : 0) | (from_cell->Ramp ? 1 : 0);
+		FacingType const last_face = from_cell->Tube != TUBE_NONE ? (FacingType)TUNNEL : (FacingType)(FACING_COUNT - 1);
+		for (face = FACING_FIRST; face <= last_face; face++) {""" + fast[finish:]
+    fast = replace_once(fast, '\twhile (working_node && tries < max_loops) {', """\tbool const rememberable = foot->RTTI == RTTI_UNIT || foot->RTTI == RTTI_INFANTRY;
+
+	while (working_node && tries < max_loops) {""")
+    fast = replace_once(fast, '\t\t\tbool base_level = ', """\t\t\tSearchCell & mark = search_cells[node_index];
+			if (face != TUNNEL && working_to != to_pptr) {
+				if (mark.ground == UniqueID && mark.bridge == UniqueID) continue;
+				if (mark.denied == UniqueID && mark.key == from_key) {
+#ifdef RA2_SWITCH_VERIFY_PATHS
+					++denied_skips;
+					if (foot->Can_Enter_Cell(neighbor_cell, face, CurrentCellHeight, *working_from, UseLocomotorEnterCheck) != MOVE_NO) {
+						fprintf(stderr, "Denied-cell mismatch at (%d,%d), facing %d\\n", neighbor_id.X, neighbor_id.Y, int(face));
+						fflush(stderr);
+						__builtin_trap();
+					}
+#endif
+					continue;
+				}
+			}
+
+			bool base_level = """)
+    corridor = fast.index('fine_final_ids[subzone_id] != UniqueID && base_level')
+    skip = fast.index('continue;', corridor)
+    fast = fast[:skip] + """if (!neighbor_cell->IsUnderBridge && working_to != to_pptr) mark.ground = mark.bridge = UniqueID;
+				""" + fast[skip:]
+    fast = replace_once(fast, '\n\t\t\tif (move < MOVE_NO) {\n\t\t\t\tif (visited) continue;', """
+			if (move == MOVE_NO && from_key != -1 && face != TUNNEL && neighbor_cell->Tube == TUBE_NONE) {
+				mark.denied = UniqueID;
+				mark.key = from_key;
+			}
+			if (move < MOVE_NO) {
+				if (visited) continue;""")
+    return fast
+
+
+def search_storage(source):
+    """Allocate and clear the records with the engine's own tables."""
+    guard = '\n#if defined(__SWITCH__) || defined(RA2_SWITCH_VERIFY_PATHS)\n'
+    clear = source.index('void AStarClass::Clear(void)')
+    wrap = source.index('if (UniqueID == 0) {', clear) + len('if (UniqueID == 0) {')
+    if wrap > source.index('\n}', clear):
+        raise ValueError('Unexpected A* stamp reset')
+    source = source[:wrap] + guard + '\t\tmemset(search_cells, 0, sizeof(SearchCell) * MapCellStride * MapCellStride);\n#endif' + source[wrap:]
+    resize = source.index('void AStarClass::Update_Map_Dimensions(')
+    line = '\tRegularVisited = new int[count];'
+    alloc = source.index(line, resize) + len(line)
+    return source[:alloc] + guard + '\tdelete[] search_cells;\n\tsearch_cells = new SearchCell[count]();\n#endif' + source[alloc:]
+
+
 def transform(source):
     start = source.index('PathStruct * AStarClass::Find_Path_Regular(')
     body = source.index('\n{', start) + 2
@@ -43,9 +133,17 @@ def transform(source):
         raise ValueError('Unexpected cell admission check')
     fast = fast.replace(admission, Path(__file__).with_name('switch_open_ground.inc').read_text())
 
+    fast = compact(fast)
+
     # The verifier calls the complete search twice. Keep the original body
     # (including its own breakout label) available only in diagnostic builds.
     prefix = """
+#if defined(__SWITCH__) || defined(RA2_SWITCH_VERIFY_PATHS)
+namespace {
+struct SearchCell { int ground, bridge, denied, key; };
+SearchCell *search_cells;
+}
+#endif
 #ifdef RA2_SWITCH_VERIFY_PATHS
 #include "switch_paths.inc"
 #endif
@@ -61,7 +159,7 @@ def transform(source):
 #if defined(__SWITCH__) || defined(RA2_SWITCH_VERIFY_PATHS)
 """ + fast + """
 #endif"""
-    source = source[:start] + prefix + source[start:body] + regular + source[end:]
+    source = search_storage(source[:start] + prefix + source[start:body] + regular + source[end:])
     body = source.index('\n{', source.index('PathStruct * AStarClass::Find_Path(')) + 2
     return source[:body] + """
 #ifdef RA2_SWITCH_VERIFY_PATHS

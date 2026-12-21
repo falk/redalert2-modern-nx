@@ -6,7 +6,7 @@ namespace ra2switch {
 // One cache per subzone level. Only the game thread uses it. Keep the keys
 // together so misses don't have to walk through 16 pairs of 500-cell paths.
 struct RouteCache {
-    static constexpr int slots = 16, limit = 500;
+    static constexpr int slots = 32, limit = 500;
     struct Key {
         int zone, start, end, parents;
         unsigned age;

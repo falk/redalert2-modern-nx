@@ -154,7 +154,7 @@ recorded missions only. Yuri's Revenge campaign compatibility remains untested.
 
 ## Regional route reuse and open ground
 
-The Switch builds now store 16 successful, nontrivial routes per subzone
+The Switch builds now store 32 successful, nontrivial routes per subzone
 level for the current simulation tick. The key includes the ordered start
 and end, movement zone and complete ordered parent corridor. A hit restores
 the active path prefix and the membership stamps for this search. The
@@ -199,3 +199,31 @@ the baseline and candidate with per-unit logging on ticks 98–100 reproduced
 the baseline exactly, including all 4,737 unit records across those missions.
 The original transient difference remains unexplained. This is partial
 campaign coverage and does not include Yuri's Revenge campaign replays.
+
+## Search marks and refused cells
+
+The detailed search keeps the visited marks for the ground and bridge layers
+of a cell in one 16-byte record (`compact` in [the generator](../tools/switch_astar.py)).
+It skips a neighbour before loading its `CellClass` when a second look could
+only reject it again:
+
+- Both layers are visited. A cell without a bridge has one layer, so visiting
+  it or finding it outside the corridor closes both.
+- Entry was refused earlier in the same search. The record also holds the
+  search height and the height, bridge and ramp of the cell the step came
+  from, because `Can_Reach` reads them. A different approach is checked again.
+  Steps from or into tunnel cells are never remembered.
+
+The destination is never skipped because a blocked destination ends the
+search. Queue order, costs and the order of new nodes are unchanged. Nothing
+is kept between searches. The verifier repeats the entry check for every
+remembered refusal and stops if one would now be allowed. If a cell entry rule
+starts to depend on the direction of travel, extend the key.
+
+On a desktop PC, 60 extra units on hunt orders made 659 requests in Allied 3
+and 739 in Soviet 3. Taking the fastest of nine repeats per request, total
+search time fell from 29.55 to 25.78 ms and from 26.55 to 23.06 ms (13%).
+Each request returned the same route length, expanded the same number of
+nodes, and the simulation digests agreed. Full entry checks fell by about a
+third. Prefetching neighbours and bypassing `Get_Movement_Cost` on open ground
+gave no further gain and were left out. The Switch has not been timed yet.
