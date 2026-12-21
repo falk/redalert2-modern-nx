@@ -9,7 +9,8 @@ yr/README.md "LAN").
   Bravo: main menu -> Network -> the Games list's second row (Alpha's game) -> Join.
 
 Each instance has its own write folder with its player name in RA2MD.INI ([MultiPlayer] Handle) and
-the pair its own UDP port (RA2_NATIVE_IPX_PORT, port/src/wsock32.cpp). Checks: neither log has
+the pair its own UDP port (RA2_NATIVE_IPX_PORT, port/src/wsock32.cpp; RA2_LAN_PAIR_PORT names a fixed
+one a host firewall lets through, as for tests/lan_pair.py). Checks: neither log has
 a link-closure trap or a fault and both reach the time limit; Alpha showed the host screen; Bravo
 showed the lobby with the host's game listed (a second row in the Games list), selected it and
 asked to join (the
@@ -69,7 +70,7 @@ def main():
         prefix = winehost.Prefix(wine, a.wine_prefix_b)
     work = os.path.abspath(a.work)
     shutil.rmtree(work, ignore_errors=True)
-    port = str(random.SystemRandom().randrange(27000, 60000, 8))
+    port = os.environ.get('RA2_LAN_PAIR_PORT') or str(random.SystemRandom().randrange(27000, 60000, 8))
     runs = []
     try:
         for name, script, binary in (('Alpha', ALPHA, a.binary), ('Bravo', BRAVO, a.binary_b or a.binary)):

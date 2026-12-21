@@ -208,15 +208,15 @@
 4045 input move 421 378
 4045 input +2 rdown 421 378
 4045 input +6 rup 421 378
-4057 look 131 144
-4060 input move @^1035231
-4060 input +2 ldown @^1035231
-4060 input +6 lup @^1035231
+4057 look 132 144
+4060 input move @^1035389
+4060 input +2 ldown @^1035389
+4060 input +6 lup @^1035389
 4070 input keydown Left_Shift
 4071 look 130 142
-4074 input move @^1036033
-4074 input +2 ldown @^1036033
-4074 input +6 lup @^1036033
+4074 input move @^1036245
+4074 input +2 ldown @^1036245
+4074 input +6 lup @^1036245
 4084 input keyup Left_Shift
 4086 look 122 128
 4089 input move @=122,128
@@ -226,2758 +226,2079 @@
 4099 input +2 rdown 421 378
 4099 input +6 rup 421 378
 4351 input key 1
-4353 look 107 124
-4356 input move @^1034407
-4356 input +2 ldown @^1034407
-4356 input +6 lup @^1034407
+4353 look 101 130
+4356 input move @^1034011
+4356 input +2 ldown @^1034011
+4356 input +6 lup @^1034011
 4366 input move 421 378
 4366 input +2 rdown 421 378
 4366 input +6 rup 421 378
 4498 input key 1
-4500 look 109 130
-4503 input move @^1033968
-4503 input +2 ldown @^1033968
-4503 input +6 lup @^1033968
-4513 input move 421 378
-4513 input +2 rdown 421 378
-4513 input +6 rup 421 378
-4705 input key 1
-4707 look 106 124
-4710 input move @^1034560
-4710 input +2 ldown @^1034560
-4710 input +6 lup @^1034560
-4720 input move 421 378
-4720 input +2 rdown 421 378
-4720 input +6 rup 421 378
-4912 input key 1
-4914 look 110 112
-4917 input move @^1036119
-4917 input +2 ldown @^1036119
-4917 input +6 lup @^1036119
-4927 input move 421 378
-4927 input +2 rdown 421 378
-4927 input +6 rup 421 378
-4939 input move 421 378
-4939 input +2 rdown 421 378
-4939 input +6 rup 421 378
-4951 look 128 140
-4954 input move @^1036350
-4954 input +2 ldown @^1036350
-4954 input +6 lup @^1036350
-4964 input keydown Left_Shift
-4965 look 130 144
-4968 input move @^1036395
-4968 input +2 ldown @^1036395
-4968 input +6 lup @^1036395
-4978 input keyup Left_Shift
-4980 look 122 128
-4983 input move @=122,128
-4983 input +2 ldown @=122,128
-4983 input +6 lup @=122,128
-4993 input move 421 378
-4993 input +2 rdown 421 378
-4993 input +6 rup 421 378
-5065 input key 1
-5067 look 124 118
-5070 input move @^1033566
-5070 input +2 ldown @^1033566
-5070 input +6 lup @^1033566
-5080 input move 421 378
-5080 input +2 rdown 421 378
-5080 input +6 rup 421 378
-5212 input key 1
-5214 look 123 123
-5217 input move @^1033568
-5217 input +2 ldown @^1033568
-5217 input +6 lup @^1033568
-5227 input move 421 378
-5227 input +2 rdown 421 378
-5227 input +6 rup 421 378
-5359 input key 1
-5361 look 122 125
-5364 input move @^1033564
-5364 input +2 ldown @^1033564
-5364 input +6 lup @^1033564
-5374 input move 421 378
-5374 input +2 rdown 421 378
-5374 input +6 rup 421 378
-5506 input key 1
-5508 look 124 129
-5511 input move @^1033569
-5511 input +2 ldown @^1033569
-5511 input +6 lup @^1033569
-5521 input move 421 378
-5521 input +2 rdown 421 378
-5521 input +6 rup 421 378
-5533 input move 421 378
-5533 input +2 rdown 421 378
-5533 input +6 rup 421 378
-5545 look 130 140
-5548 input move @^1036477
-5548 input +2 ldown @^1036477
-5548 input +6 lup @^1036477
-5558 input keydown Left_Shift
-5559 look 143 144
-5562 input move @^1036717
-5562 input +2 ldown @^1036717
-5562 input +6 lup @^1036717
-5572 look 141 142
-5575 input move @^1036718
-5575 input +2 ldown @^1036718
-5575 input +6 lup @^1036718
-5585 look 139 140
-5588 input move @^1036719
-5588 input +2 ldown @^1036719
-5588 input +6 lup @^1036719
-5598 look 138 138
-5601 input move @^1036720
-5601 input +2 ldown @^1036720
-5601 input +6 lup @^1036720
-5611 look 134 135
-5614 input move @^1036721
-5614 input +2 ldown @^1036721
-5614 input +6 lup @^1036721
-5624 look 131 132
-5627 input move @^1036722
-5627 input +2 ldown @^1036722
-5627 input +6 lup @^1036722
-5637 input keyup Left_Shift
-5639 input keydown Left_Shift
-5640 look 139 139
-5643 input move @^1036717
-5643 input +2 ldown @^1036717
-5643 input +6 lup @^1036717
-5653 input keyup Left_Shift
-5655 look 122 128
-5658 input move @=122,128
-5658 input +2 ldown @=122,128
-5658 input +6 lup @=122,128
-5668 input move 421 378
-5668 input +2 rdown 421 378
-5668 input +6 rup 421 378
-5740 input move @tab=3
-5740 input +2 ldown @tab=3
-5740 input +6 lup @tab=3
-5750 input move @cameo=MTNK
-5750 input +2 ldown @cameo=MTNK
-5750 input +6 lup @cameo=MTNK
-5760 input move @cameo=MTNK
-5760 input +2 ldown @cameo=MTNK
-5760 input +6 lup @cameo=MTNK
-6190 input move 421 378
-6190 input +2 rdown 421 378
-6190 input +6 rup 421 378
-6202 look 128 140
-6205 input move @^1036630
-6205 input +2 ldown @^1036630
-6205 input +6 lup @^1036630
-6215 input keydown Left_Shift
-6216 look 128 142
-6219 input move @^1036752
-6219 input +2 ldown @^1036752
-6219 input +6 lup @^1036752
-6229 input keyup Left_Shift
-6231 look 122 128
-6234 input move @=122,128
-6234 input +2 ldown @=122,128
-6234 input +6 lup @=122,128
-6244 input move 421 378
-6244 input +2 rdown 421 378
-6244 input +6 rup 421 378
-6676 input key 1
-6678 look 126 116
-6681 input move @^1035269
-6681 input +2 ldown @^1035269
-6681 input +6 lup @^1035269
-6691 input move 421 378
-6691 input +2 rdown 421 378
-6691 input +6 rup 421 378
-6823 input key 1
-6825 look 130 119
-6828 input move @^1035272
-6828 input +2 ldown @^1035272
-6828 input +6 lup @^1035272
-6838 input move 421 378
-6838 input +2 rdown 421 378
-6838 input +6 rup 421 378
-6970 input key 1
-6972 look 127 122
-6975 input move @^1035270
-6975 input +2 ldown @^1035270
-6975 input +6 lup @^1035270
-6985 input move 421 378
-6985 input +2 rdown 421 378
-6985 input +6 rup 421 378
-8497 input key 1
-8499 look 128 112
-8499 input key 1
-8501 look 128 112
-8504 input move @^1036493
-8504 input +2 ldown @^1036493
-8504 input +6 lup @^1036493
-8514 input move 421 378
-8514 input +2 rdown 421 378
-8514 input +6 rup 421 378
-8646 input key 1
-8648 look 131 117
-8651 input move @^1036495
-8651 input +2 ldown @^1036495
-8651 input +6 lup @^1036495
-8661 input move 421 378
-8661 input +2 rdown 421 378
-8661 input +6 rup 421 378
-9753 input key 1
-9755 look 129 112
-9758 input move @^1036758
-9758 input +2 ldown @^1036758
-9758 input +6 lup @^1036758
-9768 input move 421 378
-9768 input +2 rdown 421 378
-9768 input +6 rup 421 378
-9900 input key 1
-9902 look 133 115
-9905 input move @^1036757
-9905 input +2 ldown @^1036757
-9905 input +6 lup @^1036757
-9915 input move 421 378
-9915 input +2 rdown 421 378
-9915 input +6 rup 421 378
-13347 input key 1
-13349 look 133 112
-13352 input move @^1037052
-13352 input +2 ldown @^1037052
-13352 input +6 lup @^1037052
-13362 input move 421 378
-13362 input +2 rdown 421 378
-13362 input +6 rup 421 378
-13494 input key 1
-13496 look 134 114
-13499 input move @^1037053
-13499 input +2 ldown @^1037053
-13499 input +6 lup @^1037053
-13509 input move 421 378
-13509 input +2 rdown 421 378
-13509 input +6 rup 421 378
-13641 input key 1
-13643 look 129 112
-13646 input move @^1036878
-13646 input +2 ldown @^1036878
-13646 input +6 lup @^1036878
-13656 input move 421 378
-13656 input +2 rdown 421 378
-13656 input +6 rup 421 378
-14508 input move @tab=1
-14508 input +2 ldown @tab=1
-14508 input +6 lup @tab=1
-14518 input move @cameo=LightningStormSpecial
-14518 input +2 ldown @cameo=LightningStormSpecial
-14518 input +6 lup @cameo=LightningStormSpecial
-14528 look 106 107
-14531 input move @=106,107
-14531 input +2 ldown @=106,107
-14531 input +6 lup @=106,107
-15043 input move 421 378
-15043 input +2 rdown 421 378
-15043 input +6 rup 421 378
-15043 input move 421 378
-15043 input +2 rdown 421 378
-15043 input +6 rup 421 378
-15055 look 118 69
-15058 input move @^1033214
-15058 input +2 ldown @^1033214
-15058 input +6 lup @^1033214
-15068 input keydown Left_Ctrl
-15069 input key 2
-15071 input keyup Left_Ctrl
-15073 input move 421 378
-15073 input +2 rdown 421 378
-15073 input +6 rup 421 378
-15085 input move 421 378
-15085 input +2 rdown 421 378
-15085 input +6 rup 421 378
-15097 look 131 142
-15100 input move @^1033587
-15100 input +2 ldown @^1033587
-15100 input +6 lup @^1033587
-15110 input keydown Left_Shift
-15111 look 131 141
-15114 input move @^1033572
-15114 input +2 ldown @^1033572
-15114 input +6 lup @^1033572
-15124 look 130 140
-15127 input move @^1036477
-15127 input +2 ldown @^1036477
-15127 input +6 lup @^1036477
-15137 look 128 140
-15140 input move @^1036630
-15140 input +2 ldown @^1036630
-15140 input +6 lup @^1036630
-15150 input keyup Left_Shift
-15152 input keydown Left_Ctrl
-15153 input key 3
-15155 input keyup Left_Ctrl
-15157 input move 421 378
-15157 input +2 rdown 421 378
-15157 input +6 rup 421 378
-15169 input move 421 378
-15169 input +2 rdown 421 378
-15169 input +6 rup 421 378
-15181 look 130 114
-15184 input move @^1033049
-15184 input +2 ldown @^1033049
-15184 input +6 lup @^1033049
-15194 input keydown Left_Shift
-15195 look 129 115
-15198 input move @^1033050
-15198 input +2 ldown @^1033050
-15198 input +6 lup @^1033050
-15208 look 130 115
-15211 input move @^1033051
-15211 input +2 ldown @^1033051
-15211 input +6 lup @^1033051
-15221 look 129 116
-15224 input move @^1033079
-15224 input +2 ldown @^1033079
-15224 input +6 lup @^1033079
-15234 look 128 116
-15237 input move @^1033083
-15237 input +2 ldown @^1033083
-15237 input +6 lup @^1033083
-15247 look 131 143
-15250 input move @^1034312
-15250 input +2 ldown @^1034312
-15250 input +6 lup @^1034312
-15260 look 132 143
-15263 input move @^1034919
-15263 input +2 ldown @^1034919
-15263 input +6 lup @^1034919
-15273 look 131 144
-15276 input move @^1035231
-15276 input +2 ldown @^1035231
-15276 input +6 lup @^1035231
-15286 look 115 133
-15289 input move @^1035330
-15289 input +2 ldown @^1035330
-15289 input +6 lup @^1035330
-15299 look 115 131
-15302 input move @^1035331
-15302 input +2 ldown @^1035331
-15302 input +6 lup @^1035331
-15312 look 115 132
-15315 input move @^1035332
-15315 input +2 ldown @^1035332
-15315 input +6 lup @^1035332
-15325 look 114 131
-15328 input move @^1035333
-15328 input +2 ldown @^1035333
-15328 input +6 lup @^1035333
-15338 look 114 133
-15341 input move @^1035334
-15341 input +2 ldown @^1035334
-15341 input +6 lup @^1035334
-15351 look 114 132
-15354 input move @^1035335
-15354 input +2 ldown @^1035335
-15354 input +6 lup @^1035335
-15364 look 132 141
-15367 input move @^1036033
-15367 input +2 ldown @^1036033
-15367 input +6 lup @^1036033
-15377 look 122 128
-15380 input move @^1036350
-15380 input +2 ldown @^1036350
-15380 input +6 lup @^1036350
-15390 look 123 129
-15393 input move @^1036395
-15393 input +2 ldown @^1036395
-15393 input +6 lup @^1036395
-15403 look 112 134
-15406 input move @^1036717
-15406 input +2 ldown @^1036717
-15406 input +6 lup @^1036717
-15416 look 114 134
-15419 input move @^1036718
-15419 input +2 ldown @^1036718
-15419 input +6 lup @^1036718
-15429 look 113 134
-15432 input move @^1036719
-15432 input +2 ldown @^1036719
-15432 input +6 lup @^1036719
-15442 look 112 133
-15445 input move @^1036720
-15445 input +2 ldown @^1036720
-15445 input +6 lup @^1036720
-15455 look 113 132
-15458 input move @^1036721
-15458 input +2 ldown @^1036721
-15458 input +6 lup @^1036721
-15468 look 113 133
-15471 input move @^1036722
-15471 input +2 ldown @^1036722
-15471 input +6 lup @^1036722
-15481 look 132 144
-15484 input move @^1036752
-15484 input +2 ldown @^1036752
-15484 input +6 lup @^1036752
-15494 look 128 144
-15497 input move @^1036756
-15497 input +2 ldown @^1036756
-15497 input +6 lup @^1036756
-15507 input keyup Left_Shift
-15509 input keydown Left_Ctrl
-15510 input key 1
-15512 input keyup Left_Ctrl
-15514 input move 421 378
-15514 input +2 rdown 421 378
-15514 input +6 rup 421 378
-15526 input key 1
-15528 look 118 96
-15531 input move @=118,96
-15531 input +2 ldown @=118,96
-15531 input +6 lup @=118,96
-15541 input move 421 378
-15541 input +2 rdown 421 378
-15541 input +6 rup 421 378
-15553 input key 2
-15555 look 121 96
-15558 input move @=121,96
-15558 input +2 ldown @=121,96
-15558 input +6 lup @=121,96
-15568 input move 421 378
-15568 input +2 rdown 421 378
-15568 input +6 rup 421 378
-15700 input key 1
-15702 look 113 111
-15705 input move @^1033091
-15705 input +2 ldown @^1033091
-15705 input +6 lup @^1033091
-15715 input move 421 378
-15715 input +2 rdown 421 378
-15715 input +6 rup 421 378
-15787 input key 1
-15789 look 112 111
-15792 input move @^1033104
-15792 input +2 ldown @^1033104
-15792 input +6 lup @^1033104
-15802 input move 421 378
-15802 input +2 rdown 421 378
-15802 input +6 rup 421 378
-15874 input key 1
-15876 look 118 96
-15879 input move @=118,96
-15879 input +2 ldown @=118,96
-15879 input +6 lup @=118,96
-15889 input move 421 378
-15889 input +2 rdown 421 378
-15889 input +6 rup 421 378
-15901 input key 2
-15903 look 121 96
-15906 input move @=121,96
-15906 input +2 ldown @=121,96
-15906 input +6 lup @=121,96
-15916 input move 421 378
-15916 input +2 rdown 421 378
-15916 input +6 rup 421 378
-15988 input key 2
-15990 look 110 94
-15993 input move @^1033219
-15993 input +2 ldown @^1033219
-15993 input +6 lup @^1033219
-16003 input move 421 378
-16003 input +2 rdown 421 378
-16003 input +6 rup 421 378
-16075 input key 1
-16077 look 122 101
-16080 input move @^1037145
-16080 input +2 ldown @^1037145
-16080 input +6 lup @^1037145
-16090 input move 421 378
-16090 input +2 rdown 421 378
-16090 input +6 rup 421 378
-16162 input key 1
-16164 look 124 103
-16167 input move @^1037142
-16167 input +2 ldown @^1037142
-16167 input +6 lup @^1037142
-16177 input move 421 378
-16177 input +2 rdown 421 378
-16177 input +6 rup 421 378
-16249 input key 1
-16251 look 126 104
-16254 input move @^1037147
-16254 input +2 ldown @^1037147
-16254 input +6 lup @^1037147
-16264 input move 421 378
-16264 input +2 rdown 421 378
-16264 input +6 rup 421 378
-16336 input key 1
-16338 look 115 94
-16341 input move @^1033059
-16341 input +2 ldown @^1033059
-16341 input +6 lup @^1033059
-16351 input move 421 378
-16351 input +2 rdown 421 378
-16351 input +6 rup 421 378
-16423 input key 1
-16425 look 118 96
-16428 input move @=118,96
-16428 input +2 ldown @=118,96
-16428 input +6 lup @=118,96
-16438 input move 421 378
-16438 input +2 rdown 421 378
-16438 input +6 rup 421 378
-16450 input key 2
-16452 look 121 96
-16455 input move @=121,96
-16455 input +2 ldown @=121,96
-16455 input +6 lup @=121,96
-16465 input move 421 378
-16465 input +2 rdown 421 378
-16465 input +6 rup 421 378
-16537 input move 421 378
-16537 input +2 rdown 421 378
-16537 input +6 rup 421 378
-16549 look 121 85
-16552 input move @^1033214
-16552 input +2 ldown @^1033214
-16552 input +6 lup @^1033214
-16562 input keydown Left_Ctrl
-16563 input key 2
-16565 input keyup Left_Ctrl
-16567 input move 421 378
-16567 input +2 rdown 421 378
-16567 input +6 rup 421 378
-16579 input key 3
-16581 look 114 126
-16584 input move @^1037281
-16584 input +2 ldown @^1037281
-16584 input +6 lup @^1037281
-16594 input move 421 378
-16594 input +2 rdown 421 378
-16594 input +6 rup 421 378
-16606 input move 421 378
-16606 input +2 rdown 421 378
-16606 input +6 rup 421 378
-16618 look 121 99
-16621 input move @^1033050
-16621 input +2 ldown @^1033050
-16621 input +6 lup @^1033050
-16631 input keydown Left_Shift
-16632 look 115 94
-16635 input move @^1033059
-16635 input +2 ldown @^1033059
-16635 input +6 lup @^1033059
-16645 look 118 94
-16648 input move @^1033079
-16648 input +2 ldown @^1033079
-16648 input +6 lup @^1033079
-16658 look 119 93
-16661 input move @^1033083
-16661 input +2 ldown @^1033083
-16661 input +6 lup @^1033083
-16671 look 116 96
-16674 input move @^1034312
-16674 input +2 ldown @^1034312
-16674 input +6 lup @^1034312
-16684 look 121 95
-16687 input move @^1034919
-16687 input +2 ldown @^1034919
-16687 input +6 lup @^1034919
-16697 look 118 97
-16700 input move @^1035231
-16700 input +2 ldown @^1035231
-16700 input +6 lup @^1035231
-16710 look 120 96
-16713 input move @^1035330
-16713 input +2 ldown @^1035330
-16713 input +6 lup @^1035330
-16723 look 116 97
-16726 input move @^1035331
-16726 input +2 ldown @^1035331
-16726 input +6 lup @^1035331
-16736 look 117 96
-16739 input move @^1035332
-16739 input +2 ldown @^1035332
-16739 input +6 lup @^1035332
-16749 look 117 97
-16752 input move @^1035333
-16752 input +2 ldown @^1035333
-16752 input +6 lup @^1035333
-16762 look 118 95
-16765 input move @^1035334
-16765 input +2 ldown @^1035334
-16765 input +6 lup @^1035334
-16775 look 119 92
-16778 input move @^1035335
-16778 input +2 ldown @^1035335
-16778 input +6 lup @^1035335
-16788 look 119 97
-16791 input move @^1036033
-16791 input +2 ldown @^1036033
-16791 input +6 lup @^1036033
-16801 look 120 95
-16804 input move @^1036350
-16804 input +2 ldown @^1036350
-16804 input +6 lup @^1036350
-16814 look 118 92
-16817 input move @^1036395
-16817 input +2 ldown @^1036395
-16817 input +6 lup @^1036395
-16827 look 119 98
-16830 input move @^1036717
-16830 input +2 ldown @^1036717
-16830 input +6 lup @^1036717
-16840 look 116 95
-16843 input move @^1036718
-16843 input +2 ldown @^1036718
-16843 input +6 lup @^1036718
-16853 look 119 96
-16856 input move @^1036719
-16856 input +2 ldown @^1036719
-16856 input +6 lup @^1036719
-16866 look 117 95
-16869 input move @^1036720
-16869 input +2 ldown @^1036720
-16869 input +6 lup @^1036720
-16879 look 119 95
-16882 input move @^1036721
-16882 input +2 ldown @^1036721
-16882 input +6 lup @^1036721
-16892 look 118 93
-16895 input move @^1036722
-16895 input +2 ldown @^1036722
-16895 input +6 lup @^1036722
-16905 look 118 98
-16908 input move @^1036752
-16908 input +2 ldown @^1036752
-16908 input +6 lup @^1036752
-16918 look 120 97
-16921 input move @^1036756
-16921 input +2 ldown @^1036756
-16921 input +6 lup @^1036756
-16931 input keyup Left_Shift
-16933 input keydown Left_Ctrl
-16934 input key 1
-16936 input keyup Left_Ctrl
-16938 input move 421 378
-16938 input +2 rdown 421 378
-16938 input +6 rup 421 378
-16950 input key 3
-16952 look 121 131
-16955 input move @^1037279
-16955 input +2 ldown @^1037279
-16955 input +6 lup @^1037279
-16965 input move 421 378
-16965 input +2 rdown 421 378
-16965 input +6 rup 421 378
-16977 input move 421 378
-16977 input +2 rdown 421 378
-16977 input +6 rup 421 378
-16989 look 120 127
-16992 input move @^1033158
-16992 input +2 ldown @^1033158
-16992 input +6 lup @^1033158
-17002 look 91 108
-17005 input move @^1033479
-17005 input +2 ldown @^1033479
-17005 input +6 lup @^1033479
-17015 input move 421 378
-17015 input +2 rdown 421 378
-17015 input +6 rup 421 378
-17027 input key 1
-17029 look 110 96
-17032 input move @=110,96
-17032 input +2 ldown @=110,96
-17032 input +6 lup @=110,96
-17042 input move 421 378
-17042 input +2 rdown 421 378
-17042 input +6 rup 421 378
-17054 input key 2
-17056 look 113 96
-17059 input move @=113,96
-17059 input +2 ldown @=113,96
-17059 input +6 lup @=113,96
-17069 input move 421 378
-17069 input +2 rdown 421 378
-17069 input +6 rup 421 378
-17141 input move 421 378
-17141 input +2 rdown 421 378
-17141 input +6 rup 421 378
-17153 look 119 88
-17156 input move @^1033214
-17156 input +2 ldown @^1033214
-17156 input +6 lup @^1033214
-17166 input keydown Left_Ctrl
-17167 input key 2
-17169 input keyup Left_Ctrl
-17171 input move 421 378
-17171 input +2 rdown 421 378
-17171 input +6 rup 421 378
-17183 input key 3
-17185 look 122 131
-17188 input move @^1037282
-17188 input +2 ldown @^1037282
-17188 input +6 lup @^1037282
-17198 input move 421 378
-17198 input +2 rdown 421 378
-17198 input +6 rup 421 378
-17210 input move 421 378
-17210 input +2 rdown 421 378
-17210 input +6 rup 421 378
-17222 look 109 98
-17225 input move @^1033050
-17225 input +2 ldown @^1033050
-17225 input +6 lup @^1033050
-17235 input keydown Left_Shift
-17236 look 107 96
-17239 input move @^1033059
-17239 input +2 ldown @^1033059
-17239 input +6 lup @^1033059
-17249 look 112 93
-17252 input move @^1033079
-17252 input +2 ldown @^1033079
-17252 input +6 lup @^1033079
-17262 look 111 92
-17265 input move @^1033083
-17265 input +2 ldown @^1033083
-17265 input +6 lup @^1033083
-17275 look 109 96
-17278 input move @^1034312
-17278 input +2 ldown @^1034312
-17278 input +6 lup @^1034312
-17288 look 114 96
-17291 input move @^1034919
-17291 input +2 ldown @^1034919
-17291 input +6 lup @^1034919
-17301 look 110 97
-17304 input move @^1035231
-17304 input +2 ldown @^1035231
-17304 input +6 lup @^1035231
-17314 look 113 98
-17317 input move @^1035330
-17317 input +2 ldown @^1035330
-17317 input +6 lup @^1035330
-17327 look 109 97
-17330 input move @^1035331
-17330 input +2 ldown @^1035331
-17330 input +6 lup @^1035331
-17340 look 111 98
-17343 input move @^1035332
-17343 input +2 ldown @^1035332
-17343 input +6 lup @^1035332
-17353 look 110 99
-17356 input move @^1035333
-17356 input +2 ldown @^1035333
-17356 input +6 lup @^1035333
-17366 look 110 94
-17369 input move @^1035334
-17369 input +2 ldown @^1035334
-17369 input +6 lup @^1035334
-17379 look 111 93
-17382 input move @^1035335
-17382 input +2 ldown @^1035335
-17382 input +6 lup @^1035335
-17392 look 112 99
-17395 input move @^1036033
-17395 input +2 ldown @^1036033
-17395 input +6 lup @^1036033
-17405 look 113 95
-17408 input move @^1036350
-17408 input +2 ldown @^1036350
-17408 input +6 lup @^1036350
-17418 look 110 93
-17421 input move @^1036395
-17421 input +2 ldown @^1036395
-17421 input +6 lup @^1036395
-17431 look 112 98
-17434 input move @^1036717
-17434 input +2 ldown @^1036717
-17434 input +6 lup @^1036717
-17444 look 110 96
-17447 input move @^1036718
-17447 input +2 ldown @^1036718
-17447 input +6 lup @^1036718
-17457 look 111 96
-17460 input move @^1036719
-17460 input +2 ldown @^1036719
-17460 input +6 lup @^1036719
-17470 look 110 95
-17473 input move @^1036720
-17473 input +2 ldown @^1036720
-17473 input +6 lup @^1036720
-17483 look 112 96
-17486 input move @^1036721
-17486 input +2 ldown @^1036721
-17486 input +6 lup @^1036721
-17496 look 109 95
-17499 input move @^1036722
-17499 input +2 ldown @^1036722
-17499 input +6 lup @^1036722
-17509 look 112 97
-17512 input move @^1036752
-17512 input +2 ldown @^1036752
-17512 input +6 lup @^1036752
-17522 look 113 96
-17525 input move @^1036756
-17525 input +2 ldown @^1036756
-17525 input +6 lup @^1036756
-17535 input keyup Left_Shift
-17537 input keydown Left_Ctrl
-17538 input key 1
-17540 input keyup Left_Ctrl
-17542 input move 421 378
-17542 input +2 rdown 421 378
-17542 input +6 rup 421 378
-17554 input move 421 378
-17554 input +2 rdown 421 378
-17554 input +6 rup 421 378
-17566 look 102 114
-17569 input move @^1033158
-17569 input +2 ldown @^1033158
-17569 input +6 lup @^1033158
-17579 look 91 108
-17582 input move @^1033479
-17582 input +2 ldown @^1033479
-17582 input +6 lup @^1033479
-17592 input move 421 378
-17592 input +2 rdown 421 378
-17592 input +6 rup 421 378
-17604 input key 1
-17606 look 100 96
-17609 input move @=100,96
-17609 input +2 ldown @=100,96
-17609 input +6 lup @=100,96
-17619 input move 421 378
-17619 input +2 rdown 421 378
-17619 input +6 rup 421 378
-17631 input key 2
-17633 look 103 96
-17636 input move @=103,96
-17636 input +2 ldown @=103,96
-17636 input +6 lup @=103,96
-17646 input move 421 378
-17646 input +2 rdown 421 378
-17646 input +6 rup 421 378
-17778 input key 2
-17780 look 99 92
-17783 input move @^1033218
-17783 input +2 ldown @^1033218
-17783 input +6 lup @^1033218
-17793 input move 421 378
-17793 input +2 rdown 421 378
-17793 input +6 rup 421 378
-17805 input key 1
-17807 look 101 95
-17810 input move @^1033109
-17810 input +2 ldown @^1033109
-17810 input +6 lup @^1033109
-17820 input move 421 378
-17820 input +2 rdown 421 378
-17820 input +6 rup 421 378
-17892 input key 2
-17894 look 97 103
-17897 input move @^1033172
-17897 input +2 ldown @^1033172
-17897 input +6 lup @^1033172
-17907 input move 421 378
-17907 input +2 rdown 421 378
-17907 input +6 rup 421 378
-17919 input move 421 378
-17919 input +2 rdown 421 378
-17919 input +6 rup 421 378
-17931 look 117 134
-17934 input move @^1033574
-17934 input +2 ldown @^1033574
-17934 input +6 lup @^1033574
-17944 look 91 108
-17947 input move @^1033479
-17947 input +2 ldown @^1033479
-17947 input +6 lup @^1033479
-17957 input move 421 378
-17957 input +2 rdown 421 378
-17957 input +6 rup 421 378
-17969 input key 1
-17971 look 99 99
-17974 input move @^1033077
-17974 input +2 ldown @^1033077
-17974 input +6 lup @^1033077
-17984 input move 421 378
-17984 input +2 rdown 421 378
-17984 input +6 rup 421 378
-18056 input move 421 378
-18056 input +2 rdown 421 378
-18056 input +6 rup 421 378
-18068 look 109 96
-18071 input move @^1033214
-18071 input +2 ldown @^1033214
-18071 input +6 lup @^1033214
-18081 input keydown Left_Ctrl
-18082 input key 2
-18084 input keyup Left_Ctrl
-18086 input move 421 378
-18086 input +2 rdown 421 378
-18086 input +6 rup 421 378
-18098 input move @tab=3
-18098 input +2 ldown @tab=3
-18098 input +6 lup @tab=3
-18108 input move @cameo=MTNK
-18108 input +2 ldown @cameo=MTNK
-18108 input +6 lup @cameo=MTNK
-18118 input move @cameo=MTNK
-18118 input +2 ldown @cameo=MTNK
-18118 input +6 lup @cameo=MTNK
-18128 input move @cameo=MTNK
-18128 input +2 ldown @cameo=MTNK
-18128 input +6 lup @cameo=MTNK
-18138 input move @cameo=MTNK
-18138 input +2 ldown @cameo=MTNK
-18138 input +6 lup @cameo=MTNK
-18148 input move @cameo=MTNK
-18148 input +2 ldown @cameo=MTNK
-18148 input +6 lup @cameo=MTNK
-18158 input move 421 378
-18158 input +2 rdown 421 378
-18158 input +6 rup 421 378
-18170 look 101 95
-18173 input move @^1033050
-18173 input +2 ldown @^1033050
-18173 input +6 lup @^1033050
-18183 input keydown Left_Shift
-18184 look 99 93
-18187 input move @^1033079
-18187 input +2 ldown @^1033079
-18187 input +6 lup @^1033079
-18197 look 101 94
-18200 input move @^1033083
-18200 input +2 ldown @^1033083
-18200 input +6 lup @^1033083
-18210 look 103 96
-18213 input move @^1034919
-18213 input +2 ldown @^1034919
-18213 input +6 lup @^1034919
-18223 look 98 96
-18226 input move @^1035231
-18226 input +2 ldown @^1035231
-18226 input +6 lup @^1035231
-18236 look 102 98
-18239 input move @^1035330
-18239 input +2 ldown @^1035330
-18239 input +6 lup @^1035330
-18249 look 99 97
-18252 input move @^1035331
-18252 input +2 ldown @^1035331
-18252 input +6 lup @^1035331
-18262 look 100 97
-18265 input move @^1035332
-18265 input +2 ldown @^1035332
-18265 input +6 lup @^1035332
-18275 look 99 98
-18278 input move @^1035333
-18278 input +2 ldown @^1035333
-18278 input +6 lup @^1035333
-18288 look 100 95
-18291 input move @^1035334
-18291 input +2 ldown @^1035334
-18291 input +6 lup @^1035334
-18301 look 101 99
-18304 input move @^1036033
-18304 input +2 ldown @^1036033
-18304 input +6 lup @^1036033
-18314 look 102 95
-18317 input move @^1036350
-18317 input +2 ldown @^1036350
-18317 input +6 lup @^1036350
-18327 look 99 94
-18330 input move @^1036395
-18330 input +2 ldown @^1036395
-18330 input +6 lup @^1036395
-18340 look 101 98
-18343 input move @^1036717
-18343 input +2 ldown @^1036717
-18343 input +6 lup @^1036717
-18353 look 99 96
-18356 input move @^1036718
-18356 input +2 ldown @^1036718
-18356 input +6 lup @^1036718
-18366 look 100 96
-18369 input move @^1036719
-18369 input +2 ldown @^1036719
-18369 input +6 lup @^1036719
-18379 look 99 95
-18382 input move @^1036720
-18382 input +2 ldown @^1036720
-18382 input +6 lup @^1036720
-18392 look 101 96
-18395 input move @^1036721
-18395 input +2 ldown @^1036721
-18395 input +6 lup @^1036721
-18405 look 98 95
-18408 input move @^1036722
-18408 input +2 ldown @^1036722
-18408 input +6 lup @^1036722
-18418 look 101 97
-18421 input move @^1036752
-18421 input +2 ldown @^1036752
-18421 input +6 lup @^1036752
-18431 look 102 96
-18434 input move @^1036756
-18434 input +2 ldown @^1036756
-18434 input +6 lup @^1036756
-18444 input keyup Left_Shift
-18446 input keydown Left_Ctrl
-18447 input key 1
-18449 input keyup Left_Ctrl
-18451 input move 421 378
-18451 input +2 rdown 421 378
-18451 input +6 rup 421 378
-18463 input key 2
-18465 look 102 84
-18468 input move @^1038750
-18468 input +2 ldown @^1038750
-18468 input +6 lup @^1038750
-18478 input move 421 378
-18478 input +2 rdown 421 378
-18478 input +6 rup 421 378
-18490 input key 1
-18492 look 90 96
-18495 input move @=90,96
-18495 input +2 ldown @=90,96
-18495 input +6 lup @=90,96
-18505 input move 421 378
-18505 input +2 rdown 421 378
-18505 input +6 rup 421 378
-18517 input key 2
-18519 look 93 96
-18522 input move @=93,96
-18522 input +2 ldown @=93,96
-18522 input +6 lup @=93,96
-18532 input move 421 378
-18532 input +2 rdown 421 378
-18532 input +6 rup 421 378
-18604 input key 2
-18606 look 107 86
-18609 input move @^1038755
-18609 input +2 ldown @^1038755
-18609 input +6 lup @^1038755
-18619 input move 421 378
-18619 input +2 rdown 421 378
-18619 input +6 rup 421 378
-18691 input key 2
-18693 look 109 88
-18696 input move @^1038752
-18696 input +2 ldown @^1038752
-18696 input +6 lup @^1038752
-18706 input move 421 378
-18706 input +2 rdown 421 378
-18706 input +6 rup 421 378
-18718 input key 1
-18720 look 90 100
-18723 input move @^1033076
-18723 input +2 ldown @^1033076
-18723 input +6 lup @^1033076
-18733 input move 421 378
-18733 input +2 rdown 421 378
-18733 input +6 rup 421 378
-18805 input key 2
-18807 look 112 90
-18810 input move @^1038754
-18810 input +2 ldown @^1038754
-18810 input +6 lup @^1038754
-18820 input move 421 378
-18820 input +2 rdown 421 378
-18820 input +6 rup 421 378
-18832 input key 1
-18834 look 90 100
-18837 input move @^1033075
-18837 input +2 ldown @^1033075
-18837 input +6 lup @^1033075
-18847 input move 421 378
-18847 input +2 rdown 421 378
-18847 input +6 rup 421 378
-18919 input key 1
-18921 look 90 102
-18924 input move @^1033169
-18924 input +2 ldown @^1033169
-18924 input +6 lup @^1033169
-18934 input move 421 378
-18934 input +2 rdown 421 378
-18934 input +6 rup 421 378
-19006 input move 421 378
-19006 input +2 rdown 421 378
-19006 input +6 rup 421 378
-19018 look 105 95
-19021 input move @^1033214
-19021 input +2 ldown @^1033214
-19021 input +6 lup @^1033214
-19031 input keydown Left_Ctrl
-19032 input key 2
-19034 input keyup Left_Ctrl
-19036 input move 421 378
-19036 input +2 rdown 421 378
-19036 input +6 rup 421 378
-19048 input key 3
-19050 look 115 131
-19053 input move @^1033574
-19053 input +2 ldown @^1033574
-19053 input +6 lup @^1033574
-19063 input move 421 378
-19063 input +2 rdown 421 378
-19063 input +6 rup 421 378
-19075 input move 421 378
-19075 input +2 rdown 421 378
-19075 input +6 rup 421 378
-19087 look 90 97
-19090 input move @^1033050
-19090 input +2 ldown @^1033050
-19090 input +6 lup @^1033050
-19100 input keydown Left_Shift
-19101 look 90 96
-19104 input move @^1033079
-19104 input +2 ldown @^1033079
-19104 input +6 lup @^1033079
-19114 look 92 95
-19117 input move @^1033083
-19117 input +2 ldown @^1033083
-19117 input +6 lup @^1033083
-19127 look 90 95
-19130 input move @^1034919
-19130 input +2 ldown @^1034919
-19130 input +6 lup @^1034919
-19140 look 88 98
-19143 input move @^1035231
-19143 input +2 ldown @^1035231
-19143 input +6 lup @^1035231
-19153 look 90 99
-19156 input move @^1035330
-19156 input +2 ldown @^1035330
-19156 input +6 lup @^1035330
-19166 look 90 98
-19169 input move @^1035331
-19169 input +2 ldown @^1035331
-19169 input +6 lup @^1035331
-19179 look 97 104
-19182 input move @^1035332
-19182 input +2 ldown @^1035332
-19182 input +6 lup @^1035332
-19192 look 88 99
-19195 input move @^1035333
-19195 input +2 ldown @^1035333
-19195 input +6 lup @^1035333
-19205 look 89 95
-19208 input move @^1035334
-19208 input +2 ldown @^1035334
-19208 input +6 lup @^1035334
-19218 look 91 99
-19221 input move @^1036033
-19221 input +2 ldown @^1036033
-19221 input +6 lup @^1036033
-19231 look 92 99
-19234 input move @^1036350
-19234 input +2 ldown @^1036350
-19234 input +6 lup @^1036350
-19244 look 87 98
-19247 input move @^1036395
-19247 input +2 ldown @^1036395
-19247 input +6 lup @^1036395
-19257 look 91 98
-19260 input move @^1036717
-19260 input +2 ldown @^1036717
-19260 input +6 lup @^1036717
-19270 look 91 97
-19273 input move @^1036718
-19273 input +2 ldown @^1036718
-19273 input +6 lup @^1036718
-19283 look 92 100
-19286 input move @^1036719
-19286 input +2 ldown @^1036719
-19286 input +6 lup @^1036719
-19296 look 89 97
-19299 input move @^1036720
-19299 input +2 ldown @^1036720
-19299 input +6 lup @^1036720
-19309 look 87 99
-19312 input move @^1036721
-19312 input +2 ldown @^1036721
-19312 input +6 lup @^1036721
-19322 look 89 99
-19325 input move @^1036722
-19325 input +2 ldown @^1036722
-19325 input +6 lup @^1036722
-19335 look 93 98
-19338 input move @^1036752
-19338 input +2 ldown @^1036752
-19338 input +6 lup @^1036752
-19348 look 97 105
-19351 input move @^1036756
-19351 input +2 ldown @^1036756
-19351 input +6 lup @^1036756
-19361 look 131 141
-19364 input move @^1040420
-19364 input +2 ldown @^1040420
-19364 input +6 lup @^1040420
-19374 look 131 142
-19377 input move @^1040466
-19377 input +2 ldown @^1040466
-19377 input +6 lup @^1040466
-19387 input keyup Left_Shift
-19389 input keydown Left_Ctrl
-19390 input key 1
-19392 input keyup Left_Ctrl
-19394 input move 421 378
-19394 input +2 rdown 421 378
-19394 input +6 rup 421 378
-19406 input key 3
-19408 look 119 128
-19411 input move @^1038747
-19411 input +2 ldown @^1038747
-19411 input +6 lup @^1038747
-19421 input move 421 378
-19421 input +2 rdown 421 378
-19421 input +6 rup 421 378
-19433 input move 421 378
-19433 input +2 rdown 421 378
-19433 input +6 rup 421 378
-19445 look 131 141
-19448 input move @^1040420
-19448 input +2 ldown @^1040420
-19448 input +6 lup @^1040420
-19458 input keydown Left_Shift
-19459 look 131 142
-19462 input move @^1040466
-19462 input +2 ldown @^1040466
-19462 input +6 lup @^1040466
-19472 input keyup Left_Shift
-19474 look 91 99
-19477 input move @=91,99
-19477 input +2 ldown @=91,99
-19477 input +6 lup @=91,99
-19487 input move 421 378
-19487 input +2 rdown 421 378
-19487 input +6 rup 421 378
-19559 input move 421 378
-19559 input +2 rdown 421 378
-19559 input +6 rup 421 378
-19571 look 131 141
-19574 input move @^1040420
-19574 input +2 ldown @^1040420
-19574 input +6 lup @^1040420
-19584 input keydown Left_Shift
-19585 look 131 142
-19588 input move @^1040466
-19588 input +2 ldown @^1040466
-19588 input +6 lup @^1040466
-19598 look 131 143
-19601 input move @^1040639
-19601 input +2 ldown @^1040639
-19601 input +6 lup @^1040639
-19611 input keyup Left_Shift
-19613 look 91 99
-19616 input move @=91,99
-19616 input +2 ldown @=91,99
-19616 input +6 lup @=91,99
-19626 input move 421 378
-19626 input +2 rdown 421 378
-19626 input +6 rup 421 378
-19698 input move 421 378
-19698 input +2 rdown 421 378
-19698 input +6 rup 421 378
-19710 look 131 141
-19713 input move @^1040420
-19713 input +2 ldown @^1040420
-19713 input +6 lup @^1040420
-19723 input keydown Left_Shift
-19724 look 131 142
-19727 input move @^1040466
-19727 input +2 ldown @^1040466
-19727 input +6 lup @^1040466
-19737 look 131 143
-19740 input move @^1040639
-19740 input +2 ldown @^1040639
-19740 input +6 lup @^1040639
-19750 input keyup Left_Shift
-19752 look 91 99
-19755 input move @=91,99
-19755 input +2 ldown @=91,99
-19755 input +6 lup @=91,99
-19765 input move 421 378
-19765 input +2 rdown 421 378
-19765 input +6 rup 421 378
-19837 input move 421 378
-19837 input +2 rdown 421 378
-19837 input +6 rup 421 378
-19849 look 131 141
-19852 input move @^1040420
-19852 input +2 ldown @^1040420
-19852 input +6 lup @^1040420
-19862 input keydown Left_Shift
-19863 look 131 142
-19866 input move @^1040466
-19866 input +2 ldown @^1040466
-19866 input +6 lup @^1040466
-19876 look 131 143
-19879 input move @^1040639
-19879 input +2 ldown @^1040639
-19879 input +6 lup @^1040639
-19889 input keyup Left_Shift
-19891 look 91 99
-19894 input move @=91,99
-19894 input +2 ldown @=91,99
-19894 input +6 lup @=91,99
-19904 input move 421 378
-19904 input +2 rdown 421 378
-19904 input +6 rup 421 378
-19976 input move 421 378
-19976 input +2 rdown 421 378
-19976 input +6 rup 421 378
-19988 look 131 141
-19991 input move @^1040420
-19991 input +2 ldown @^1040420
-19991 input +6 lup @^1040420
-20001 input keydown Left_Shift
-20002 look 131 142
-20005 input move @^1040466
-20005 input +2 ldown @^1040466
-20005 input +6 lup @^1040466
-20015 look 131 143
-20018 input move @^1040639
-20018 input +2 ldown @^1040639
-20018 input +6 lup @^1040639
-20028 look 128 144
-20031 input move @^1040773
-20031 input +2 ldown @^1040773
-20031 input +6 lup @^1040773
-20041 input keyup Left_Shift
-20043 look 91 99
-20046 input move @=91,99
-20046 input +2 ldown @=91,99
-20046 input +6 lup @=91,99
-20056 input move 421 378
-20056 input +2 rdown 421 378
-20056 input +6 rup 421 378
-20128 input move 421 378
-20128 input +2 rdown 421 378
-20128 input +6 rup 421 378
-20140 look 131 141
-20143 input move @^1040420
-20143 input +2 ldown @^1040420
-20143 input +6 lup @^1040420
-20153 input keydown Left_Shift
-20154 look 131 142
-20157 input move @^1040466
-20157 input +2 ldown @^1040466
-20157 input +6 lup @^1040466
-20167 look 131 143
-20170 input move @^1040639
-20170 input +2 ldown @^1040639
-20170 input +6 lup @^1040639
-20180 look 128 144
-20183 input move @^1040773
-20183 input +2 ldown @^1040773
-20183 input +6 lup @^1040773
-20193 input keyup Left_Shift
-20195 look 91 99
-20198 input move @=91,99
-20198 input +2 ldown @=91,99
-20198 input +6 lup @=91,99
-20208 input move 421 378
-20208 input +2 rdown 421 378
-20208 input +6 rup 421 378
-20280 input move @tab=3
-20280 input +2 ldown @tab=3
-20280 input +6 lup @tab=3
-20290 input move @cameo=MTNK
-20290 input +2 ldown @cameo=MTNK
-20290 input +6 lup @cameo=MTNK
-20300 input move @cameo=MTNK
-20300 input +2 ldown @cameo=MTNK
-20300 input +6 lup @cameo=MTNK
-20310 input move @cameo=MTNK
-20310 input +2 ldown @cameo=MTNK
-20310 input +6 lup @cameo=MTNK
-20320 input move @cameo=MTNK
-20320 input +2 ldown @cameo=MTNK
-20320 input +6 lup @cameo=MTNK
-20330 input move @cameo=MTNK
-20330 input +2 ldown @cameo=MTNK
-20330 input +6 lup @cameo=MTNK
-20340 input move 421 378
-20340 input +2 rdown 421 378
-20340 input +6 rup 421 378
-20352 look 131 141
-20355 input move @^1040420
-20355 input +2 ldown @^1040420
-20355 input +6 lup @^1040420
-20365 input keydown Left_Shift
-20366 look 131 142
-20369 input move @^1040466
-20369 input +2 ldown @^1040466
-20369 input +6 lup @^1040466
-20379 look 131 143
-20382 input move @^1040639
-20382 input +2 ldown @^1040639
-20382 input +6 lup @^1040639
-20392 look 128 144
-20395 input move @^1040773
-20395 input +2 ldown @^1040773
-20395 input +6 lup @^1040773
-20405 look 132 143
-20408 input move @^1040840
-20408 input +2 ldown @^1040840
-20408 input +6 lup @^1040840
-20418 input keyup Left_Shift
-20420 look 91 99
-20423 input move @=91,99
-20423 input +2 ldown @=91,99
-20423 input +6 lup @=91,99
-20433 input move 421 378
-20433 input +2 rdown 421 378
-20433 input +6 rup 421 378
-20505 input move 421 378
-20505 input +2 rdown 421 378
-20505 input +6 rup 421 378
-20517 look 131 141
-20520 input move @^1040420
-20520 input +2 ldown @^1040420
-20520 input +6 lup @^1040420
-20530 input keydown Left_Shift
-20531 look 131 142
-20534 input move @^1040466
-20534 input +2 ldown @^1040466
-20534 input +6 lup @^1040466
-20544 look 131 143
-20547 input move @^1040639
-20547 input +2 ldown @^1040639
-20547 input +6 lup @^1040639
-20557 look 128 144
-20560 input move @^1040773
-20560 input +2 ldown @^1040773
-20560 input +6 lup @^1040773
-20570 look 132 143
-20573 input move @^1040840
-20573 input +2 ldown @^1040840
-20573 input +6 lup @^1040840
-20583 input keyup Left_Shift
-20585 look 91 99
-20588 input move @=91,99
-20588 input +2 ldown @=91,99
-20588 input +6 lup @=91,99
-20598 input move 421 378
-20598 input +2 rdown 421 378
-20598 input +6 rup 421 378
-20670 input key 1
-20672 look 84 105
-20675 input move @^1040607
-20675 input +2 ldown @^1040607
-20675 input +6 lup @^1040607
-20685 input move 421 378
-20685 input +2 rdown 421 378
-20685 input +6 rup 421 378
-20757 input key 1
-20759 look 89 108
-20762 input move @^1033168
-20762 input +2 ldown @^1033168
-20762 input +6 lup @^1033168
-20772 input move 421 378
-20772 input +2 rdown 421 378
-20772 input +6 rup 421 378
-20844 input key 1
-20846 look 90 109
-20849 input move @^1033167
-20849 input +2 ldown @^1033167
-20849 input +6 lup @^1033167
-20859 input move 421 378
-20859 input +2 rdown 421 378
-20859 input +6 rup 421 378
-20931 input move 421 378
-20931 input +2 rdown 421 378
-20931 input +6 rup 421 378
-20943 look 116 125
-20946 input move @^1040420
-20946 input +2 ldown @^1040420
-20946 input +6 lup @^1040420
-20956 input keydown Left_Shift
-20957 look 120 135
-20960 input move @^1040466
-20960 input +2 ldown @^1040466
-20960 input +6 lup @^1040466
-20970 look 131 143
-20973 input move @^1040639
-20973 input +2 ldown @^1040639
-20973 input +6 lup @^1040639
-20983 look 128 144
-20986 input move @^1040773
-20986 input +2 ldown @^1040773
-20986 input +6 lup @^1040773
-20996 look 132 143
-20999 input move @^1040840
-20999 input +2 ldown @^1040840
-20999 input +6 lup @^1040840
-21009 look 131 141
-21012 input move @^1040887
-21012 input +2 ldown @^1040887
-21012 input +6 lup @^1040887
-21022 input keyup Left_Shift
-21024 look 90 105
-21027 input move @=90,105
-21027 input +2 ldown @=90,105
-21027 input +6 lup @=90,105
-21037 input move 421 378
-21037 input +2 rdown 421 378
-21037 input +6 rup 421 378
-21109 input move 421 378
-21109 input +2 rdown 421 378
-21109 input +6 rup 421 378
-21121 look 103 114
-21124 input move @^1040420
-21124 input +2 ldown @^1040420
-21124 input +6 lup @^1040420
-21134 input keydown Left_Shift
-21135 look 120 135
-21138 input move @^1040466
-21138 input +2 ldown @^1040466
-21138 input +6 lup @^1040466
-21148 look 131 143
-21151 input move @^1040639
-21151 input +2 ldown @^1040639
-21151 input +6 lup @^1040639
-21161 look 128 144
-21164 input move @^1040773
-21164 input +2 ldown @^1040773
-21164 input +6 lup @^1040773
-21174 look 132 143
-21177 input move @^1040840
-21177 input +2 ldown @^1040840
-21177 input +6 lup @^1040840
-21187 look 131 141
-21190 input move @^1040887
-21190 input +2 ldown @^1040887
-21190 input +6 lup @^1040887
-21200 input keyup Left_Shift
-21202 look 91 105
-21205 input move @=91,105
-21205 input +2 ldown @=91,105
-21205 input +6 lup @=91,105
-21215 input move 421 378
-21215 input +2 rdown 421 378
-21215 input +6 rup 421 378
-21287 input key 1
-21289 look 93 110
-21292 input move @^1040420
-21292 input +2 ldown @^1040420
-21292 input +6 lup @^1040420
-21302 input move 421 378
-21302 input +2 rdown 421 378
-21302 input +6 rup 421 378
-21374 input key 1
-21376 look 89 112
-21379 input move @^1033517
-21379 input +2 ldown @^1033517
-21379 input +6 lup @^1033517
-21389 input move 421 378
-21389 input +2 rdown 421 378
-21389 input +6 rup 421 378
-21461 input key 1
-21463 look 87 110
-21466 input move @^1033518
-21466 input +2 ldown @^1033518
-21466 input +6 lup @^1033518
-21476 input move 421 378
-21476 input +2 rdown 421 378
-21476 input +6 rup 421 378
-21548 input key 1
-21550 look 85 112
-21553 input move @^1033516
-21553 input +2 ldown @^1033516
-21553 input +6 lup @^1033516
-21563 input move 421 378
-21563 input +2 rdown 421 378
-21563 input +6 rup 421 378
-21635 input move 421 378
-21635 input +2 rdown 421 378
-21635 input +6 rup 421 378
-21647 look 100 118
-21650 input move @^1040466
-21650 input +2 ldown @^1040466
-21650 input +6 lup @^1040466
-21660 input keydown Left_Shift
-21661 look 131 143
-21664 input move @^1040639
-21664 input +2 ldown @^1040639
-21664 input +6 lup @^1040639
-21674 look 128 144
-21677 input move @^1040773
-21677 input +2 ldown @^1040773
-21677 input +6 lup @^1040773
-21687 look 132 143
-21690 input move @^1040840
-21690 input +2 ldown @^1040840
-21690 input +6 lup @^1040840
-21700 look 131 141
-21703 input move @^1040887
-21703 input +2 ldown @^1040887
-21703 input +6 lup @^1040887
-21713 look 131 142
-21716 input move @^1040937
-21716 input +2 ldown @^1040937
-21716 input +6 lup @^1040937
-21726 look 132 144
-21729 input move @^1041061
-21729 input +2 ldown @^1041061
-21729 input +6 lup @^1041061
-21739 input keyup Left_Shift
-21741 look 91 111
-21744 input move @=91,111
-21744 input +2 ldown @=91,111
-21744 input +6 lup @=91,111
-21754 input move 421 378
-21754 input +2 rdown 421 378
-21754 input +6 rup 421 378
-21826 input move 421 378
-21826 input +2 rdown 421 378
-21826 input +6 rup 421 378
-21838 look 131 143
-21841 input move @^1040639
-21841 input +2 ldown @^1040639
-21841 input +6 lup @^1040639
-21851 input keydown Left_Shift
-21852 look 128 144
-21855 input move @^1040773
-21855 input +2 ldown @^1040773
-21855 input +6 lup @^1040773
-21865 look 132 143
-21868 input move @^1040840
-21868 input +2 ldown @^1040840
-21868 input +6 lup @^1040840
-21878 look 131 141
-21881 input move @^1040887
-21881 input +2 ldown @^1040887
-21881 input +6 lup @^1040887
-21891 look 131 142
-21894 input move @^1040937
-21894 input +2 ldown @^1040937
-21894 input +6 lup @^1040937
-21904 look 132 144
-21907 input move @^1041061
-21907 input +2 ldown @^1041061
-21907 input +6 lup @^1041061
-21917 input keyup Left_Shift
-21919 look 90 111
-21922 input move @=90,111
-21922 input +2 ldown @=90,111
-21922 input +6 lup @=90,111
-21932 input move 421 378
-21932 input +2 rdown 421 378
-21932 input +6 rup 421 378
-22004 input key 3
-22006 look 118 135
-22009 input move @^1040608
-22009 input +2 ldown @^1040608
-22009 input +6 lup @^1040608
-22019 input move 421 378
-22019 input +2 rdown 421 378
-22019 input +6 rup 421 378
-22031 input move 421 378
-22031 input +2 rdown 421 378
-22031 input +6 rup 421 378
-22043 look 131 143
-22046 input move @^1040639
-22046 input +2 ldown @^1040639
-22046 input +6 lup @^1040639
-22056 input keydown Left_Shift
-22057 look 128 144
-22060 input move @^1040773
-22060 input +2 ldown @^1040773
-22060 input +6 lup @^1040773
-22070 look 132 143
-22073 input move @^1040840
-22073 input +2 ldown @^1040840
-22073 input +6 lup @^1040840
-22083 look 131 141
-22086 input move @^1040887
-22086 input +2 ldown @^1040887
-22086 input +6 lup @^1040887
-22096 look 131 142
-22099 input move @^1040937
-22099 input +2 ldown @^1040937
-22099 input +6 lup @^1040937
-22109 look 132 144
-22112 input move @^1041061
-22112 input +2 ldown @^1041061
-22112 input +6 lup @^1041061
-22122 input keyup Left_Shift
-22124 look 90 111
-22127 input move @=90,111
-22127 input +2 ldown @=90,111
-22127 input +6 lup @=90,111
-22137 input move 421 378
-22137 input +2 rdown 421 378
-22137 input +6 rup 421 378
-22209 input key 3
-22211 look 123 135
-22214 input move @^1040606
-22214 input +2 ldown @^1040606
-22214 input +6 lup @^1040606
-22224 input move 421 378
-22224 input +2 rdown 421 378
-22224 input +6 rup 421 378
-22236 input move 421 378
-22236 input +2 rdown 421 378
-22236 input +6 rup 421 378
-22248 look 131 143
-22251 input move @^1040639
-22251 input +2 ldown @^1040639
-22251 input +6 lup @^1040639
-22261 input keydown Left_Shift
-22262 look 128 144
-22265 input move @^1040773
-22265 input +2 ldown @^1040773
-22265 input +6 lup @^1040773
-22275 look 132 143
-22278 input move @^1040840
-22278 input +2 ldown @^1040840
-22278 input +6 lup @^1040840
-22288 look 131 141
-22291 input move @^1040887
-22291 input +2 ldown @^1040887
-22291 input +6 lup @^1040887
-22301 look 131 142
-22304 input move @^1040937
-22304 input +2 ldown @^1040937
-22304 input +6 lup @^1040937
-22314 look 132 144
-22317 input move @^1041061
-22317 input +2 ldown @^1041061
-22317 input +6 lup @^1041061
-22327 look 129 140
-22330 input move @^1041264
-22330 input +2 ldown @^1041264
-22330 input +6 lup @^1041264
-22340 input keyup Left_Shift
-22342 look 90 111
-22345 input move @=90,111
-22345 input +2 ldown @=90,111
-22345 input +6 lup @=90,111
-22355 input move 421 378
-22355 input +2 rdown 421 378
-22355 input +6 rup 421 378
-22427 input move 421 378
-22427 input +2 rdown 421 378
-22427 input +6 rup 421 378
-22439 look 129 140
-22442 input move @^1041264
-22442 input +2 ldown @^1041264
-22442 input +6 lup @^1041264
-22452 input keydown Left_Shift
-22453 look 121 132
-22456 input move @^1033572
-22456 input +2 ldown @^1033572
-22456 input +6 lup @^1033572
-22466 look 120 132
-22469 input move @^1036477
-22469 input +2 ldown @^1036477
-22469 input +6 lup @^1036477
-22479 look 121 131
-22482 input move @^1036630
-22482 input +2 ldown @^1036630
-22482 input +6 lup @^1036630
-22492 input keyup Left_Shift
-22494 input keydown Left_Ctrl
-22495 input key 3
-22497 input keyup Left_Ctrl
-22499 input move 421 378
-22499 input +2 rdown 421 378
-22499 input +6 rup 421 378
-22511 input key 3
-22513 look 123 134
-22516 input move @^1040606
-22516 input +2 ldown @^1040606
-22516 input +6 lup @^1040606
-22526 input move 421 378
-22526 input +2 rdown 421 378
-22526 input +6 rup 421 378
-22538 input move @tab=3
-22538 input +2 ldown @tab=3
-22538 input +6 lup @tab=3
-22548 input move @cameo=MTNK
-22548 input +2 ldown @cameo=MTNK
-22548 input +6 lup @cameo=MTNK
-22558 input move @cameo=MTNK
-22558 input +2 ldown @cameo=MTNK
-22558 input +6 lup @cameo=MTNK
-22568 input move @cameo=MTNK
-22568 input +2 ldown @cameo=MTNK
-22568 input +6 lup @cameo=MTNK
-22578 input move @cameo=MTNK
-22578 input +2 ldown @cameo=MTNK
-22578 input +6 lup @cameo=MTNK
-22588 input move @cameo=MTNK
-22588 input +2 ldown @cameo=MTNK
-22588 input +6 lup @cameo=MTNK
-22598 input move 421 378
-22598 input +2 rdown 421 378
-22598 input +6 rup 421 378
-22610 look 131 143
-22613 input move @^1040639
-22613 input +2 ldown @^1040639
-22613 input +6 lup @^1040639
-22623 input keydown Left_Shift
-22624 look 128 144
-22627 input move @^1040773
-22627 input +2 ldown @^1040773
-22627 input +6 lup @^1040773
-22637 look 132 143
-22640 input move @^1040840
-22640 input +2 ldown @^1040840
-22640 input +6 lup @^1040840
-22650 look 131 141
-22653 input move @^1040887
-22653 input +2 ldown @^1040887
-22653 input +6 lup @^1040887
-22663 look 131 142
-22666 input move @^1040937
-22666 input +2 ldown @^1040937
-22666 input +6 lup @^1040937
-22676 look 132 144
-22679 input move @^1041061
-22679 input +2 ldown @^1041061
-22679 input +6 lup @^1041061
-22689 input keyup Left_Shift
-22691 look 90 111
-22694 input move @=90,111
-22694 input +2 ldown @=90,111
-22694 input +6 lup @=90,111
-22704 input move 421 378
-22704 input +2 rdown 421 378
-22704 input +6 rup 421 378
-22776 input move 421 378
-22776 input +2 rdown 421 378
-22776 input +6 rup 421 378
-22788 look 131 143
-22791 input move @^1040639
-22791 input +2 ldown @^1040639
-22791 input +6 lup @^1040639
-22801 input keydown Left_Shift
-22802 look 128 144
-22805 input move @^1040773
-22805 input +2 ldown @^1040773
-22805 input +6 lup @^1040773
-22815 look 132 143
-22818 input move @^1040840
-22818 input +2 ldown @^1040840
-22818 input +6 lup @^1040840
-22828 look 131 141
-22831 input move @^1040887
-22831 input +2 ldown @^1040887
-22831 input +6 lup @^1040887
-22841 look 131 142
-22844 input move @^1040937
-22844 input +2 ldown @^1040937
-22844 input +6 lup @^1040937
-22854 look 132 144
-22857 input move @^1041061
-22857 input +2 ldown @^1041061
-22857 input +6 lup @^1041061
-22867 look 132 140
-22870 input move @^1041322
-22870 input +2 ldown @^1041322
-22870 input +6 lup @^1041322
-22880 input keyup Left_Shift
-22882 look 90 111
-22885 input move @=90,111
-22885 input +2 ldown @=90,111
-22885 input +6 lup @=90,111
-22895 input move 421 378
-22895 input +2 rdown 421 378
-22895 input +6 rup 421 378
-22967 input move 421 378
-22967 input +2 rdown 421 378
-22967 input +6 rup 421 378
-22979 look 131 143
-22982 input move @^1040639
-22982 input +2 ldown @^1040639
-22982 input +6 lup @^1040639
-22992 input keydown Left_Shift
-22993 look 128 144
-22996 input move @^1040773
-22996 input +2 ldown @^1040773
-22996 input +6 lup @^1040773
-23006 look 132 143
-23009 input move @^1040840
-23009 input +2 ldown @^1040840
-23009 input +6 lup @^1040840
-23019 look 131 141
-23022 input move @^1040887
-23022 input +2 ldown @^1040887
-23022 input +6 lup @^1040887
-23032 look 131 142
-23035 input move @^1040937
-23035 input +2 ldown @^1040937
-23035 input +6 lup @^1040937
-23045 look 132 144
-23048 input move @^1041061
-23048 input +2 ldown @^1041061
-23048 input +6 lup @^1041061
-23058 look 132 140
-23061 input move @^1041322
-23061 input +2 ldown @^1041322
-23061 input +6 lup @^1041322
-23071 input keyup Left_Shift
-23073 look 90 111
-23076 input move @=90,111
-23076 input +2 ldown @=90,111
-23076 input +6 lup @=90,111
-23086 input move 421 378
-23086 input +2 rdown 421 378
-23086 input +6 rup 421 378
-23158 input move 421 378
-23158 input +2 rdown 421 378
-23158 input +6 rup 421 378
-23170 look 131 143
-23173 input move @^1040639
-23173 input +2 ldown @^1040639
-23173 input +6 lup @^1040639
-23183 input keydown Left_Shift
-23184 look 128 144
-23187 input move @^1040773
-23187 input +2 ldown @^1040773
-23187 input +6 lup @^1040773
-23197 look 132 143
-23200 input move @^1040840
-23200 input +2 ldown @^1040840
-23200 input +6 lup @^1040840
-23210 look 131 141
-23213 input move @^1040887
-23213 input +2 ldown @^1040887
-23213 input +6 lup @^1040887
-23223 look 131 142
-23226 input move @^1040937
-23226 input +2 ldown @^1040937
-23226 input +6 lup @^1040937
-23236 look 132 144
-23239 input move @^1041061
-23239 input +2 ldown @^1041061
-23239 input +6 lup @^1041061
-23249 look 132 140
-23252 input move @^1041322
-23252 input +2 ldown @^1041322
-23252 input +6 lup @^1041322
-23262 look 129 144
-23265 input move @^1041498
-23265 input +2 ldown @^1041498
-23265 input +6 lup @^1041498
-23275 input keyup Left_Shift
-23277 look 91 112
-23280 input move @=91,112
-23280 input +2 ldown @=91,112
-23280 input +6 lup @=91,112
-23290 input move 421 378
-23290 input +2 rdown 421 378
-23290 input +6 rup 421 378
-23362 input move 421 378
-23362 input +2 rdown 421 378
-23362 input +6 rup 421 378
-23374 look 131 143
-23377 input move @^1040639
-23377 input +2 ldown @^1040639
-23377 input +6 lup @^1040639
-23387 input keydown Left_Shift
-23388 look 128 144
-23391 input move @^1040773
-23391 input +2 ldown @^1040773
-23391 input +6 lup @^1040773
-23401 look 132 143
-23404 input move @^1040840
-23404 input +2 ldown @^1040840
-23404 input +6 lup @^1040840
-23414 look 131 141
-23417 input move @^1040887
-23417 input +2 ldown @^1040887
-23417 input +6 lup @^1040887
-23427 look 131 142
-23430 input move @^1040937
-23430 input +2 ldown @^1040937
-23430 input +6 lup @^1040937
-23440 look 132 144
-23443 input move @^1041061
-23443 input +2 ldown @^1041061
-23443 input +6 lup @^1041061
-23453 look 132 140
-23456 input move @^1041322
-23456 input +2 ldown @^1041322
-23456 input +6 lup @^1041322
-23466 look 129 144
-23469 input move @^1041498
-23469 input +2 ldown @^1041498
-23469 input +6 lup @^1041498
-23479 input keyup Left_Shift
-23481 look 91 112
-23484 input move @=91,112
-23484 input +2 ldown @=91,112
-23484 input +6 lup @=91,112
-23494 input move 421 378
-23494 input +2 rdown 421 378
-23494 input +6 rup 421 378
-23566 input move 421 378
-23566 input +2 rdown 421 378
-23566 input +6 rup 421 378
-23578 look 131 143
-23581 input move @^1040639
-23581 input +2 ldown @^1040639
-23581 input +6 lup @^1040639
-23591 input keydown Left_Shift
-23592 look 128 144
-23595 input move @^1040773
-23595 input +2 ldown @^1040773
-23595 input +6 lup @^1040773
-23605 look 132 143
-23608 input move @^1040840
-23608 input +2 ldown @^1040840
-23608 input +6 lup @^1040840
-23618 look 131 141
-23621 input move @^1040887
-23621 input +2 ldown @^1040887
-23621 input +6 lup @^1040887
-23631 look 131 142
-23634 input move @^1040937
-23634 input +2 ldown @^1040937
-23634 input +6 lup @^1040937
-23644 look 132 144
-23647 input move @^1041061
-23647 input +2 ldown @^1041061
-23647 input +6 lup @^1041061
-23657 look 132 140
-23660 input move @^1041322
-23660 input +2 ldown @^1041322
-23660 input +6 lup @^1041322
-23670 look 129 144
-23673 input move @^1041498
-23673 input +2 ldown @^1041498
-23673 input +6 lup @^1041498
-23683 look 132 142
-23686 input move @^1041643
-23686 input +2 ldown @^1041643
-23686 input +6 lup @^1041643
-23696 input keyup Left_Shift
-23698 look 91 112
-23701 input move @=91,112
-23701 input +2 ldown @=91,112
-23701 input +6 lup @=91,112
-23711 input move 421 378
-23711 input +2 rdown 421 378
-23711 input +6 rup 421 378
-23783 input move 421 378
-23783 input +2 rdown 421 378
-23783 input +6 rup 421 378
-23795 look 131 143
-23798 input move @^1040639
-23798 input +2 ldown @^1040639
-23798 input +6 lup @^1040639
-23808 input keydown Left_Shift
-23809 look 128 144
-23812 input move @^1040773
-23812 input +2 ldown @^1040773
-23812 input +6 lup @^1040773
-23822 look 132 143
-23825 input move @^1040840
-23825 input +2 ldown @^1040840
-23825 input +6 lup @^1040840
-23835 look 131 141
-23838 input move @^1040887
-23838 input +2 ldown @^1040887
-23838 input +6 lup @^1040887
-23848 look 131 142
-23851 input move @^1040937
-23851 input +2 ldown @^1040937
-23851 input +6 lup @^1040937
-23861 look 132 144
-23864 input move @^1041061
-23864 input +2 ldown @^1041061
-23864 input +6 lup @^1041061
-23874 look 132 140
-23877 input move @^1041322
-23877 input +2 ldown @^1041322
-23877 input +6 lup @^1041322
-23887 look 129 144
-23890 input move @^1041498
-23890 input +2 ldown @^1041498
-23890 input +6 lup @^1041498
-23900 look 132 142
-23903 input move @^1041643
-23903 input +2 ldown @^1041643
-23903 input +6 lup @^1041643
-23913 input keyup Left_Shift
-23915 look 91 112
-23918 input move @=91,112
-23918 input +2 ldown @=91,112
-23918 input +6 lup @=91,112
-23928 input move 421 378
-23928 input +2 rdown 421 378
-23928 input +6 rup 421 378
-24000 input move 421 378
-24000 input +2 rdown 421 378
-24000 input +6 rup 421 378
-24012 look 131 143
-24015 input move @^1040639
-24015 input +2 ldown @^1040639
-24015 input +6 lup @^1040639
-24025 input keydown Left_Shift
-24026 look 128 144
-24029 input move @^1040773
-24029 input +2 ldown @^1040773
-24029 input +6 lup @^1040773
-24039 look 132 143
-24042 input move @^1040840
-24042 input +2 ldown @^1040840
-24042 input +6 lup @^1040840
-24052 look 131 141
-24055 input move @^1040887
-24055 input +2 ldown @^1040887
-24055 input +6 lup @^1040887
-24065 look 131 142
-24068 input move @^1040937
-24068 input +2 ldown @^1040937
-24068 input +6 lup @^1040937
-24078 look 132 144
-24081 input move @^1041061
-24081 input +2 ldown @^1041061
-24081 input +6 lup @^1041061
-24091 look 132 140
-24094 input move @^1041322
-24094 input +2 ldown @^1041322
-24094 input +6 lup @^1041322
-24104 look 129 144
-24107 input move @^1041498
-24107 input +2 ldown @^1041498
-24107 input +6 lup @^1041498
-24117 look 132 142
-24120 input move @^1041643
-24120 input +2 ldown @^1041643
-24120 input +6 lup @^1041643
-24130 look 130 144
-24133 input move @^1041703
-24133 input +2 ldown @^1041703
-24133 input +6 lup @^1041703
-24143 input keyup Left_Shift
-24145 look 91 112
-24148 input move @=91,112
-24148 input +2 ldown @=91,112
-24148 input +6 lup @=91,112
-24158 input move 421 378
-24158 input +2 rdown 421 378
-24158 input +6 rup 421 378
-24230 input move 421 378
-24230 input +2 rdown 421 378
-24230 input +6 rup 421 378
-24242 look 131 143
-24245 input move @^1040639
-24245 input +2 ldown @^1040639
-24245 input +6 lup @^1040639
-24255 input keydown Left_Shift
-24256 look 128 144
-24259 input move @^1040773
-24259 input +2 ldown @^1040773
-24259 input +6 lup @^1040773
-24269 look 132 143
-24272 input move @^1040840
-24272 input +2 ldown @^1040840
-24272 input +6 lup @^1040840
-24282 look 131 141
-24285 input move @^1040887
-24285 input +2 ldown @^1040887
-24285 input +6 lup @^1040887
-24295 look 131 142
-24298 input move @^1040937
-24298 input +2 ldown @^1040937
-24298 input +6 lup @^1040937
-24308 look 132 144
-24311 input move @^1041061
-24311 input +2 ldown @^1041061
-24311 input +6 lup @^1041061
-24321 look 132 140
-24324 input move @^1041322
-24324 input +2 ldown @^1041322
-24324 input +6 lup @^1041322
-24334 look 129 144
-24337 input move @^1041498
-24337 input +2 ldown @^1041498
-24337 input +6 lup @^1041498
-24347 look 132 142
-24350 input move @^1041643
-24350 input +2 ldown @^1041643
-24350 input +6 lup @^1041643
-24360 look 130 144
-24363 input move @^1041703
-24363 input +2 ldown @^1041703
-24363 input +6 lup @^1041703
-24373 input keyup Left_Shift
-24375 look 91 112
-24378 input move @=91,112
-24378 input +2 ldown @=91,112
-24378 input +6 lup @=91,112
-24388 input move 421 378
-24388 input +2 rdown 421 378
-24388 input +6 rup 421 378
-24460 input move 421 378
-24460 input +2 rdown 421 378
-24460 input +6 rup 421 378
-24472 look 88 110
-24475 input move @^1033050
-24475 input +2 ldown @^1033050
-24475 input +6 lup @^1033050
-24485 input keydown Left_Shift
-24486 look 91 111
-24489 input move @^1033079
-24489 input +2 ldown @^1033079
-24489 input +6 lup @^1033079
-24499 look 92 110
-24502 input move @^1033083
-24502 input +2 ldown @^1033083
-24502 input +6 lup @^1033083
-24512 look 87 109
-24515 input move @^1034919
-24515 input +2 ldown @^1034919
-24515 input +6 lup @^1034919
-24525 look 89 111
-24528 input move @^1035330
-24528 input +2 ldown @^1035330
-24528 input +6 lup @^1035330
-24538 look 87 110
-24541 input move @^1035331
-24541 input +2 ldown @^1035331
-24541 input +6 lup @^1035331
-24551 look 89 109
-24554 input move @^1035332
-24554 input +2 ldown @^1035332
-24554 input +6 lup @^1035332
-24564 look 92 111
-24567 input move @^1035333
-24567 input +2 ldown @^1035333
-24567 input +6 lup @^1035333
-24577 look 88 108
-24580 input move @^1035334
-24580 input +2 ldown @^1035334
-24580 input +6 lup @^1035334
-24590 look 90 111
-24593 input move @^1036033
-24593 input +2 ldown @^1036033
-24593 input +6 lup @^1036033
-24603 look 90 112
-24606 input move @^1036350
-24606 input +2 ldown @^1036350
-24606 input +6 lup @^1036350
-24616 look 89 110
-24619 input move @^1036717
-24619 input +2 ldown @^1036717
-24619 input +6 lup @^1036717
-24629 look 90 114
-24632 input move @^1036718
-24632 input +2 ldown @^1036718
-24632 input +6 lup @^1036718
-24642 look 92 112
-24645 input move @^1036719
-24645 input +2 ldown @^1036719
-24645 input +6 lup @^1036719
-24655 look 91 109
-24658 input move @^1036720
-24658 input +2 ldown @^1036720
-24658 input +6 lup @^1036720
-24668 look 89 112
-24671 input move @^1036721
-24671 input +2 ldown @^1036721
-24671 input +6 lup @^1036721
-24681 look 91 112
-24684 input move @^1036722
-24684 input +2 ldown @^1036722
-24684 input +6 lup @^1036722
-24694 look 87 111
-24697 input move @^1036752
-24697 input +2 ldown @^1036752
-24697 input +6 lup @^1036752
-24707 look 88 109
-24710 input move @^1036756
-24710 input +2 ldown @^1036756
-24710 input +6 lup @^1036756
-24720 look 89 114
-24723 input move @^1040466
-24723 input +2 ldown @^1040466
-24723 input +6 lup @^1040466
-24733 look 131 143
-24736 input move @^1040639
-24736 input +2 ldown @^1040639
-24736 input +6 lup @^1040639
-24746 look 128 144
-24749 input move @^1040773
-24749 input +2 ldown @^1040773
-24749 input +6 lup @^1040773
-24759 look 132 143
-24762 input move @^1040840
-24762 input +2 ldown @^1040840
-24762 input +6 lup @^1040840
-24772 look 131 141
-24775 input move @^1040887
-24775 input +2 ldown @^1040887
-24775 input +6 lup @^1040887
-24785 look 131 142
-24788 input move @^1040937
-24788 input +2 ldown @^1040937
-24788 input +6 lup @^1040937
-24798 look 132 144
-24801 input move @^1041061
-24801 input +2 ldown @^1041061
-24801 input +6 lup @^1041061
-24811 look 132 140
-24814 input move @^1041322
-24814 input +2 ldown @^1041322
-24814 input +6 lup @^1041322
-24824 look 129 144
-24827 input move @^1041498
-24827 input +2 ldown @^1041498
-24827 input +6 lup @^1041498
-24837 look 132 142
-24840 input move @^1041643
-24840 input +2 ldown @^1041643
-24840 input +6 lup @^1041643
-24850 look 130 144
-24853 input move @^1041703
-24853 input +2 ldown @^1041703
-24853 input +6 lup @^1041703
-24863 look 131 140
-24866 input move @^1041760
-24866 input +2 ldown @^1041760
-24866 input +6 lup @^1041760
-24876 input keyup Left_Shift
-24878 input keydown Left_Ctrl
-24879 input key 1
-24881 input keyup Left_Ctrl
-24883 input move 421 378
-24883 input +2 rdown 421 378
-24883 input +6 rup 421 378
-24895 input key 2
-24897 look 96 83
-24900 input move @^1041630
-24900 input +2 ldown @^1041630
-24900 input +6 lup @^1041630
-24910 input move 421 378
-24910 input +2 rdown 421 378
-24910 input +6 rup 421 378
-24922 input key 1
-24924 look 80 95
-24927 input move @=80,95
-24927 input +2 ldown @=80,95
-24927 input +6 lup @=80,95
-24937 input move 421 378
-24937 input +2 rdown 421 378
-24937 input +6 rup 421 378
-24949 input key 2
-24951 look 83 95
-24954 input move @=83,95
-24954 input +2 ldown @=83,95
-24954 input +6 lup @=83,95
-24964 input move 421 378
-24964 input +2 rdown 421 378
-24964 input +6 rup 421 378
-25156 input key 2
-25158 look 102 84
-25161 input move @^1041632
-25161 input +2 ldown @^1041632
-25161 input +6 lup @^1041632
-25171 input move 421 378
-25171 input +2 rdown 421 378
-25171 input +6 rup 421 378
-25243 input key 2
-25245 look 106 85
-25248 input move @^1041633
-25248 input +2 ldown @^1041633
-25248 input +6 lup @^1041633
-25258 input move 421 378
-25258 input +2 rdown 421 378
-25258 input +6 rup 421 378
-25330 input key 2
-25332 look 107 86
-25335 input move @^1041631
-25335 input +2 ldown @^1041631
-25335 input +6 lup @^1041631
-25345 input move 421 378
-25345 input +2 rdown 421 378
-25345 input +6 rup 421 378
-25417 input key 2
-25419 look 110 90
-25422 input move @^1041635
-25422 input +2 ldown @^1041635
-25422 input +6 lup @^1041635
-25432 input move 421 378
-25432 input +2 rdown 421 378
-25432 input +6 rup 421 378
-25564 input key 1
-25566 look 73 102
-25569 input move @^1033203
-25569 input +2 ldown @^1033203
-25569 input +6 lup @^1033203
-25579 input move 421 378
-25579 input +2 rdown 421 378
-25579 input +6 rup 421 378
-25651 input key 1
-25653 look 80 95
-25656 input move @=80,95
-25656 input +2 ldown @=80,95
-25656 input +6 lup @=80,95
-25666 input move 421 378
-25666 input +2 rdown 421 378
-25666 input +6 rup 421 378
-25678 input key 2
-25680 look 83 95
-25683 input move @=83,95
-25683 input +2 ldown @=83,95
-25683 input +6 lup @=83,95
-25693 input move 421 378
-25693 input +2 rdown 421 378
-25693 input +6 rup 421 378
-25765 input key 1
-25767 look 74 99
-25770 input move @^1041774
-25770 input +2 ldown @^1041774
-25770 input +6 lup @^1041774
-25780 input move 421 378
-25780 input +2 rdown 421 378
-25780 input +6 rup 421 378
-25852 input move 421 378
-25852 input +2 rdown 421 378
-25852 input +6 rup 421 378
-25864 look 92 96
-25867 input move @^1033214
-25867 input +2 ldown @^1033214
-25867 input +6 lup @^1033214
-25877 input keydown Left_Ctrl
-25878 input key 2
-25880 input keyup Left_Ctrl
-25882 input move 421 378
-25882 input +2 rdown 421 378
-25882 input +6 rup 421 378
-25894 input move 421 378
-25894 input +2 rdown 421 378
-25894 input +6 rup 421 378
-25906 look 76 95
-25909 input move @^1033050
-25909 input +2 ldown @^1033050
-25909 input +6 lup @^1033050
-25919 input keydown Left_Shift
-25920 look 80 98
-25923 input move @^1033079
-25923 input +2 ldown @^1033079
-25923 input +6 lup @^1033079
-25933 look 81 97
-25936 input move @^1033083
-25936 input +2 ldown @^1033083
-25936 input +6 lup @^1033083
-25946 look 81 96
-25949 input move @^1034919
-25949 input +2 ldown @^1034919
-25949 input +6 lup @^1034919
-25959 look 76 96
-25962 input move @^1035330
-25962 input +2 ldown @^1035330
-25962 input +6 lup @^1035330
-25972 look 77 96
-25975 input move @^1035332
-25975 input +2 ldown @^1035332
-25975 input +6 lup @^1035332
-25985 look 79 96
-25988 input move @^1035333
-25988 input +2 ldown @^1035333
-25988 input +6 lup @^1035333
-25998 look 80 93
-26001 input move @^1035334
-26001 input +2 ldown @^1035334
-26001 input +6 lup @^1035334
-26011 look 78 95
-26014 input move @^1036350
-26014 input +2 ldown @^1036350
-26014 input +6 lup @^1036350
-26024 look 78 94
-26027 input move @^1036717
-26027 input +2 ldown @^1036717
-26027 input +6 lup @^1036717
-26037 look 78 96
-26040 input move @^1036719
-26040 input +2 ldown @^1036719
-26040 input +6 lup @^1036719
-26050 look 80 97
-26053 input move @^1036720
-26053 input +2 ldown @^1036720
-26053 input +6 lup @^1036720
-26063 look 80 99
-26066 input move @^1036722
-26066 input +2 ldown @^1036722
-26066 input +6 lup @^1036722
-26076 look 77 95
-26079 input move @^1036752
-26079 input +2 ldown @^1036752
-26079 input +6 lup @^1036752
-26089 look 79 94
-26092 input move @^1036756
-26092 input +2 ldown @^1036756
-26092 input +6 lup @^1036756
-26102 look 78 99
-26105 input move @^1040466
-26105 input +2 ldown @^1040466
-26105 input +6 lup @^1040466
-26115 look 83 97
-26118 input move @^1040639
-26118 input +2 ldown @^1040639
-26118 input +6 lup @^1040639
-26128 look 79 99
-26131 input move @^1040773
-26131 input +2 ldown @^1040773
-26131 input +6 lup @^1040773
-26141 look 78 100
-26144 input move @^1040840
-26144 input +2 ldown @^1040840
-26144 input +6 lup @^1040840
-26154 look 79 98
-26157 input move @^1040887
-26157 input +2 ldown @^1040887
-26157 input +6 lup @^1040887
-26167 look 80 101
-26170 input move @^1040937
-26170 input +2 ldown @^1040937
-26170 input +6 lup @^1040937
-26180 look 79 100
-26183 input move @^1041061
-26183 input +2 ldown @^1041061
-26183 input +6 lup @^1041061
-26193 look 78 101
-26196 input move @^1041322
-26196 input +2 ldown @^1041322
-26196 input +6 lup @^1041322
-26206 look 80 100
-26209 input move @^1041498
-26209 input +2 ldown @^1041498
-26209 input +6 lup @^1041498
-26219 look 82 98
-26222 input move @^1041643
-26222 input +2 ldown @^1041643
-26222 input +6 lup @^1041643
-26232 look 84 98
-26235 input move @^1041703
-26235 input +2 ldown @^1041703
-26235 input +6 lup @^1041703
-26245 look 79 101
-26248 input move @^1041760
-26248 input +2 ldown @^1041760
-26248 input +6 lup @^1041760
-26258 look 132 141
-26261 input move @^1041769
-26261 input +2 ldown @^1041769
-26261 input +6 lup @^1041769
-26271 input keyup Left_Shift
-26273 input keydown Left_Ctrl
-26274 input key 1
-26276 input keyup Left_Ctrl
-26278 input move 421 378
-26278 input +2 rdown 421 378
-26278 input +6 rup 421 378
-26290 input key 1
-26292 look 72 93
-26295 input move @=72,93
-26295 input +2 ldown @=72,93
-26295 input +6 lup @=72,93
-26305 input move 421 378
-26305 input +2 rdown 421 378
-26305 input +6 rup 421 378
-26317 input key 2
-26319 look 75 93
-26322 input move @=75,93
-26322 input +2 ldown @=75,93
-26322 input +6 lup @=75,93
-26332 input move 421 378
-26332 input +2 rdown 421 378
-26332 input +6 rup 421 378
-26524 input key 1
-26526 look 67 95
-26529 input move @^1033061
-26529 input +2 ldown @^1033061
-26529 input +6 lup @^1033061
-26539 input move 421 378
-26539 input +2 rdown 421 378
-26539 input +6 rup 421 378
-26611 input key 1
-26613 look 66 95
-26616 input move @^1033063
-26616 input +2 ldown @^1033063
-26616 input +6 lup @^1033063
-26626 input move 421 378
-26626 input +2 rdown 421 378
-26626 input +6 rup 421 378
-26698 input key 1
-26700 look 65 93
-26703 input move @^1033065
-26703 input +2 ldown @^1033065
-26703 input +6 lup @^1033065
-26713 input move 421 378
-26713 input +2 rdown 421 378
-26713 input +6 rup 421 378
-26785 input key 3
-26787 look 126 125
-26790 input move @^1041637
-26790 input +2 ldown @^1041637
-26790 input +6 lup @^1041637
-26800 input move 421 378
-26800 input +2 rdown 421 378
-26800 input +6 rup 421 378
-26812 input key 2
-26814 look 62 91
-26817 input move @^1033129
-26817 input +2 ldown @^1033129
-26817 input +6 lup @^1033129
-26827 input move 421 378
-26827 input +2 rdown 421 378
-26827 input +6 rup 421 378
-26839 input key 1
-26841 look 69 90
-26844 input move @^1036752
-26844 input +2 ldown @^1036752
-26844 input +6 lup @^1036752
-26854 input move 421 378
-26854 input +2 rdown 421 378
-26854 input +6 rup 421 378
-26926 input key 2
-26928 look 63 104
-26931 input move @^1033501
-26931 input +2 ldown @^1033501
-26931 input +6 lup @^1033501
-26941 input move 421 378
-26941 input +2 rdown 421 378
-26941 input +6 rup 421 378
-26953 input key 1
-26955 look 72 93
-26958 input move @=72,93
-26958 input +2 ldown @=72,93
-26958 input +6 lup @=72,93
-26968 input move 421 378
-26968 input +2 rdown 421 378
-26968 input +6 rup 421 378
-26980 input key 2
-26982 look 75 93
-26985 input move @=75,93
-26985 input +2 ldown @=75,93
-26985 input +6 lup @=75,93
-26995 input move 421 378
-26995 input +2 rdown 421 378
-26995 input +6 rup 421 378
-27067 input key 2
-27069 look 66 104
-27072 input move @^1033504
-27072 input +2 ldown @^1033504
-27072 input +6 lup @^1033504
-27082 input move 421 378
-27082 input +2 rdown 421 378
-27082 input +6 rup 421 378
-27094 input key 2
-27096 look 66 105
-27099 input move @^1033502
-27099 input +2 ldown @^1033502
-27099 input +6 lup @^1033502
-27109 input move 421 378
-27109 input +2 rdown 421 378
-27109 input +6 rup 421 378
-27121 input key 1
-27123 input keydown Left_Ctrl
-27124 look 56 89
-27127 input move @^1033278
-27127 input +2 ldown @^1033278
-27127 input +6 lup @^1033278
-27137 input keyup Left_Ctrl
-27139 input move 421 378
-27139 input +2 rdown 421 378
-27139 input +6 rup 421 378
-27211 input key 2
-27213 look 65 97
-27216 input move @^1042318
-27216 input +2 ldown @^1042318
-27216 input +6 lup @^1042318
-27226 input move 421 378
-27226 input +2 rdown 421 378
-27226 input +6 rup 421 378
-27298 input key 2
-27300 look 63 95
-27303 input move @^1033182
-27303 input +2 ldown @^1033182
-27303 input +6 lup @^1033182
-27313 input move 421 378
-27313 input +2 rdown 421 378
-27313 input +6 rup 421 378
-27385 input key 2
-27387 look 68 101
-27390 input move @^1042320
-27390 input +2 ldown @^1042320
-27390 input +6 lup @^1042320
-27400 input move 421 378
-27400 input +2 rdown 421 378
-27400 input +6 rup 421 378
-27472 input key 2
-27474 look 67 100
-27477 input move @^1042315
-27477 input +2 ldown @^1042315
-27477 input +6 lup @^1042315
-27487 input move 421 378
-27487 input +2 rdown 421 378
-27487 input +6 rup 421 378
-27499 input key 1
-27501 input keydown Left_Ctrl
-27502 look 56 89
-27505 input move @^1033278
-27505 input +2 ldown @^1033278
-27505 input +6 lup @^1033278
-27515 input keyup Left_Ctrl
-27517 input move 421 378
-27517 input +2 rdown 421 378
-27517 input +6 rup 421 378
-27589 input key 1
-27591 input keydown Left_Ctrl
-27592 look 56 94
-27595 input move @^1033279
-27595 input +2 ldown @^1033279
-27595 input +6 lup @^1033279
-27605 input keyup Left_Ctrl
-27607 input move 421 378
-27607 input +2 rdown 421 378
-27607 input +6 rup 421 378
-27739 input key 1
-27741 input keydown Left_Ctrl
-27742 look 49 90
-27745 input move @^1033254
-27745 input +2 ldown @^1033254
-27745 input +6 lup @^1033254
-27755 input keyup Left_Ctrl
-27757 input move 421 378
-27757 input +2 rdown 421 378
-27757 input +6 rup 421 378
-27889 input move @tab=1
-27889 input +2 ldown @tab=1
-27889 input +6 lup @tab=1
-27899 input move @cameo=LightningStormSpecial
-27899 input +2 ldown @cameo=LightningStormSpecial
-27899 input +6 lup @cameo=LightningStormSpecial
-27909 look 49 90
-27912 input move @=49,90
-27912 input +2 ldown @=49,90
-27912 input +6 lup @=49,90
-27924 input key 2
-27926 look 65 104
-27929 input move @^1033503
-27929 input +2 ldown @^1033503
-27929 input +6 lup @^1033503
-27939 input move 421 378
-27939 input +2 rdown 421 378
-27939 input +6 rup 421 378
-27951 input key 1
-27953 input keydown Left_Ctrl
-27954 look 49 90
-27957 input move @^1033254
-27957 input +2 ldown @^1033254
-27957 input +6 lup @^1033254
-27967 input keyup Left_Ctrl
-27969 input move 421 378
-27969 input +2 rdown 421 378
-27969 input +6 rup 421 378
-28362 # game over: won
+4500 look 103 122
+4503 input move @^1034012
+4503 input +2 ldown @^1034012
+4503 input +6 lup @^1034012
+4503 input move 421 378
+4503 input +2 rdown 421 378
+4503 input +6 rup 421 378
+4515 look 111 132
+4518 input move @^1033049
+4518 input +2 ldown @^1033049
+4518 input +6 lup @^1033049
+4528 input keydown Left_Shift
+4529 look 113 130
+4532 input move @^1033050
+4532 input +2 ldown @^1033050
+4532 input +6 lup @^1033050
+4542 look 108 130
+4545 input move @^1033051
+4545 input +2 ldown @^1033051
+4545 input +6 lup @^1033051
+4555 look 114 130
+4558 input move @^1033053
+4558 input +2 ldown @^1033053
+4558 input +6 lup @^1033053
+4568 look 111 130
+4571 input move @^1033060
+4571 input +2 ldown @^1033060
+4571 input +6 lup @^1033060
+4581 look 102 131
+4584 input move @^1033079
+4584 input +2 ldown @^1033079
+4584 input +6 lup @^1033079
+4594 look 107 129
+4597 input move @^1033082
+4597 input +2 ldown @^1033082
+4597 input +6 lup @^1033082
+4607 look 104 129
+4610 input move @^1033083
+4610 input +2 ldown @^1033083
+4610 input +6 lup @^1033083
+4620 look 108 130
+4623 input move @^1033105
+4623 input +2 ldown @^1033105
+4623 input +6 lup @^1033105
+4633 look 105 132
+4636 input move @^1033113
+4636 input +2 ldown @^1033113
+4636 input +6 lup @^1033113
+4646 look 102 131
+4649 input move @^1033117
+4649 input +2 ldown @^1033117
+4649 input +6 lup @^1033117
+4659 look 131 141
+4662 input move @^1033572
+4662 input +2 ldown @^1033572
+4662 input +6 lup @^1033572
+4672 look 131 142
+4675 input move @^1033587
+4675 input +2 ldown @^1033587
+4675 input +6 lup @^1033587
+4685 look 131 143
+4688 input move @^1034400
+4688 input +2 ldown @^1034400
+4688 input +6 lup @^1034400
+4698 look 130 140
+4701 input move @^1034935
+4701 input +2 ldown @^1034935
+4701 input +6 lup @^1034935
+4711 look 132 144
+4714 input move @^1035389
+4714 input +2 ldown @^1035389
+4714 input +6 lup @^1035389
+4724 look 114 131
+4727 input move @^1035585
+4727 input +2 ldown @^1035585
+4727 input +6 lup @^1035585
+4737 look 115 131
+4740 input move @^1035586
+4740 input +2 ldown @^1035586
+4740 input +6 lup @^1035586
+4750 look 115 132
+4753 input move @^1035587
+4753 input +2 ldown @^1035587
+4753 input +6 lup @^1035587
+4763 look 113 131
+4766 input move @^1035588
+4766 input +2 ldown @^1035588
+4766 input +6 lup @^1035588
+4776 look 114 132
+4779 input move @^1035589
+4779 input +2 ldown @^1035589
+4779 input +6 lup @^1035589
+4789 look 114 133
+4792 input move @^1035590
+4792 input +2 ldown @^1035590
+4792 input +6 lup @^1035590
+4802 look 132 141
+4805 input move @^1036245
+4805 input +2 ldown @^1036245
+4805 input +6 lup @^1036245
+4815 look 132 140
+4818 input move @^1036830
+4818 input +2 ldown @^1036830
+4818 input +6 lup @^1036830
+4828 input keyup Left_Shift
+4830 input keydown Left_Ctrl
+4831 input key 1
+4833 input keyup Left_Ctrl
+4835 look 122 128
+4838 input move @=122,128
+4838 input +2 ldown @=122,128
+4838 input +6 lup @=122,128
+4848 input move 421 378
+4848 input +2 rdown 421 378
+4848 input +6 rup 421 378
+5160 input key 1
+5162 look 124 122
+5165 input move @^1033565
+5165 input +2 ldown @^1033565
+5165 input +6 lup @^1033565
+5175 input move 421 378
+5175 input +2 rdown 421 378
+5175 input +6 rup 421 378
+5247 input key 1
+5249 look 124 123
+5252 input move @^1033564
+5252 input +2 ldown @^1033564
+5252 input +6 lup @^1033564
+5262 input move 421 378
+5262 input +2 rdown 421 378
+5262 input +6 rup 421 378
+5334 input move 421 378
+5334 input +2 rdown 421 378
+5334 input +6 rup 421 378
+5346 look 131 141
+5349 input move @^1036960
+5349 input +2 ldown @^1036960
+5349 input +6 lup @^1036960
+5359 input keydown Left_Shift
+5360 look 130 142
+5363 input move @^1037007
+5363 input +2 ldown @^1037007
+5363 input +6 lup @^1037007
+5373 input keyup Left_Shift
+5375 look 122 127
+5378 input move @=122,127
+5378 input +2 ldown @=122,127
+5378 input +6 lup @=122,127
+5388 input move 421 378
+5388 input +2 rdown 421 378
+5388 input +6 rup 421 378
+5400 input move 421 378
+5400 input +2 rdown 421 378
+5400 input +6 rup 421 378
+5412 look 119 127
+5415 input move @^1033049
+5415 input +2 ldown @^1033049
+5415 input +6 lup @^1033049
+5425 input keydown Left_Shift
+5426 look 120 125
+5429 input move @^1033050
+5429 input +2 ldown @^1033050
+5429 input +6 lup @^1033050
+5439 look 120 124
+5442 input move @^1033051
+5442 input +2 ldown @^1033051
+5442 input +6 lup @^1033051
+5452 look 119 126
+5455 input move @^1033053
+5455 input +2 ldown @^1033053
+5455 input +6 lup @^1033053
+5465 look 119 123
+5468 input move @^1033060
+5468 input +2 ldown @^1033060
+5468 input +6 lup @^1033060
+5478 look 118 124
+5481 input move @^1033079
+5481 input +2 ldown @^1033079
+5481 input +6 lup @^1033079
+5491 look 120 126
+5494 input move @^1033082
+5494 input +2 ldown @^1033082
+5494 input +6 lup @^1033082
+5504 look 119 124
+5507 input move @^1033083
+5507 input +2 ldown @^1033083
+5507 input +6 lup @^1033083
+5517 look 121 128
+5520 input move @^1033105
+5520 input +2 ldown @^1033105
+5520 input +6 lup @^1033105
+5530 look 121 125
+5533 input move @^1033113
+5533 input +2 ldown @^1033113
+5533 input +6 lup @^1033113
+5543 look 119 125
+5546 input move @^1033117
+5546 input +2 ldown @^1033117
+5546 input +6 lup @^1033117
+5556 look 124 126
+5559 input move @^1033572
+5559 input +2 ldown @^1033572
+5559 input +6 lup @^1033572
+5569 look 124 127
+5572 input move @^1033587
+5572 input +2 ldown @^1033587
+5572 input +6 lup @^1033587
+5582 look 124 125
+5585 input move @^1034400
+5585 input +2 ldown @^1034400
+5585 input +6 lup @^1034400
+5595 look 123 128
+5598 input move @^1034935
+5598 input +2 ldown @^1034935
+5598 input +6 lup @^1034935
+5608 look 125 126
+5611 input move @^1035389
+5611 input +2 ldown @^1035389
+5611 input +6 lup @^1035389
+5621 look 122 126
+5624 input move @^1035585
+5624 input +2 ldown @^1035585
+5624 input +6 lup @^1035585
+5634 look 123 126
+5637 input move @^1035586
+5637 input +2 ldown @^1035586
+5637 input +6 lup @^1035586
+5647 look 123 127
+5650 input move @^1035587
+5650 input +2 ldown @^1035587
+5650 input +6 lup @^1035587
+5660 look 121 126
+5663 input move @^1035588
+5663 input +2 ldown @^1035588
+5663 input +6 lup @^1035588
+5673 look 122 127
+5676 input move @^1035589
+5676 input +2 ldown @^1035589
+5676 input +6 lup @^1035589
+5686 look 122 128
+5689 input move @^1035590
+5689 input +2 ldown @^1035590
+5689 input +6 lup @^1035590
+5699 look 125 127
+5702 input move @^1036245
+5702 input +2 ldown @^1036245
+5702 input +6 lup @^1036245
+5712 look 125 128
+5715 input move @^1036830
+5715 input +2 ldown @^1036830
+5715 input +6 lup @^1036830
+5725 look 131 141
+5728 input move @^1036960
+5728 input +2 ldown @^1036960
+5728 input +6 lup @^1036960
+5738 look 131 143
+5741 input move @^1037007
+5741 input +2 ldown @^1037007
+5741 input +6 lup @^1037007
+5751 input keyup Left_Shift
+5753 input keydown Left_Ctrl
+5754 input key 1
+5756 input keyup Left_Ctrl
+5758 input move 421 378
+5758 input +2 rdown 421 378
+5758 input +6 rup 421 378
+5770 input key 1
+5772 look 125 125
+5775 input move @^1033566
+5775 input +2 ldown @^1033566
+5775 input +6 lup @^1033566
+5785 input move 421 378
+5785 input +2 rdown 421 378
+5785 input +6 rup 421 378
+5857 input move @tab=3
+5857 input +2 ldown @tab=3
+5857 input +6 lup @tab=3
+5867 input move @cameo=MTNK
+5867 input +2 ldown @cameo=MTNK
+5867 input +6 lup @cameo=MTNK
+5877 input move @cameo=MTNK
+5877 input +2 ldown @cameo=MTNK
+5877 input +6 lup @cameo=MTNK
+6307 input move 421 378
+6307 input +2 rdown 421 378
+6307 input +6 rup 421 378
+6319 look 131 142
+6322 input move @^1037118
+6322 input +2 ldown @^1037118
+6322 input +6 lup @^1037118
+6332 input keydown Left_Shift
+6333 look 128 142
+6336 input move @^1037229
+6336 input +2 ldown @^1037229
+6336 input +6 lup @^1037229
+6346 input keyup Left_Shift
+6348 look 122 126
+6351 input move @=122,126
+6351 input +2 ldown @=122,126
+6351 input +6 lup @=122,126
+6361 input move 421 378
+6361 input +2 rdown 421 378
+6361 input +6 rup 421 378
+6373 input move 421 378
+6373 input +2 rdown 421 378
+6373 input +6 rup 421 378
+6385 look 119 127
+6388 input move @^1033049
+6388 input +2 ldown @^1033049
+6388 input +6 lup @^1033049
+6398 input keydown Left_Shift
+6399 look 120 125
+6402 input move @^1033050
+6402 input +2 ldown @^1033050
+6402 input +6 lup @^1033050
+6412 look 120 124
+6415 input move @^1033051
+6415 input +2 ldown @^1033051
+6415 input +6 lup @^1033051
+6425 look 119 126
+6428 input move @^1033053
+6428 input +2 ldown @^1033053
+6428 input +6 lup @^1033053
+6438 look 119 123
+6441 input move @^1033060
+6441 input +2 ldown @^1033060
+6441 input +6 lup @^1033060
+6451 look 118 124
+6454 input move @^1033079
+6454 input +2 ldown @^1033079
+6454 input +6 lup @^1033079
+6464 look 120 126
+6467 input move @^1033082
+6467 input +2 ldown @^1033082
+6467 input +6 lup @^1033082
+6477 look 119 124
+6480 input move @^1033083
+6480 input +2 ldown @^1033083
+6480 input +6 lup @^1033083
+6490 look 121 128
+6493 input move @^1033105
+6493 input +2 ldown @^1033105
+6493 input +6 lup @^1033105
+6503 look 121 125
+6506 input move @^1033113
+6506 input +2 ldown @^1033113
+6506 input +6 lup @^1033113
+6516 look 119 125
+6519 input move @^1033117
+6519 input +2 ldown @^1033117
+6519 input +6 lup @^1033117
+6529 look 124 126
+6532 input move @^1033572
+6532 input +2 ldown @^1033572
+6532 input +6 lup @^1033572
+6542 look 124 127
+6545 input move @^1033587
+6545 input +2 ldown @^1033587
+6545 input +6 lup @^1033587
+6555 look 124 125
+6558 input move @^1034400
+6558 input +2 ldown @^1034400
+6558 input +6 lup @^1034400
+6568 look 123 128
+6571 input move @^1034935
+6571 input +2 ldown @^1034935
+6571 input +6 lup @^1034935
+6581 look 125 126
+6584 input move @^1035389
+6584 input +2 ldown @^1035389
+6584 input +6 lup @^1035389
+6594 look 122 126
+6597 input move @^1035585
+6597 input +2 ldown @^1035585
+6597 input +6 lup @^1035585
+6607 look 123 126
+6610 input move @^1035586
+6610 input +2 ldown @^1035586
+6610 input +6 lup @^1035586
+6620 look 123 127
+6623 input move @^1035587
+6623 input +2 ldown @^1035587
+6623 input +6 lup @^1035587
+6633 look 121 126
+6636 input move @^1035588
+6636 input +2 ldown @^1035588
+6636 input +6 lup @^1035588
+6646 look 122 127
+6649 input move @^1035589
+6649 input +2 ldown @^1035589
+6649 input +6 lup @^1035589
+6659 look 122 128
+6662 input move @^1035590
+6662 input +2 ldown @^1035590
+6662 input +6 lup @^1035590
+6672 look 125 127
+6675 input move @^1036245
+6675 input +2 ldown @^1036245
+6675 input +6 lup @^1036245
+6685 look 125 128
+6688 input move @^1036830
+6688 input +2 ldown @^1036830
+6688 input +6 lup @^1036830
+6698 look 131 141
+6701 input move @^1036960
+6701 input +2 ldown @^1036960
+6701 input +6 lup @^1036960
+6711 look 131 143
+6714 input move @^1037007
+6714 input +2 ldown @^1037007
+6714 input +6 lup @^1037007
+6724 look 131 142
+6727 input move @^1037118
+6727 input +2 ldown @^1037118
+6727 input +6 lup @^1037118
+6737 look 132 140
+6740 input move @^1037229
+6740 input +2 ldown @^1037229
+6740 input +6 lup @^1037229
+6750 input keyup Left_Shift
+6752 input keydown Left_Ctrl
+6753 input key 1
+6755 input keyup Left_Ctrl
+6757 input move 421 378
+6757 input +2 rdown 421 378
+6757 input +6 rup 421 378
+6769 input move @tab=1
+6769 input +2 ldown @tab=1
+6769 input +6 lup @tab=1
+6779 input move @cameo=LightningStormSpecial
+6779 input +2 ldown @cameo=LightningStormSpecial
+6779 input +6 lup @cameo=LightningStormSpecial
+6789 look 106 107
+6792 input move @=106,107
+6792 input +2 ldown @=106,107
+6792 input +6 lup @=106,107
+6804 input key 1
+6806 look 127 119
+6809 input move @^1035445
+6809 input +2 ldown @^1035445
+6809 input +6 lup @^1035445
+6819 input move 421 378
+6819 input +2 rdown 421 378
+6819 input +6 rup 421 378
+6891 input key 1
+6893 look 127 120
+6896 input move @^1035449
+6896 input +2 ldown @^1035449
+6896 input +6 lup @^1035449
+6906 input move 421 378
+6906 input +2 rdown 421 378
+6906 input +6 rup 421 378
+6978 input key 1
+6980 look 128 121
+6983 input move @^1035444
+6983 input +2 ldown @^1035444
+6983 input +6 lup @^1035444
+6993 input move 421 378
+6993 input +2 rdown 421 378
+6993 input +6 rup 421 378
+7365 input key 1
+7367 look 111 113
+7370 input move @^1033091
+7370 input +2 ldown @^1033091
+7370 input +6 lup @^1033091
+7380 input move 421 378
+7380 input +2 rdown 421 378
+7380 input +6 rup 421 378
+7512 input key 1
+7514 look 119 117
+7517 input move @^1033049
+7517 input +2 ldown @^1033049
+7517 input +6 lup @^1033049
+7527 input move 421 378
+7527 input +2 rdown 421 378
+7527 input +6 rup 421 378
+7659 input move 421 378
+7659 input +2 rdown 421 378
+7659 input +6 rup 421 378
+7671 look 132 144
+7674 input move @^1037252
+7674 input +2 ldown @^1037252
+7674 input +6 lup @^1037252
+7684 input keydown Left_Shift
+7685 look 145 146
+7688 input move @^1038351
+7688 input +2 ldown @^1038351
+7688 input +6 lup @^1038351
+7698 look 143 144
+7701 input move @^1038352
+7701 input +2 ldown @^1038352
+7701 input +6 lup @^1038352
+7711 look 141 142
+7714 input move @^1038353
+7714 input +2 ldown @^1038353
+7714 input +6 lup @^1038353
+7724 look 139 140
+7727 input move @^1038354
+7727 input +2 ldown @^1038354
+7727 input +6 lup @^1038354
+7737 look 137 138
+7740 input move @^1038355
+7740 input +2 ldown @^1038355
+7740 input +6 lup @^1038355
+7750 look 133 134
+7753 input move @^1038356
+7753 input +2 ldown @^1038356
+7753 input +6 lup @^1038356
+7763 input keyup Left_Shift
+7765 input keydown Left_Shift
+7766 look 140 141
+7769 input move @^1038351
+7769 input +2 ldown @^1038351
+7769 input +6 lup @^1038351
+7779 look 139 139
+7782 input move @^1038352
+7782 input +2 ldown @^1038352
+7782 input +6 lup @^1038352
+7792 input keyup Left_Shift
+7794 look 119 118
+7797 input move @=119,118
+7797 input +2 ldown @=119,118
+7797 input +6 lup @=119,118
+7807 input move 421 378
+7807 input +2 rdown 421 378
+7807 input +6 rup 421 378
+7819 input move 421 378
+7819 input +2 rdown 421 378
+7819 input +6 rup 421 378
+7831 look 122 119
+7834 input move @^1033050
+7834 input +2 ldown @^1033050
+7834 input +6 lup @^1033050
+7844 input keydown Left_Shift
+7845 look 116 115
+7848 input move @^1033051
+7848 input +2 ldown @^1033051
+7848 input +6 lup @^1033051
+7858 look 119 118
+7861 input move @^1033053
+7861 input +2 ldown @^1033053
+7861 input +6 lup @^1033053
+7871 look 116 116
+7874 input move @^1033079
+7874 input +2 ldown @^1033079
+7874 input +6 lup @^1033079
+7884 look 117 115
+7887 input move @^1033082
+7887 input +2 ldown @^1033082
+7887 input +6 lup @^1033082
+7897 look 117 117
+7900 input move @^1033083
+7900 input +2 ldown @^1033083
+7900 input +6 lup @^1033083
+7910 look 116 117
+7913 input move @^1033105
+7913 input +2 ldown @^1033105
+7913 input +6 lup @^1033105
+7923 look 120 118
+7926 input move @^1033113
+7926 input +2 ldown @^1033113
+7926 input +6 lup @^1033113
+7936 look 121 119
+7939 input move @^1033572
+7939 input +2 ldown @^1033572
+7939 input +6 lup @^1033572
+7949 look 123 118
+7952 input move @^1033587
+7952 input +2 ldown @^1033587
+7952 input +6 lup @^1033587
+7962 look 114 116
+7965 input move @^1034400
+7965 input +2 ldown @^1034400
+7965 input +6 lup @^1034400
+7975 look 118 118
+7978 input move @^1034935
+7978 input +2 ldown @^1034935
+7978 input +6 lup @^1034935
+7988 look 123 119
+7991 input move @^1035389
+7991 input +2 ldown @^1035389
+7991 input +6 lup @^1035389
+8001 look 123 117
+8004 input move @^1035585
+8004 input +2 ldown @^1035585
+8004 input +6 lup @^1035585
+8014 look 121 120
+8017 input move @^1035586
+8017 input +2 ldown @^1035586
+8017 input +6 lup @^1035586
+8027 look 122 118
+8030 input move @^1035587
+8030 input +2 ldown @^1035587
+8030 input +6 lup @^1035587
+8040 look 117 116
+8043 input move @^1035588
+8043 input +2 ldown @^1035588
+8043 input +6 lup @^1035588
+8053 look 115 118
+8056 input move @^1035589
+8056 input +2 ldown @^1035589
+8056 input +6 lup @^1035589
+8066 look 122 114
+8069 input move @^1035590
+8069 input +2 ldown @^1035590
+8069 input +6 lup @^1035590
+8079 look 122 120
+8082 input move @^1036245
+8082 input +2 ldown @^1036245
+8082 input +6 lup @^1036245
+8092 look 119 115
+8095 input move @^1036830
+8095 input +2 ldown @^1036830
+8095 input +6 lup @^1036830
+8105 look 121 121
+8108 input move @^1036960
+8108 input +2 ldown @^1036960
+8108 input +6 lup @^1036960
+8118 look 118 120
+8121 input move @^1037007
+8121 input +2 ldown @^1037007
+8121 input +6 lup @^1037007
+8131 look 115 117
+8134 input move @^1037118
+8134 input +2 ldown @^1037118
+8134 input +6 lup @^1037118
+8144 look 121 115
+8147 input move @^1037229
+8147 input +2 ldown @^1037229
+8147 input +6 lup @^1037229
+8157 look 132 144
+8160 input move @^1037252
+8160 input +2 ldown @^1037252
+8160 input +6 lup @^1037252
+8170 look 115 130
+8173 input move @^1038351
+8173 input +2 ldown @^1038351
+8173 input +6 lup @^1038351
+8183 look 115 131
+8186 input move @^1038352
+8186 input +2 ldown @^1038352
+8186 input +6 lup @^1038352
+8196 look 115 132
+8199 input move @^1038353
+8199 input +2 ldown @^1038353
+8199 input +6 lup @^1038353
+8209 look 114 130
+8212 input move @^1038354
+8212 input +2 ldown @^1038354
+8212 input +6 lup @^1038354
+8222 look 114 132
+8225 input move @^1038355
+8225 input +2 ldown @^1038355
+8225 input +6 lup @^1038355
+8235 look 114 133
+8238 input move @^1038356
+8238 input +2 ldown @^1038356
+8238 input +6 lup @^1038356
+8248 input keyup Left_Shift
+8250 input keydown Left_Ctrl
+8251 input key 1
+8253 input keyup Left_Ctrl
+8255 input move 421 378
+8255 input +2 rdown 421 378
+8255 input +6 rup 421 378
+8447 input key 1
+8449 look 129 112
+8452 input move @^1037026
+8452 input +2 ldown @^1037026
+8452 input +6 lup @^1037026
+8462 input move 421 378
+8462 input +2 rdown 421 378
+8462 input +6 rup 421 378
+8534 input move 421 378
+8534 input +2 rdown 421 378
+8534 input +6 rup 421 378
+8546 look 125 118
+8549 input move @^1033050
+8549 input +2 ldown @^1033050
+8549 input +6 lup @^1033050
+8559 input keydown Left_Shift
+8560 look 118 115
+8563 input move @^1033051
+8563 input +2 ldown @^1033051
+8563 input +6 lup @^1033051
+8573 look 121 115
+8576 input move @^1033053
+8576 input +2 ldown @^1033053
+8576 input +6 lup @^1033053
+8586 look 117 116
+8589 input move @^1033079
+8589 input +2 ldown @^1033079
+8589 input +6 lup @^1033079
+8599 look 117 112
+8602 input move @^1033082
+8602 input +2 ldown @^1033082
+8602 input +6 lup @^1033082
+8612 look 121 114
+8615 input move @^1033083
+8615 input +2 ldown @^1033083
+8615 input +6 lup @^1033083
+8625 look 122 114
+8628 input move @^1033105
+8628 input +2 ldown @^1033105
+8628 input +6 lup @^1033105
+8638 look 122 113
+8641 input move @^1033113
+8641 input +2 ldown @^1033113
+8641 input +6 lup @^1033113
+8651 look 126 116
+8654 input move @^1033572
+8654 input +2 ldown @^1033572
+8654 input +6 lup @^1033572
+8664 look 126 113
+8667 input move @^1033587
+8667 input +2 ldown @^1033587
+8667 input +6 lup @^1033587
+8677 look 118 110
+8680 input move @^1034400
+8680 input +2 ldown @^1034400
+8680 input +6 lup @^1034400
+8690 look 125 114
+8693 input move @^1034935
+8693 input +2 ldown @^1034935
+8693 input +6 lup @^1034935
+8703 look 125 115
+8706 input move @^1035389
+8706 input +2 ldown @^1035389
+8706 input +6 lup @^1035389
+8716 look 124 116
+8719 input move @^1035585
+8719 input +2 ldown @^1035585
+8719 input +6 lup @^1035585
+8729 look 127 112
+8732 input move @^1035586
+8732 input +2 ldown @^1035586
+8732 input +6 lup @^1035586
+8742 look 127 114
+8745 input move @^1035587
+8745 input +2 ldown @^1035587
+8745 input +6 lup @^1035587
+8755 look 121 115
+8758 input move @^1035588
+8758 input +2 ldown @^1035588
+8758 input +6 lup @^1035588
+8768 look 124 113
+8771 input move @^1035590
+8771 input +2 ldown @^1035590
+8771 input +6 lup @^1035590
+8781 look 126 114
+8784 input move @^1036245
+8784 input +2 ldown @^1036245
+8784 input +6 lup @^1036245
+8794 look 125 113
+8797 input move @^1036830
+8797 input +2 ldown @^1036830
+8797 input +6 lup @^1036830
+8807 look 130 117
+8810 input move @^1036960
+8810 input +2 ldown @^1036960
+8810 input +6 lup @^1036960
+8820 look 123 116
+8823 input move @^1037007
+8823 input +2 ldown @^1037007
+8823 input +6 lup @^1037007
+8833 look 123 113
+8836 input move @^1037229
+8836 input +2 ldown @^1037229
+8836 input +6 lup @^1037229
+8846 look 127 117
+8849 input move @^1037252
+8849 input +2 ldown @^1037252
+8849 input +6 lup @^1037252
+8859 look 127 116
+8862 input move @^1038351
+8862 input +2 ldown @^1038351
+8862 input +6 lup @^1038351
+8872 look 125 117
+8875 input move @^1038354
+8875 input +2 ldown @^1038354
+8875 input +6 lup @^1038354
+8885 input keyup Left_Shift
+8887 input keydown Left_Ctrl
+8888 input key 1
+8890 input keyup Left_Ctrl
+8892 input move 421 378
+8892 input +2 rdown 421 378
+8892 input +6 rup 421 378
+8904 input key 1
+8906 look 116 96
+8909 input move @=116,96
+8909 input +2 ldown @=116,96
+8909 input +6 lup @=116,96
+8919 input move 421 378
+8919 input +2 rdown 421 378
+8919 input +6 rup 421 378
+9111 input key 1
+9113 look 124 100
+9116 input move @^1033072
+9116 input +2 ldown @^1033072
+9116 input +6 lup @^1033072
+9126 input move 421 378
+9126 input +2 rdown 421 378
+9126 input +6 rup 421 378
+9198 input key 1
+9200 look 126 99
+9203 input move @^1033164
+9203 input +2 ldown @^1033164
+9203 input +6 lup @^1033164
+9213 input move 421 378
+9213 input +2 rdown 421 378
+9213 input +6 rup 421 378
+9285 input key 1
+9287 look 127 98
+9290 input move @^1033070
+9290 input +2 ldown @^1033070
+9290 input +6 lup @^1033070
+9300 input move 421 378
+9300 input +2 rdown 421 378
+9300 input +6 rup 421 378
+9372 input key 1
+9374 look 126 97
+9377 input move @^1033069
+9377 input +2 ldown @^1033069
+9377 input +6 lup @^1033069
+9387 input move 421 378
+9387 input +2 rdown 421 378
+9387 input +6 rup 421 378
+9459 input key 1
+9461 look 116 96
+9464 input move @=116,96
+9464 input +2 ldown @=116,96
+9464 input +6 lup @=116,96
+9474 input move 421 378
+9474 input +2 rdown 421 378
+9474 input +6 rup 421 378
+9546 input key 1
+9548 look 120 96
+9551 input move @^1033079
+9551 input +2 ldown @^1033079
+9551 input +6 lup @^1033079
+9561 input move 421 378
+9561 input +2 rdown 421 378
+9561 input +6 rup 421 378
+9633 input key 1
+9635 look 116 96
+9638 input move @=116,96
+9638 input +2 ldown @=116,96
+9638 input +6 lup @=116,96
+9648 input move 421 378
+9648 input +2 rdown 421 378
+9648 input +6 rup 421 378
+9720 input key 1
+9722 look 108 96
+9725 input move @=108,96
+9725 input +2 ldown @=108,96
+9725 input +6 lup @=108,96
+9735 input move 421 378
+9735 input +2 rdown 421 378
+9735 input +6 rup 421 378
+9927 input key 1
+9929 look 107 102
+9932 input move @^1033107
+9932 input +2 ldown @^1033107
+9932 input +6 lup @^1033107
+9942 input move 421 378
+9942 input +2 rdown 421 378
+9942 input +6 rup 421 378
+10014 input key 1
+10016 look 103 93
+10019 input move @^1033111
+10019 input +2 ldown @^1033111
+10019 input +6 lup @^1033111
+10029 input move 421 378
+10029 input +2 rdown 421 378
+10029 input +6 rup 421 378
+10101 input key 1
+10103 look 100 96
+10106 input move @=100,96
+10106 input +2 ldown @=100,96
+10106 input +6 lup @=100,96
+10116 input move 421 378
+10116 input +2 rdown 421 378
+10116 input +6 rup 421 378
+10188 input key 1
+10190 look 114 93
+10193 input move @^1033059
+10193 input +2 ldown @^1033059
+10193 input +6 lup @^1033059
+10203 input move 421 378
+10203 input +2 rdown 421 378
+10203 input +6 rup 421 378
+10275 input key 1
+10277 look 113 88
+10280 input move @^1037305
+10280 input +2 ldown @^1037305
+10280 input +6 lup @^1037305
+10290 input move 421 378
+10290 input +2 rdown 421 378
+10290 input +6 rup 421 378
+10362 input key 1
+10364 look 100 96
+10367 input move @=100,96
+10367 input +2 ldown @=100,96
+10367 input +6 lup @=100,96
+10377 input move 421 378
+10377 input +2 rdown 421 378
+10377 input +6 rup 421 378
+10449 input key 1
+10451 look 105 98
+10454 input move @^1033078
+10454 input +2 ldown @^1033078
+10454 input +6 lup @^1033078
+10464 input move 421 378
+10464 input +2 rdown 421 378
+10464 input +6 rup 421 378
+10536 input key 1
+10538 look 105 94
+10541 input move @^1037007
+10541 input +2 ldown @^1037007
+10541 input +6 lup @^1037007
+10551 input move 421 378
+10551 input +2 rdown 421 378
+10551 input +6 rup 421 378
+10623 input key 1
+10625 look 110 89
+10628 input move @^1038413
+10628 input +2 ldown @^1038413
+10628 input +6 lup @^1038413
+10638 input move 421 378
+10638 input +2 rdown 421 378
+10638 input +6 rup 421 378
+10710 input key 1
+10712 look 112 91
+10715 input move @^1038408
+10715 input +2 ldown @^1038408
+10715 input +6 lup @^1038408
+10725 input move 421 378
+10725 input +2 rdown 421 378
+10725 input +6 rup 421 378
+10797 input key 1
+10799 look 100 96
+10802 input move @=100,96
+10802 input +2 ldown @=100,96
+10802 input +6 lup @=100,96
+10812 input move 421 378
+10812 input +2 rdown 421 378
+10812 input +6 rup 421 378
+10944 input move @tab=3
+10944 input +2 ldown @tab=3
+10944 input +6 lup @tab=3
+10954 input move @cameo=MTNK
+10954 input +2 ldown @cameo=MTNK
+10954 input +6 lup @cameo=MTNK
+10964 input move @cameo=MTNK
+10964 input +2 ldown @cameo=MTNK
+10964 input +6 lup @cameo=MTNK
+10974 input move @cameo=MTNK
+10974 input +2 ldown @cameo=MTNK
+10974 input +6 lup @cameo=MTNK
+10984 input move @cameo=MTNK
+10984 input +2 ldown @cameo=MTNK
+10984 input +6 lup @cameo=MTNK
+10994 input move @cameo=MTNK
+10994 input +2 ldown @cameo=MTNK
+10994 input +6 lup @cameo=MTNK
+11064 input key 1
+11066 look 90 96
+11069 input move @=90,96
+11069 input +2 ldown @=90,96
+11069 input +6 lup @=90,96
+11079 input move 421 378
+11079 input +2 rdown 421 378
+11079 input +6 rup 421 378
+11271 input key 1
+11273 look 90 101
+11276 input move @^1033076
+11276 input +2 ldown @^1033076
+11276 input +6 lup @^1033076
+11286 input move 421 378
+11286 input +2 rdown 421 378
+11286 input +6 rup 421 378
+11358 input key 1
+11360 look 88 103
+11363 input move @^1033075
+11363 input +2 ldown @^1033075
+11363 input +6 lup @^1033075
+11373 input move 421 378
+11373 input +2 rdown 421 378
+11373 input +6 rup 421 378
+11445 input key 1
+11447 look 87 104
+11450 input move @^1033173
+11450 input +2 ldown @^1033173
+11450 input +6 lup @^1033173
+11460 input move 421 378
+11460 input +2 rdown 421 378
+11460 input +6 rup 421 378
+11532 input key 1
+11534 look 88 105
+11537 input move @^1033074
+11537 input +2 ldown @^1033074
+11537 input +6 lup @^1033074
+11547 input move 421 378
+11547 input +2 rdown 421 378
+11547 input +6 rup 421 378
+11619 input key 1
+11621 look 80 95
+11624 input move @=80,95
+11624 input +2 ldown @=80,95
+11624 input +6 lup @=80,95
+11634 input move 421 378
+11634 input +2 rdown 421 378
+11634 input +6 rup 421 378
+11826 input move 421 378
+11826 input +2 rdown 421 378
+11826 input +6 rup 421 378
+11838 look 127 113
+11841 input move @^1038352
+11841 input +2 ldown @^1038352
+11841 input +6 lup @^1038352
+11851 input keydown Left_Shift
+11852 look 128 116
+11855 input move @^1038353
+11855 input +2 ldown @^1038353
+11855 input +6 lup @^1038353
+11865 look 126 117
+11868 input move @^1038355
+11868 input +2 ldown @^1038355
+11868 input +6 lup @^1038355
+11878 look 126 116
+11881 input move @^1038356
+11881 input +2 ldown @^1038356
+11881 input +6 lup @^1038356
+11891 input keyup Left_Shift
+11893 look 106 131
+11896 input move @^1038820
+11896 input +2 ldown @^1038820
+11896 input +6 lup @^1038820
+11906 input move 421 378
+11906 input +2 rdown 421 378
+11906 input +6 rup 421 378
+11918 input move 421 378
+11918 input +2 rdown 421 378
+11918 input +6 rup 421 378
+11930 look 131 142
+11933 input move @^1040263
+11933 input +2 ldown @^1040263
+11933 input +6 lup @^1040263
+11943 input keydown Left_Shift
+11944 look 131 143
+11947 input move @^1040359
+11947 input +2 ldown @^1040359
+11947 input +6 lup @^1040359
+11957 input keyup Left_Shift
+11959 look 80 95
+11962 input move @=80,95
+11962 input +2 ldown @=80,95
+11962 input +6 lup @=80,95
+11972 input move 421 378
+11972 input +2 rdown 421 378
+11972 input +6 rup 421 378
+11984 input move 421 378
+11984 input +2 rdown 421 378
+11984 input +6 rup 421 378
+11996 look 81 94
+11999 input move @^1033083
+11999 input +2 ldown @^1033083
+11999 input +6 lup @^1033083
+12009 input keydown Left_Shift
+12010 look 81 95
+12013 input move @^1033105
+12013 input +2 ldown @^1033105
+12013 input +6 lup @^1033105
+12023 look 80 97
+12026 input move @^1033113
+12026 input +2 ldown @^1033113
+12026 input +6 lup @^1033113
+12036 look 78 96
+12039 input move @^1033587
+12039 input +2 ldown @^1033587
+12039 input +6 lup @^1033587
+12049 look 79 95
+12052 input move @^1034400
+12052 input +2 ldown @^1034400
+12052 input +6 lup @^1034400
+12062 look 79 96
+12065 input move @^1034935
+12065 input +2 ldown @^1034935
+12065 input +6 lup @^1034935
+12075 look 80 96
+12078 input move @^1035389
+12078 input +2 ldown @^1035389
+12078 input +6 lup @^1035389
+12088 look 81 96
+12091 input move @^1035586
+12091 input +2 ldown @^1035586
+12091 input +6 lup @^1035586
+12101 look 76 95
+12104 input move @^1035587
+12104 input +2 ldown @^1035587
+12104 input +6 lup @^1035587
+12114 look 82 95
+12117 input move @^1035588
+12117 input +2 ldown @^1035588
+12117 input +6 lup @^1035588
+12127 look 78 94
+12130 input move @^1036830
+12130 input +2 ldown @^1036830
+12130 input +6 lup @^1036830
+12140 look 80 95
+12143 input move @^1036960
+12143 input +2 ldown @^1036960
+12143 input +6 lup @^1036960
+12153 look 77 95
+12156 input move @^1037252
+12156 input +2 ldown @^1037252
+12156 input +6 lup @^1037252
+12166 look 78 95
+12169 input move @^1038351
+12169 input +2 ldown @^1038351
+12169 input +6 lup @^1038351
+12179 look 80 94
+12182 input move @^1038354
+12182 input +2 ldown @^1038354
+12182 input +6 lup @^1038354
+12192 look 131 142
+12195 input move @^1040263
+12195 input +2 ldown @^1040263
+12195 input +6 lup @^1040263
+12205 look 131 143
+12208 input move @^1040359
+12208 input +2 ldown @^1040359
+12208 input +6 lup @^1040359
+12218 input keyup Left_Shift
+12220 input keydown Left_Ctrl
+12221 input key 1
+12223 input keyup Left_Ctrl
+12225 input move 421 378
+12225 input +2 rdown 421 378
+12225 input +6 rup 421 378
+12237 input key 1
+12239 look 83 102
+12242 input move @^1033493
+12242 input +2 ldown @^1033493
+12242 input +6 lup @^1033493
+12252 input move 421 378
+12252 input +2 rdown 421 378
+12252 input +6 rup 421 378
+12324 input key 1
+12326 look 84 106
+12329 input move @^1033493
+12329 input +2 ldown @^1033493
+12329 input +6 lup @^1033493
+12339 input move 421 378
+12339 input +2 rdown 421 378
+12339 input +6 rup 421 378
+12411 input move 421 378
+12411 input +2 rdown 421 378
+12411 input +6 rup 421 378
+12423 look 125 137
+12426 input move @^1040263
+12426 input +2 ldown @^1040263
+12426 input +6 lup @^1040263
+12436 input keydown Left_Shift
+12437 look 128 140
+12440 input move @^1040359
+12440 input +2 ldown @^1040359
+12440 input +6 lup @^1040359
+12450 input keyup Left_Shift
+12452 look 83 100
+12455 input move @=83,100
+12455 input +2 ldown @=83,100
+12455 input +6 lup @=83,100
+12465 input move 421 378
+12465 input +2 rdown 421 378
+12465 input +6 rup 421 378
+12537 input move 421 378
+12537 input +2 rdown 421 378
+12537 input +6 rup 421 378
+12549 look 125 137
+12552 input move @^1040263
+12552 input +2 ldown @^1040263
+12552 input +6 lup @^1040263
+12562 input keydown Left_Shift
+12563 look 128 140
+12566 input move @^1040359
+12566 input +2 ldown @^1040359
+12566 input +6 lup @^1040359
+12576 input keyup Left_Shift
+12578 look 83 101
+12581 input move @=83,101
+12581 input +2 ldown @=83,101
+12581 input +6 lup @=83,101
+12591 input move 421 378
+12591 input +2 rdown 421 378
+12591 input +6 rup 421 378
+12663 input move 421 378
+12663 input +2 rdown 421 378
+12663 input +6 rup 421 378
+12675 look 118 134
+12678 input move @^1040263
+12678 input +2 ldown @^1040263
+12678 input +6 lup @^1040263
+12688 input keydown Left_Shift
+12689 look 124 132
+12692 input move @^1040359
+12692 input +2 ldown @^1040359
+12692 input +6 lup @^1040359
+12702 input keyup Left_Shift
+12704 look 83 101
+12707 input move @=83,101
+12707 input +2 ldown @=83,101
+12707 input +6 lup @=83,101
+12717 input move 421 378
+12717 input +2 rdown 421 378
+12717 input +6 rup 421 378
+12789 input move 421 378
+12789 input +2 rdown 421 378
+12789 input +6 rup 421 378
+12801 look 131 143
+12804 input move @^1040434
+12804 input +2 ldown @^1040434
+12804 input +6 lup @^1040434
+12814 input keydown Left_Shift
+12815 look 131 141
+12818 input move @^1040488
+12818 input +2 ldown @^1040488
+12818 input +6 lup @^1040488
+12828 input keyup Left_Shift
+12830 look 83 101
+12833 input move @=83,101
+12833 input +2 ldown @=83,101
+12833 input +6 lup @=83,101
+12843 input move 421 378
+12843 input +2 rdown 421 378
+12843 input +6 rup 421 378
+12855 input move 421 378
+12855 input +2 rdown 421 378
+12855 input +6 rup 421 378
+12867 look 84 100
+12870 input move @^1033083
+12870 input +2 ldown @^1033083
+12870 input +6 lup @^1033083
+12880 input keydown Left_Shift
+12881 look 84 98
+12884 input move @^1033105
+12884 input +2 ldown @^1033105
+12884 input +6 lup @^1033105
+12894 look 83 103
+12897 input move @^1033113
+12897 input +2 ldown @^1033113
+12897 input +6 lup @^1033113
+12907 look 82 102
+12910 input move @^1033587
+12910 input +2 ldown @^1033587
+12910 input +6 lup @^1033587
+12920 look 82 99
+12923 input move @^1034400
+12923 input +2 ldown @^1034400
+12923 input +6 lup @^1034400
+12933 look 82 101
+12936 input move @^1034935
+12936 input +2 ldown @^1034935
+12936 input +6 lup @^1034935
+12946 look 83 99
+12949 input move @^1035389
+12949 input +2 ldown @^1035389
+12949 input +6 lup @^1035389
+12959 look 84 102
+12962 input move @^1035586
+12962 input +2 ldown @^1035586
+12962 input +6 lup @^1035586
+12972 look 86 103
+12975 input move @^1035588
+12975 input +2 ldown @^1035588
+12975 input +6 lup @^1035588
+12985 look 82 98
+12988 input move @^1036830
+12988 input +2 ldown @^1036830
+12988 input +6 lup @^1036830
+12998 look 84 101
+13001 input move @^1036960
+13001 input +2 ldown @^1036960
+13001 input +6 lup @^1036960
+13011 look 83 100
+13014 input move @^1038351
+13014 input +2 ldown @^1038351
+13014 input +6 lup @^1038351
+13024 look 83 97
+13027 input move @^1038354
+13027 input +2 ldown @^1038354
+13027 input +6 lup @^1038354
+13037 look 96 115
+13040 input move @^1040263
+13040 input +2 ldown @^1040263
+13040 input +6 lup @^1040263
+13050 look 96 112
+13053 input move @^1040359
+13053 input +2 ldown @^1040359
+13053 input +6 lup @^1040359
+13063 look 120 128
+13066 input move @^1040434
+13066 input +2 ldown @^1040434
+13066 input +6 lup @^1040434
+13076 look 117 125
+13079 input move @^1040488
+13079 input +2 ldown @^1040488
+13079 input +6 lup @^1040488
+13089 input keyup Left_Shift
+13091 input keydown Left_Shift
+13092 look 84 100
+13095 input move @^1033083
+13095 input +2 ldown @^1033083
+13095 input +6 lup @^1033083
+13105 look 84 98
+13108 input move @^1033105
+13108 input +2 ldown @^1033105
+13108 input +6 lup @^1033105
+13118 look 83 103
+13121 input move @^1033113
+13121 input +2 ldown @^1033113
+13121 input +6 lup @^1033113
+13131 look 82 102
+13134 input move @^1033587
+13134 input +2 ldown @^1033587
+13134 input +6 lup @^1033587
+13144 look 82 99
+13147 input move @^1034400
+13147 input +2 ldown @^1034400
+13147 input +6 lup @^1034400
+13157 look 82 101
+13160 input move @^1034935
+13160 input +2 ldown @^1034935
+13160 input +6 lup @^1034935
+13170 look 83 99
+13173 input move @^1035389
+13173 input +2 ldown @^1035389
+13173 input +6 lup @^1035389
+13183 look 84 102
+13186 input move @^1035586
+13186 input +2 ldown @^1035586
+13186 input +6 lup @^1035586
+13196 look 86 103
+13199 input move @^1035588
+13199 input +2 ldown @^1035588
+13199 input +6 lup @^1035588
+13209 look 82 98
+13212 input move @^1036830
+13212 input +2 ldown @^1036830
+13212 input +6 lup @^1036830
+13222 look 84 101
+13225 input move @^1036960
+13225 input +2 ldown @^1036960
+13225 input +6 lup @^1036960
+13235 look 83 100
+13238 input move @^1038351
+13238 input +2 ldown @^1038351
+13238 input +6 lup @^1038351
+13248 look 83 97
+13251 input move @^1038354
+13251 input +2 ldown @^1038354
+13251 input +6 lup @^1038354
+13261 look 89 104
+13264 input move @^1040263
+13264 input +2 ldown @^1040263
+13264 input +6 lup @^1040263
+13274 input keyup Left_Shift
+13276 input keydown Left_Shift
+13277 look 84 100
+13280 input move @^1033083
+13280 input +2 ldown @^1033083
+13280 input +6 lup @^1033083
+13290 look 84 98
+13293 input move @^1033105
+13293 input +2 ldown @^1033105
+13293 input +6 lup @^1033105
+13303 look 83 103
+13306 input move @^1033113
+13306 input +2 ldown @^1033113
+13306 input +6 lup @^1033113
+13316 look 82 102
+13319 input move @^1033587
+13319 input +2 ldown @^1033587
+13319 input +6 lup @^1033587
+13329 look 82 99
+13332 input move @^1034400
+13332 input +2 ldown @^1034400
+13332 input +6 lup @^1034400
+13342 look 82 101
+13345 input move @^1034935
+13345 input +2 ldown @^1034935
+13345 input +6 lup @^1034935
+13355 look 83 99
+13358 input move @^1035389
+13358 input +2 ldown @^1035389
+13358 input +6 lup @^1035389
+13368 look 84 102
+13371 input move @^1035586
+13371 input +2 ldown @^1035586
+13371 input +6 lup @^1035586
+13381 look 86 103
+13384 input move @^1035588
+13384 input +2 ldown @^1035588
+13384 input +6 lup @^1035588
+13394 look 82 98
+13397 input move @^1036830
+13397 input +2 ldown @^1036830
+13397 input +6 lup @^1036830
+13407 look 84 101
+13410 input move @^1036960
+13410 input +2 ldown @^1036960
+13410 input +6 lup @^1036960
+13420 look 83 100
+13423 input move @^1038351
+13423 input +2 ldown @^1038351
+13423 input +6 lup @^1038351
+13433 look 83 97
+13436 input move @^1038354
+13436 input +2 ldown @^1038354
+13436 input +6 lup @^1038354
+13446 look 85 101
+13449 input move @^1040359
+13449 input +2 ldown @^1040359
+13449 input +6 lup @^1040359
+13459 look 93 107
+13462 input move @^1040434
+13462 input +2 ldown @^1040434
+13462 input +6 lup @^1040434
+13472 look 96 111
+13475 input move @^1040488
+13475 input +2 ldown @^1040488
+13475 input +6 lup @^1040488
+13485 input keyup Left_Shift
+13487 input keydown Left_Ctrl
+13488 input key 1
+13490 input keyup Left_Ctrl
+13492 input move 421 378
+13492 input +2 rdown 421 378
+13492 input +6 rup 421 378
+13504 input move 421 378
+13504 input +2 rdown 421 378
+13504 input +6 rup 421 378
+13516 look 85 101
+13519 input move @^1040359
+13519 input +2 ldown @^1040359
+13519 input +6 lup @^1040359
+13529 input keydown Left_Shift
+13530 look 88 103
+13533 input move @^1040434
+13533 input +2 ldown @^1040434
+13533 input +6 lup @^1040434
+13543 look 96 111
+13546 input move @^1040488
+13546 input +2 ldown @^1040488
+13546 input +6 lup @^1040488
+13556 input keyup Left_Shift
+13558 input keydown Left_Shift
+13559 look 85 101
+13562 input move @^1040359
+13562 input +2 ldown @^1040359
+13562 input +6 lup @^1040359
+13572 input keyup Left_Shift
+13574 input keydown Left_Shift
+13575 look 96 111
+13578 input move @^1040488
+13578 input +2 ldown @^1040488
+13578 input +6 lup @^1040488
+13588 input keyup Left_Shift
+13590 look 84 101
+13593 input move @=84,101
+13593 input +2 ldown @=84,101
+13593 input +6 lup @=84,101
+13603 input move 421 378
+13603 input +2 rdown 421 378
+13603 input +6 rup 421 378
+13675 input move @tab=3
+13675 input +2 ldown @tab=3
+13675 input +6 lup @tab=3
+13685 input move @cameo=MTNK
+13685 input +2 ldown @cameo=MTNK
+13685 input +6 lup @cameo=MTNK
+13695 input move @cameo=MTNK
+13695 input +2 ldown @cameo=MTNK
+13695 input +6 lup @cameo=MTNK
+13705 input move @cameo=MTNK
+13705 input +2 ldown @cameo=MTNK
+13705 input +6 lup @cameo=MTNK
+13715 input move @cameo=MTNK
+13715 input +2 ldown @cameo=MTNK
+13715 input +6 lup @cameo=MTNK
+13725 input move @cameo=MTNK
+13725 input +2 ldown @cameo=MTNK
+13725 input +6 lup @cameo=MTNK
+13735 input move 421 378
+13735 input +2 rdown 421 378
+13735 input +6 rup 421 378
+13747 look 110 130
+13750 input move @^1038352
+13750 input +2 ldown @^1038352
+13750 input +6 lup @^1038352
+13760 input keydown Left_Shift
+13761 look 111 130
+13764 input move @^1038353
+13764 input +2 ldown @^1038353
+13764 input +6 lup @^1038353
+13774 look 111 129
+13777 input move @^1038355
+13777 input +2 ldown @^1038355
+13777 input +6 lup @^1038355
+13787 look 110 129
+13790 input move @^1038356
+13790 input +2 ldown @^1038356
+13790 input +6 lup @^1038356
+13800 input keyup Left_Shift
+13802 look 124 119
+13805 input move @^1039538
+13805 input +2 ldown @^1039538
+13805 input +6 lup @^1039538
+13815 input move 421 378
+13815 input +2 rdown 421 378
+13815 input +6 rup 421 378
+13827 input move 421 378
+13827 input +2 rdown 421 378
+13827 input +6 rup 421 378
+13839 look 96 111
+13842 input move @^1040488
+13842 input +2 ldown @^1040488
+13842 input +6 lup @^1040488
+13852 look 83 101
+13855 input move @=83,101
+13855 input +2 ldown @=83,101
+13855 input +6 lup @=83,101
+13865 input move 421 378
+13865 input +2 rdown 421 378
+13865 input +6 rup 421 378
+13937 input move 421 378
+13937 input +2 rdown 421 378
+13937 input +6 rup 421 378
+13949 look 119 127
+13952 input move @^1038352
+13952 input +2 ldown @^1038352
+13952 input +6 lup @^1038352
+13962 input keydown Left_Shift
+13963 look 120 125
+13966 input move @^1038353
+13966 input +2 ldown @^1038353
+13966 input +6 lup @^1038353
+13976 look 119 125
+13979 input move @^1038355
+13979 input +2 ldown @^1038355
+13979 input +6 lup @^1038355
+13989 look 119 124
+13992 input move @^1038356
+13992 input +2 ldown @^1038356
+13992 input +6 lup @^1038356
+14002 input keyup Left_Shift
+14004 look 124 127
+14007 input move @^1039538
+14007 input +2 ldown @^1039538
+14007 input +6 lup @^1039538
+14017 input move 421 378
+14017 input +2 rdown 421 378
+14017 input +6 rup 421 378
+14029 input move 421 378
+14029 input +2 rdown 421 378
+14029 input +6 rup 421 378
+14041 look 96 111
+14044 input move @^1040488
+14044 input +2 ldown @^1040488
+14044 input +6 lup @^1040488
+14054 look 83 101
+14057 input move @=83,101
+14057 input +2 ldown @=83,101
+14057 input +6 lup @=83,101
+14067 input move 421 378
+14067 input +2 rdown 421 378
+14067 input +6 rup 421 378
+14139 input move 421 378
+14139 input +2 rdown 421 378
+14139 input +6 rup 421 378
+14151 look 119 127
+14154 input move @^1038352
+14154 input +2 ldown @^1038352
+14154 input +6 lup @^1038352
+14164 input keydown Left_Shift
+14165 look 119 125
+14168 input move @^1038355
+14168 input +2 ldown @^1038355
+14168 input +6 lup @^1038355
+14178 look 119 124
+14181 input move @^1038356
+14181 input +2 ldown @^1038356
+14181 input +6 lup @^1038356
+14191 input keyup Left_Shift
+14193 look 123 128
+14196 input move @^1039540
+14196 input +2 ldown @^1039540
+14196 input +6 lup @^1039540
+14206 input move 421 378
+14206 input +2 rdown 421 378
+14206 input +6 rup 421 378
+14218 input move 421 378
+14218 input +2 rdown 421 378
+14218 input +6 rup 421 378
+14230 look 131 143
+14233 input move @^1040641
+14233 input +2 ldown @^1040641
+14233 input +6 lup @^1040641
+14243 input keydown Left_Shift
+14244 look 131 142
+14247 input move @^1041007
+14247 input +2 ldown @^1041007
+14247 input +6 lup @^1041007
+14257 input keyup Left_Shift
+14259 look 83 101
+14262 input move @=83,101
+14262 input +2 ldown @=83,101
+14262 input +6 lup @=83,101
+14272 input move 421 378
+14272 input +2 rdown 421 378
+14272 input +6 rup 421 378
+14284 input move 421 378
+14284 input +2 rdown 421 378
+14284 input +6 rup 421 378
+14296 look 84 100
+14299 input move @^1033083
+14299 input +2 ldown @^1033083
+14299 input +6 lup @^1033083
+14309 input keydown Left_Shift
+14310 look 84 98
+14313 input move @^1033105
+14313 input +2 ldown @^1033105
+14313 input +6 lup @^1033105
+14323 look 83 103
+14326 input move @^1033113
+14326 input +2 ldown @^1033113
+14326 input +6 lup @^1033113
+14336 look 82 102
+14339 input move @^1033587
+14339 input +2 ldown @^1033587
+14339 input +6 lup @^1033587
+14349 look 82 99
+14352 input move @^1034400
+14352 input +2 ldown @^1034400
+14352 input +6 lup @^1034400
+14362 look 83 99
+14365 input move @^1035389
+14365 input +2 ldown @^1035389
+14365 input +6 lup @^1035389
+14375 look 84 102
+14378 input move @^1035586
+14378 input +2 ldown @^1035586
+14378 input +6 lup @^1035586
+14388 look 86 103
+14391 input move @^1035588
+14391 input +2 ldown @^1035588
+14391 input +6 lup @^1035588
+14401 look 82 98
+14404 input move @^1036830
+14404 input +2 ldown @^1036830
+14404 input +6 lup @^1036830
+14414 look 84 101
+14417 input move @^1036960
+14417 input +2 ldown @^1036960
+14417 input +6 lup @^1036960
+14427 look 83 100
+14430 input move @^1038351
+14430 input +2 ldown @^1038351
+14430 input +6 lup @^1038351
+14440 look 83 97
+14443 input move @^1038354
+14443 input +2 ldown @^1038354
+14443 input +6 lup @^1038354
+14453 look 85 101
+14456 input move @^1040359
+14456 input +2 ldown @^1040359
+14456 input +6 lup @^1040359
+14466 look 121 132
+14469 input move @^1040641
+14469 input +2 ldown @^1040641
+14469 input +6 lup @^1040641
+14479 look 117 128
+14482 input move @^1041007
+14482 input +2 ldown @^1041007
+14482 input +6 lup @^1041007
+14492 input keyup Left_Shift
+14494 input keydown Left_Ctrl
+14495 input key 1
+14497 input keyup Left_Ctrl
+14499 input move 421 378
+14499 input +2 rdown 421 378
+14499 input +6 rup 421 378
+14511 input move 421 378
+14511 input +2 rdown 421 378
+14511 input +6 rup 421 378
+14523 look 96 111
+14526 input move @^1040488
+14526 input +2 ldown @^1040488
+14526 input +6 lup @^1040488
+14536 input keydown Left_Shift
+14537 look 116 127
+14540 input move @^1040641
+14540 input +2 ldown @^1040641
+14540 input +6 lup @^1040641
+14550 look 113 122
+14553 input move @^1041007
+14553 input +2 ldown @^1041007
+14553 input +6 lup @^1041007
+14563 input keyup Left_Shift
+14565 input keydown Left_Shift
+14566 look 96 111
+14569 input move @^1040488
+14569 input +2 ldown @^1040488
+14569 input +6 lup @^1040488
+14579 input keyup Left_Shift
+14581 input keydown Left_Shift
+14582 look 114 123
+14585 input move @^1040641
+14585 input +2 ldown @^1040641
+14585 input +6 lup @^1040641
+14595 look 110 119
+14598 input move @^1041007
+14598 input +2 ldown @^1041007
+14598 input +6 lup @^1041007
+14608 input keyup Left_Shift
+14610 look 84 101
+14613 input move @=84,101
+14613 input +2 ldown @=84,101
+14613 input +6 lup @=84,101
+14623 input move 421 378
+14623 input +2 rdown 421 378
+14623 input +6 rup 421 378
+14695 input move @tab=1
+14695 input +2 ldown @tab=1
+14695 input +6 lup @tab=1
+14705 input move @cameo=LightningStormSpecial
+14705 input +2 ldown @cameo=LightningStormSpecial
+14705 input +6 lup @cameo=LightningStormSpecial
+14715 look 56 91
+14718 input move @=56,91
+14718 input +2 ldown @=56,91
+14718 input +6 lup @=56,91
+14970 input key 1
+14972 look 91 106
+14975 input move @^1041007
+14975 input +2 ldown @^1041007
+14975 input +6 lup @^1041007
+14985 input move 421 378
+14985 input +2 rdown 421 378
+14985 input +6 rup 421 378
+15057 input move 421 378
+15057 input +2 rdown 421 378
+15057 input +6 rup 421 378
+15069 look 131 141
+15072 input move @^1041212
+15072 input +2 ldown @^1041212
+15072 input +6 lup @^1041212
+15082 input keydown Left_Shift
+15083 look 128 142
+15086 input move @^1041777
+15086 input +2 ldown @^1041777
+15086 input +6 lup @^1041777
+15096 input keyup Left_Shift
+15098 look 83 101
+15101 input move @=83,101
+15101 input +2 ldown @=83,101
+15101 input +6 lup @=83,101
+15111 input move 421 378
+15111 input +2 rdown 421 378
+15111 input +6 rup 421 378
+15123 input move 421 378
+15123 input +2 rdown 421 378
+15123 input +6 rup 421 378
+15135 look 84 100
+15138 input move @^1033083
+15138 input +2 ldown @^1033083
+15138 input +6 lup @^1033083
+15148 input keydown Left_Shift
+15149 look 84 98
+15152 input move @^1033105
+15152 input +2 ldown @^1033105
+15152 input +6 lup @^1033105
+15162 look 83 103
+15165 input move @^1033113
+15165 input +2 ldown @^1033113
+15165 input +6 lup @^1033113
+15175 look 82 102
+15178 input move @^1033587
+15178 input +2 ldown @^1033587
+15178 input +6 lup @^1033587
+15188 look 82 99
+15191 input move @^1034400
+15191 input +2 ldown @^1034400
+15191 input +6 lup @^1034400
+15201 look 83 99
+15204 input move @^1035389
+15204 input +2 ldown @^1035389
+15204 input +6 lup @^1035389
+15214 look 84 102
+15217 input move @^1035586
+15217 input +2 ldown @^1035586
+15217 input +6 lup @^1035586
+15227 look 86 103
+15230 input move @^1035588
+15230 input +2 ldown @^1035588
+15230 input +6 lup @^1035588
+15240 look 82 98
+15243 input move @^1036830
+15243 input +2 ldown @^1036830
+15243 input +6 lup @^1036830
+15253 look 84 101
+15256 input move @^1036960
+15256 input +2 ldown @^1036960
+15256 input +6 lup @^1036960
+15266 look 83 100
+15269 input move @^1038351
+15269 input +2 ldown @^1038351
+15269 input +6 lup @^1038351
+15279 look 83 97
+15282 input move @^1038354
+15282 input +2 ldown @^1038354
+15282 input +6 lup @^1038354
+15292 look 85 101
+15295 input move @^1040359
+15295 input +2 ldown @^1040359
+15295 input +6 lup @^1040359
+15305 look 83 101
+15308 input move @^1040641
+15308 input +2 ldown @^1040641
+15308 input +6 lup @^1040641
+15318 look 131 141
+15321 input move @^1041212
+15321 input +2 ldown @^1041212
+15321 input +6 lup @^1041212
+15331 look 131 142
+15334 input move @^1041777
+15334 input +2 ldown @^1041777
+15334 input +6 lup @^1041777
+15344 input keyup Left_Shift
+15346 input keydown Left_Ctrl
+15347 input key 1
+15349 input keyup Left_Ctrl
+15351 input move 421 378
+15351 input +2 rdown 421 378
+15351 input +6 rup 421 378
+15483 input key 1
+15485 input keydown Left_Ctrl
+15486 look 49 90
+15489 input move @^1033254
+15489 input +2 ldown @^1033254
+15489 input +6 lup @^1033254
+15499 input keyup Left_Ctrl
+15501 input move 421 378
+15501 input +2 rdown 421 378
+15501 input +6 rup 421 378
+15513 input key 1
+15515 input keydown Left_Ctrl
+15516 look 49 90
+15519 input move @^1033254
+15519 input +2 ldown @^1033254
+15519 input +6 lup @^1033254
+15529 input keyup Left_Ctrl
+15531 input move 421 378
+15531 input +2 rdown 421 378
+15531 input +6 rup 421 378
+15783 input key 1
+15785 look 61 92
+15788 input move @^1033065
+15788 input +2 ldown @^1033065
+15788 input +6 lup @^1033065
+15798 input move 421 378
+15798 input +2 rdown 421 378
+15798 input +6 rup 421 378
+15870 input key 1
+15872 look 61 88
+15875 input move @^1042610
+15875 input +2 ldown @^1042610
+15875 input +6 lup @^1042610
+15885 input move 421 378
+15885 input +2 rdown 421 378
+15885 input +6 rup 421 378
+16077 input key 1
+16079 look 63 97
+16082 input move @^1033098
+16082 input +2 ldown @^1033098
+16082 input +6 lup @^1033098
+16092 input move 421 378
+16092 input +2 rdown 421 378
+16092 input +6 rup 421 378
+16164 input key 1
+16166 look 56 91
+16169 input move @^1038354
+16169 input +2 ldown @^1038354
+16169 input +6 lup @^1038354
+16179 input move 421 378
+16179 input +2 rdown 421 378
+16179 input +6 rup 421 378
+16311 input move @tab=3
+16311 input +2 ldown @tab=3
+16311 input +6 lup @tab=3
+16321 input move @cameo=MTNK
+16321 input +2 ldown @cameo=MTNK
+16321 input +6 lup @cameo=MTNK
+16331 input move @cameo=MTNK
+16331 input +2 ldown @cameo=MTNK
+16331 input +6 lup @cameo=MTNK
+16341 input move @cameo=MTNK
+16341 input +2 ldown @cameo=MTNK
+16341 input +6 lup @cameo=MTNK
+16351 input move @cameo=MTNK
+16351 input +2 ldown @cameo=MTNK
+16351 input +6 lup @cameo=MTNK
+16361 input move @cameo=MTNK
+16361 input +2 ldown @cameo=MTNK
+16361 input +6 lup @cameo=MTNK
+16371 input move 421 378
+16371 input +2 rdown 421 378
+16371 input +6 rup 421 378
+16383 look 131 142
+16386 input move @^1042110
+16386 input +2 ldown @^1042110
+16386 input +6 lup @^1042110
+16396 input keydown Left_Shift
+16397 look 131 143
+16400 input move @^1043151
+16400 input +2 ldown @^1043151
+16400 input +6 lup @^1043151
+16410 input keyup Left_Shift
+16412 look 62 93
+16415 input move @=62,93
+16415 input +2 ldown @=62,93
+16415 input +6 lup @=62,93
+16425 input move 421 378
+16425 input +2 rdown 421 378
+16425 input +6 rup 421 378
+16437 input move 421 378
+16437 input +2 rdown 421 378
+16437 input +6 rup 421 378
+16449 look 60 91
+16452 input move @^1033083
+16452 input +2 ldown @^1033083
+16452 input +6 lup @^1033083
+16462 input keydown Left_Shift
+16463 look 59 93
+16466 input move @^1033105
+16466 input +2 ldown @^1033105
+16466 input +6 lup @^1033105
+16476 look 62 92
+16479 input move @^1033113
+16479 input +2 ldown @^1033113
+16479 input +6 lup @^1033113
+16489 look 60 92
+16492 input move @^1033587
+16492 input +2 ldown @^1033587
+16492 input +6 lup @^1033587
+16502 look 61 92
+16505 input move @^1035389
+16505 input +2 ldown @^1035389
+16505 input +6 lup @^1035389
+16515 look 62 93
+16518 input move @^1035586
+16518 input +2 ldown @^1035586
+16518 input +6 lup @^1035586
+16528 look 63 93
+16531 input move @^1035588
+16531 input +2 ldown @^1035588
+16531 input +6 lup @^1035588
+16541 look 62 94
+16544 input move @^1036830
+16544 input +2 ldown @^1036830
+16544 input +6 lup @^1036830
+16554 look 61 93
+16557 input move @^1038351
+16557 input +2 ldown @^1038351
+16557 input +6 lup @^1038351
+16567 look 61 90
+16570 input move @^1040359
+16570 input +2 ldown @^1040359
+16570 input +6 lup @^1040359
+16580 look 100 124
+16583 input move @^1041777
+16583 input +2 ldown @^1041777
+16583 input +6 lup @^1041777
+16593 look 131 142
+16596 input move @^1042110
+16596 input +2 ldown @^1042110
+16596 input +6 lup @^1042110
+16606 look 131 143
+16609 input move @^1043151
+16609 input +2 ldown @^1043151
+16609 input +6 lup @^1043151
+16619 input keyup Left_Shift
+16621 input keydown Left_Ctrl
+16622 input key 1
+16624 input keyup Left_Ctrl
+16626 input move 421 378
+16626 input +2 rdown 421 378
+16626 input +6 rup 421 378
+16638 input key 1
+16640 look 55 87
+16643 input move @^1033180
+16643 input +2 ldown @^1033180
+16643 input +6 lup @^1033180
+16653 input move 421 378
+16653 input +2 rdown 421 378
+16653 input +6 rup 421 378
+16725 input key 1
+16727 look 54 88
+16730 input move @^1044131
+16730 input +2 ldown @^1044131
+16730 input +6 lup @^1044131
+16740 input move 421 378
+16740 input +2 rdown 421 378
+16740 input +6 rup 421 378
+16812 input key 1
+16814 look 54 88
+16817 input move @^1044131
+16817 input +2 ldown @^1044131
+16817 input +6 lup @^1044131
+16827 input move 421 378
+16827 input +2 rdown 421 378
+16827 input +6 rup 421 378
+16899 input key 1
+16901 look 53 88
+16904 input move @^1044130
+16904 input +2 ldown @^1044130
+16904 input +6 lup @^1044130
+16914 input move 421 378
+16914 input +2 rdown 421 378
+16914 input +6 rup 421 378
+16986 input key 1
+16988 look 49 84
+16991 input move @^1044636
+16991 input +2 ldown @^1044636
+16991 input +6 lup @^1044636
+17001 input move 421 378
+17001 input +2 rdown 421 378
+17001 input +6 rup 421 378
+17073 input key 1
+17075 input keydown Left_Ctrl
+17076 look 49 90
+17079 input move @^1033254
+17079 input +2 ldown @^1033254
+17079 input +6 lup @^1033254
+17089 input keyup Left_Ctrl
+17091 input move 421 378
+17091 input +2 rdown 421 378
+17091 input +6 rup 421 378
+17283 input key 1
+17285 look 49 84
+17288 input move @^1044894
+17288 input +2 ldown @^1044894
+17288 input +6 lup @^1044894
+17298 input move 421 378
+17298 input +2 rdown 421 378
+17298 input +6 rup 421 378
+17370 input key 1
+17372 input keydown Left_Ctrl
+17373 look 49 90
+17376 input move @^1033254
+17376 input +2 ldown @^1033254
+17376 input +6 lup @^1033254
+17386 input keyup Left_Ctrl
+17388 input move 421 378
+17388 input +2 rdown 421 378
+17388 input +6 rup 421 378
+17806 # game over: won

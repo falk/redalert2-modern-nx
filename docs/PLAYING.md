@@ -184,16 +184,35 @@ RA2 needs 64-bit **Windows 10 or later**.
 
 ## 7. Opening RA2 on Linux
 
-There are two ways to play on Linux: the native build, from source, and the Windows download under Wine.
+There are two ways to play on Linux: the native build (from the release download or from source), and the Windows
+download under Wine.
 
 ### The native Linux build
 
-RA2 built for 64-bit **Linux on x86_64**, with no Wine and no emulation. It is built from source; the packages and
-steps are in `docs/linux-port-notes.md` (Building). **The Linux build is built and tested by contributors. The
-maintainer has not tested it.** In the automated checks it reaches the main menu, plays skirmishes and a two-player
-LAN game, and saves and loads games. Red Alert 2 saves have gone both ways between Linux and the Mac and Windows
-versions, and Yuri's Revenge saves between Linux and the Mac. Some Yuri's Revenge checks still fail on Linux
-(`docs/linux-port-notes.md`, Known issues).
+The Linux release is `RA2-linux-x64.tar.gz`: RA2 built for 64-bit **Linux on x86_64**, with no Wine and no
+emulation. It needs glibc 2.35 or later; SDL3 is bundled in the folder, so there are no packages to install.
+Unpack it and run:
+
+```
+RA2/ra2yr-native --data-dir "<your game folder>"
+```
+
+It opens Red Alert 2; Yuri's Revenge is in the same program's main menu (the switch above the buttons), or start it
+directly with `--game=yr`; `--launcher` shows the game picker (Red Alert 2 or Yuri's Revenge) first. Yuri's Revenge
+reads Red Alert 2's files from the same folder, so both games install into one folder. Keep `ra2yr-native` beside
+`ra2-engine.so`, `yr-engine.so` and `libSDL3.so.0`.
+
+Run `RA2/install-desktop.sh` once to add an application-menu entry: it writes
+`~/.local/share/applications/ra2.desktop` and the icon for wherever the folder is unpacked, so run it again if the
+folder moves (`--uninstall` removes both). A menu launch is the app form: without `--data-dir` it asks for your game
+folder the first time (section 1) and remembers it, and its own files go in the folders the table in section 3 lists.
+
+**The Linux build is built and tested by contributors. The maintainer has not tested it.** In the automated checks it
+reaches the main menu, plays skirmishes and a two-player LAN game, and saves and loads games. Red Alert 2 saves have
+gone both ways between Linux and the Mac and Windows versions, and Yuri's Revenge saves between Linux and the Mac.
+Some Yuri's Revenge checks still fail on Linux (`docs/linux-port-notes.md`, Known issues).
+
+It can also be built from source; the packages and steps are in `docs/linux-port-notes.md` (Building):
 
 ```
 ./build.sh linux

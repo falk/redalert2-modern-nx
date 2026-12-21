@@ -8,7 +8,8 @@ x86_64 Linux, and both games reach their main menus with the Steam game files.
 
 On a CachyOS desktop (a 1920x1080 display at 1x), every `ra2-quick` and `ra2-main` check passes or skips: 22 of 24
 and 25 of 28 pass. The two routes that need the install's own saves skip (Steam's copy has none), and so do the three
-touch-crossing routes. `ra2-main-lan-pair` passes with `RA2_LAN_PAIR_PORT` set to a port the firewall allows. The
+touch-crossing routes. `ra2-main-lan-pair` passes with `RA2_LAN_PAIR_PORT` set to a port the firewall allows, and so
+do `yr-native-lan-lobby` and `yr-native-lan-pair` (2026-12-19, on 19fbd8a). The
 branch has 163 checks. The last full run (2026-12-11, before the rebase) had 14 failures. Two of them pass now, and
 the other 12 (the Yuri's Revenge and one-game rows) were run again on 0.1.5: 4 pass and 8 still fail (Known issues,
 below).
@@ -112,6 +113,24 @@ the install they were written against. Steam's RA2.INI says 640x480, so on Linux
   offered on Linux (no ELF `ld -r` that hides names, and no `__cxa_finalize_ranges` in glibc). gdb cannot read an
   engine loaded from a memfd; force the fallback to debug.
 
+## Touch screens (lane L13)
+
+The iPad's touch controls (`platform/sdl/touch.cpp`'s gestures: tap, hold, two-finger tap and pan, pinch zoom,
+the sidebar swipe; and the toolbar `host.cpp` draws itself, since the glass toolbar, Skip and Keys capsules are
+UIKit) work on a Linux touch screen, a direct touch device in SDL's terms (`SDL_TOUCH_DEVICE_DIRECT`; a touchpad is
+not one). They come on at the screen's first touch, not at start, as most Linux touch screens are a laptop's used
+with a mouse as well: who never touches it keeps the desktop's window. A screen found at start is logged (`host:
+touch screen <name>: the touch controls come on at its first touch`), the first touch too (`host: touch controls on:
+a touch from the touch screen <name>`); one plugged in later is found by its first touch. Turned on this way the
+mouse stays the pointer: the game's cursor is not hidden, the Keys controls are not shown (SDL has no on-screen
+keyboard on a Linux desktop and text input stays on for the keyboard; a desktop's own on-screen keyboard follows its
+own settings), and the Enhancements page keeps the desktop's Fullscreen row and wording. While a finger is down the
+mouse's events are dropped as that finger's: X11 also sends a grabbed (full screen) window the pointer events it
+emulates from a touch, without the flag SDL drops them by. On a Steam Deck (SDL's `SteamDeck` hint, set by Steam) or
+a Wayland seat without a keyboard SDL has an on-screen keyboard, so the touch controls are on from the start, Keys
+included, as on iOS. `RA2_NATIVE_TOUCH_UI=1` or `0` still decides alone. Checked by `ra2-main-touch-auto` and
+`ra2-main-touch-auto-off` (scripted fingers stand in for a touch screen under Xvfb); not yet on touch hardware.
+
 ## Known issues
 
 Six Yuri's Revenge checks listed here before (`yr-native-skirmish-smoke`, `yr-native-zoom-abort`,
@@ -122,18 +141,20 @@ faults: their scripted clicks are at 800x600 positions, and they ran at whatever
 26.04 in Docker, x86_64 under emulation, Xvfb). Under emulation `yr-native-zoom-abort` sometimes reached the main
 menu only after 65 s of its 70 (every frame is dumped); with `--seconds 160` it passed (6 dialogs shown).
 
-- `yr-native-lan-lobby`, `yr-native-lan-pair`: the second game never lists the host's game. The test machine's
-  firewall (ufw) drops the default ports, and these scripts have neither the firewall skip nor the
-  `RA2_LAN_PAIR_PORT` setting that `tests/lan_pair.py` has. Giving them both is a follow-up. (Under emulation in
-  Docker the two games do hear each other, but the lobby never stays idle long enough for the scripts' `s2` clicks,
-  so the emulated run tells nothing here.)
+- `yr-native-lan-lobby`, `yr-native-lan-pair`: with no `RA2_LAN_PAIR_PORT` they pick a random UDP port, and a
+  firewall that drops incoming UDP (ufw by default) stops the second game from listing the host's game. Set
+  `RA2_LAN_PAIR_PORT` to the first of 8 ports the firewall lets through, as for `ra2-main-lan-pair`. They do not yet
+  have `tests/lan_pair.py`'s skip when a broadcast never arrives. (Under emulation in Docker the two games do hear
+  each other, but the lobby never stays idle long enough for the scripts' `s2` clicks, so the emulated run tells
+  nothing here.)
 
 ## Not done yet
 
 - A full run of the 163 checks on 0.1.5 (the last was on 0.1.4), and the AddressSanitizer and UBSan builds.
 - Yuri's Revenge saves between Linux and Windows, and LAN games between Linux and the Mac or Windows.
 - Rebuilding the Mac, iOS and Windows targets with these changes.
-- Packaging (no AppImage or Flatpak). aquasock has offered a Linux tarball as a follow-up pull request.
+- Packaging: the tarball (`packaging/make_release_linux.sh`, `RA2-linux-x64.tar.gz`, glibc 2.35+, bundled SDL3) is
+  the only format; no AppImage or Flatpak.
 
 ## Prior art
 

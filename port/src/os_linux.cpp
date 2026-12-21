@@ -26,6 +26,18 @@ uint64_t monotonic_ns()
 
 uint64_t thread_id() { return (uint64_t)syscall(SYS_gettid); }
 
+// sqrtf: glibc 2.43 gave sqrtf a new symbol version (GLIBC_2.43). The units are compiled with
+// -frounding-math, which keeps clang from folding sqrtf into the sqrtss instruction, so the Yuri's
+// Revenge build carries a call to sqrtf that would otherwise demand glibc 2.43. The Linux game
+// links wrap it (LINKER:--wrap=sqrtf, cmake/linux.cmake and yr/yr.cmake) to this wrapper, which
+// calls the original sqrtf@GLIBC_2.2.5; sqrtf was safely re-versioned in 2.43 (the old symbol is
+// still shipped), and the value returned is the same correctly rounded square root.
+extern "C" {
+__asm__(".symver ra2_sqrtf_old,sqrtf@GLIBC_2.2.5");
+float ra2_sqrtf_old(float);
+float __wrap_sqrtf(float x) { return ra2_sqrtf_old(x); }
+}
+
 // No portable way to ask another pthread for its kernel id: the pthread_t value is unique per process.
 uint64_t thread_id(pthread_t thread) { return pthread_equal(thread, pthread_self()) ? thread_id() : (uint64_t)thread; }
 

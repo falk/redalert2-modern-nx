@@ -68,9 +68,10 @@ README.md). It vendors, unchanged:
   vendor/tibsun       OpenTS-Developers/TibSun $(pin "$root/vendor/tibsun/PIN" upstream), carried by
                       redalert2-decomp $(pin "$root/vendor/tibsun/PIN" redalert2-decomp) (headers)
 
-Toolchain and libraries: SDL 3.4.2 (source tarball SHA-256 checked by build.sh), llvm-mingw 20261020 (Windows),
-Xcode's clang (Mac and iOS). Licences of the vendored trees and libraries are in this folder; THIRD_PARTY.md
-lists every source and its terms.
+Toolchain and libraries: SDL 3.4.2 (source tarball SHA-256 checked by build.sh; built from the same source for the
+Linux release and bundled as libSDL3.so.0), llvm-mingw 20261020 (Windows), Xcode's clang (Mac and iOS), clang with
+libc++ and lld (Linux). Licences of the vendored trees and libraries are in this folder; THIRD_PARTY.md lists every
+source and its terms.
 EOF
 
 {

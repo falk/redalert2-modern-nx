@@ -27,6 +27,7 @@ void ra2_host_set_menu_fill(int mode);
 void ra2_host_set_fullscreen(bool on);
 bool ra2_host_is_fullscreen();
 bool ra2_host_touch();
+bool ra2_host_touch_controls();
 void ra2_host_set_touch_hold(int ms);
 void ra2_host_set_touch_oneshot(bool on);
 
@@ -237,7 +238,7 @@ const std::vector<const Row *> &shown()
     list.clear();
     bool touch = ra2_host_touch();
     for (const Row &r : rows()) {
-        if (touch_only(r) && !touch) continue;
+        if (touch_only(r) && !ra2_host_touch_controls()) continue;
         if (touch && std::string(r.key) == "fullscreen") continue;
         list.push_back(&r);
     }
@@ -305,7 +306,7 @@ std::string preset_of(const std::map<std::string, std::string> &s)
             // A mouse host's page has no touch rows: they do not decide its preset (One-shot orders
             // starts on, and the Original preset turns it off).
             const Row *r = find_row(kv.first);
-            if (r && touch_only(*r) && !ra2_host_touch()) continue;
+            if (r && touch_only(*r) && !ra2_host_touch_controls()) continue;
             auto it = s.find(kv.first);
             if (it == s.end() || it->second != kv.second) all = false;
         }

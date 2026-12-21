@@ -55,18 +55,22 @@ TOOLS = {'nm': ('RA2_NM', 'llvm-nm'), 'c++filt': ('RA2_CXXFILT', 'llvm-cxxfilt')
 
 def linux_tool(name, alt):
     """Lane L4: a Linux host's NAME, LLVM's first (the system's, then RA2_LLVM_MINGW/bin, then an llvm-mingw under
-    toolchains/); NAME itself (GNU's, on PATH) only when no LLVM copy exists."""
-    found = shutil.which(alt)
-    if found:
-        return found
+    toolchains/); NAME itself (GNU's, on PATH) only when no LLVM copy exists. Versioned names are tried too
+    (llvm-nm-21, llvm-cxxfilt-21, clang++-21): apt.llvm.org installs only those, with no unversioned symlink."""
+    versioned = [alt] + ['%s-%d' % (alt, v) for v in range(23, 17, -1)]
+    for candidate in versioned:
+        found = shutil.which(candidate)
+        if found:
+            return found
     root = Path(__file__).resolve().parents[1]
     folders = [os.path.join(os.environ['RA2_LLVM_MINGW'], 'bin')] if os.environ.get('RA2_LLVM_MINGW') else []
     folders += sorted(str(p) for p in root.glob('toolchains/llvm-mingw-*/bin'))
     folders += sorted(str(p) for p in root.glob('toolchains/llvm-mingw-*/*/bin'))
     for folder in folders:
-        found = shutil.which(alt, path=folder)
-        if found:
-            return found
+        for candidate in versioned:
+            found = shutil.which(candidate, path=folder)
+            if found:
+                return found
     return name
 
 

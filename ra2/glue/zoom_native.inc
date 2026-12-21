@@ -298,18 +298,39 @@ void RB_Map_Zoom_End(void)
 
 // The screen size (WinMain after reading RA2.INI, Change_Display_Mode at its top): with Zoom gestures on, a game screen of
 // 800x600 or more is made render scale (2) times larger in its map column and above the command bar.
-static int nominal_width = 0;
+static int nominal_width = 0, nominal_height = 0;
 void RB_Render_Size(int * w, int * h)
 {
 	int scale = ra2_enh_zoom_gestures() && *w >= 800 && *h >= 600 ? 2 : 1;
 	render_scale = scale;
 	ra2_enh_set_render_scale(scale);
 	nominal_width = *w;
+	nominal_height = *h;
 	if (scale == 1) return;
 	int nw = *w, nh = *h;
 	*w = (nw - 168) * scale + 168;
 	*h = (nh - 32) * scale + 32;
 	fprintf(stderr, "zoom: render scale %d: the game's screen %dx%d for %dx%d\n", scale, *w, *h, nw, nh);
+}
+
+// The mode a render-scaled screen size stands for (Scout1250, the user's video-settings crash: "kept
+// corrupting the sdl canvas more and more until the program crashed"). RB_Render_Size turns the
+// player's mode into the screen the game draws (1784x1080 -> 3400x2128 at scale 2), and
+// SetDisplayMode records that screen as the current DirectDraw mode. EnumDisplayModes then offered
+// the scaled size in Options' Set Game Resolution, so a player picking it asked for the screen a
+// second time: Change_Display_Mode scaled it again (3400x2128 -> 6800x4256), and each further pick
+// grew the surfaces until the picture came apart and the game aborted. The mode list and
+// Options.ScreenWidth speak in the player's own sizes, so the list asks for this instead.
+extern "C" void RB_Nominal_Size(int * w, int * h)
+{
+	if (!w || !h || render_scale <= 1) return;
+	if (nominal_width > 168 && nominal_height > 32) {
+		*w = nominal_width;
+		*h = nominal_height;
+		return;
+	}
+	*w = (*w - 168) / render_scale + 168;
+	*h = (*h - 32) / render_scale + 32;
 }
 
 // Layout_Sidebar_Art's command bar (lane N31): the x of the bar's right end, the shown part's at render scale 2.

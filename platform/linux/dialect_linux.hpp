@@ -49,4 +49,14 @@
 #define __INTRINSIC_DEFINED__bittestandreset64
 #define __INTRINSIC_DEFINED__bittestandset64
 
+// Older glibc (2.35, Ubuntu 22.04's) refuses, in <sys/cdefs.h>, a compiler that defines __GNUC__ but not
+// __STDC__, which is what the dialect's faked __GNUC__ meets in clang's MS mode (it leaves __STDC__ out, as
+// MSVC does); 2.39 has no such check. <sys/cdefs.h> is read once here with __STDC__ given, and the macro is
+// taken away again so every other header still sees MSVC's dialect.
+#ifndef __STDC__
+#define __STDC__ 1
+#include <features.h>
+#undef __STDC__
+#endif
+
 #endif

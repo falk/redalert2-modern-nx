@@ -67,7 +67,9 @@ find_package(ZLIB REQUIRED)
 # each carry a copy of one definition (VC6 COMDATs, repeated callees): weaken_duplicates.py marks them weak on macOS;
 # here, as on Windows, lld keeps the first in link order (the original's unit order) with --allow-multiple-definition.
 # The main thread's stack is the process's (ulimit -s, 8 MiB by default: the size the Mac and Windows builds set).
+# --wrap=sqrtf: binds the YR units' sqrtf call (clang -frounding-math keeps it a call) to glibc's
+# original sqrtf@GLIBC_2.2.5 (port/src/os_linux.cpp, __wrap_sqrtf), not the GLIBC_2.43 version.
 function(ra2_linux_game_link target alias_list)
-  target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "-Wl,@${alias_list}")
+  target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "LINKER:--wrap=sqrtf" "-Wl,@${alias_list}")
   target_link_libraries(${target} PRIVATE ZLIB::ZLIB)
 endfunction()

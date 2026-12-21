@@ -18,7 +18,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_TOOLCHAIN_FILE AND NOT 
     set(CMAKE_CXX_COMPILER clang++)
   endif()
 endif()
-project(redalert2_modern VERSION 0.1.5 LANGUAGES C CXX ASM)
+project(redalert2_modern VERSION 0.1.9 LANGUAGES C CXX ASM)
 if(APPLE)
   # The host's Apple services (platform/sdl/host_apple.mm). Before SDL's directory, so it sees the language.
   enable_language(OBJCXX)
@@ -43,6 +43,23 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # share have one ABI), as on the Mac and Windows: the units cannot take libstdc++ (ra2/tools/ra2_probe.py, lane L2).
   add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>")
   add_link_options(-stdlib=libc++)
+  # The release tarball links libc++ and libc++abi statically (packaging/make_release_linux.sh), as the Windows build
+  # does: most desktops do not install the distribution's libc++ runtime. The archives are the ones clang's own
+  # driver would find; -nostdlib++ keeps it from adding the shared libc++ the archives already replace.
+  option(RA2_LINUX_STATIC_LIBCXX "Link libc++ and libc++abi statically (the release build)" OFF)
+  if(RA2_LINUX_STATIC_LIBCXX)
+    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -stdlib=libc++ -print-file-name=libc++.a
+                    OUTPUT_VARIABLE ra2_libcxx_a OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -stdlib=libc++ -print-file-name=libc++abi.a
+                    OUTPUT_VARIABLE ra2_libcxxabi_a OUTPUT_STRIP_TRAILING_WHITESPACE)
+    foreach(ra2_static_lib IN ITEMS "${ra2_libcxx_a}" "${ra2_libcxxabi_a}")
+      if(NOT IS_ABSOLUTE "${ra2_static_lib}" OR NOT EXISTS "${ra2_static_lib}")
+        message(FATAL_ERROR "RA2_LINUX_STATIC_LIBCXX: ${CMAKE_CXX_COMPILER} found no ${ra2_static_lib} (install libc++-dev and libc++abi-dev)")
+      endif()
+    endforeach()
+    add_link_options(-nostdlib++)
+    link_libraries("${ra2_libcxx_a}" "${ra2_libcxxabi_a}")
+  endif()
 else()
   set(RA2_SWITCH OFF)
   set(RA2_LINUX OFF)

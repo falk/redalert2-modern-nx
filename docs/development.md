@@ -77,12 +77,15 @@ Run `./build.sh --help` for the target list. Switch uses Docker. For Apple platf
 | `./build.sh linux` / `linux-one` | on an x86_64 Linux host: `build/linux/ra2-native` / `build/linux-one/ra2yr-native` with `ra2-engine.so` and `yr-engine.so` (needs libc++ and lld; packages and notes: `docs/linux-port-notes.md`; playing: `docs/PLAYING.md` section 7) |
 | `./build.sh all` | mac, mac-one, ios simulator, windows, yr-windows and windows-one in turn |
 | `packaging/make_release.sh` | `dist/`: the binary release (Mac zip, Windows zip, unsigned iOS .ipa, notes, SHA-256 sums; players: `docs/PLAYING.md`) |
+| `packaging/make_release_linux.sh` | `dist/RA2-linux-x64.tar.gz` and its sums: `ra2yr-native` with both engine shared objects, the desktop installer and icon, README and the notices. Runs on Linux, and only packages what it built there (GLIBC floor asserted) |
 
-**Linux (x86_64) is built and tested by contributors. The maintainer has not tested it.** It is built from source
-with clang, libc++ and lld, and there is no Linux download yet. Its automated checks reach the menus, play skirmishes
-and a two-player LAN game, and save and load games. Red Alert 2 saves have gone both ways between Linux and the Mac
-and Windows builds, and Yuri's Revenge saves between Linux and the Mac. Some Yuri's Revenge checks still fail on
-Linux; `docs/linux-port-notes.md` lists them.
+**Linux (x86_64) is built and tested by contributors. The maintainer has not tested it.** It is built with clang,
+libc++ and lld, and `packaging/make_release_linux.sh` makes its release tarball (`dist/RA2-linux-x64.tar.gz`, which
+needs glibc 2.35 or later and carries its own SDL3, so no packages are needed; `ra2yr-native --launcher` shows the
+launcher, the game picker, first). Its
+automated checks reach the menus, play skirmishes and a two-player LAN game, and save and load games. Red Alert 2
+saves have gone both ways between Linux and the Mac and Windows builds, and Yuri's Revenge saves between Linux and
+the Mac. Some Yuri's Revenge checks still fail on Linux; `docs/linux-port-notes.md` lists them.
 
 ### Desktop and mobile prerequisites
 
@@ -112,6 +115,15 @@ These targets use locally installed tools.
 The Mac and Simulator apps are signed ad hoc; nothing is notarised or signed with a developer identity. The release
 (`packaging/make_release.sh`) ships the Mac app ad-hoc signed and the iOS app unsigned, for players to sign with
 their own Apple ID (`docs/PLAYING.md`).
+
+The Linux release is its own script (`packaging/make_release_linux.sh`), because the Linux binaries have to be built
+on Linux and `make_release.sh` packages from a Mac. It builds both games with `./build.sh linux-one`, links libc++ and
+libc++abi into them statically (`-DRA2_LINUX_STATIC_LIBCXX=ON`), bundles `libSDL3.so.0` beside them with
+`RUNPATH $ORIGIN` (built in an Ubuntu 22.04 container, glibc 2.35), writes
+`dist/RA2-linux-x64.tar.gz` with the same licence and source notices, and asserts what the tarball requires: the
+newest `GLIBC_` symbol any of its files or the bundled SDL asks for must be no newer than the version it records
+(2.35 at present), `$ORIGIN` must be the only run path, and the release README must state the same glibc version and
+name the desktop installer it carries.
 
 ### Building on a Windows PC
 

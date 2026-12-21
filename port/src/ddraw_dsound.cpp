@@ -50,6 +50,9 @@ const DWORD DDSCAPS_PRIMARYSURFACE = 0x200, DDSD_PIXELFORMAT = 0x1000, DDSD_PITC
 
 int display_width = 800, display_height = 600, display_bits = 16;
 int play_mode_width = 0, play_mode_height = 0;   // the host's in-game size (ra2port_set_play_mode)
+// The player's mode behind a render-scaled screen size (ra2/glue/zoom_native.inc). Weak: a build
+// without Zoom gestures has no scaled sizes, and identity is right there.
+extern "C" __attribute__((weak)) void RB_Nominal_Size(int *w, int *h) { (void)w; (void)h; }
 int host_modes[16][2];                            // the host's own mode list (ra2port_set_display_modes)
 int host_mode_count = 0;
 
@@ -347,7 +350,12 @@ struct DirectDraw {
         } else {
             for (auto &m : usual) add(m[0], m[1]);
         }
-        add(display_width, display_height);
+        // The current mode as the player's own size, not the screen a render scale made of it
+        // (see RB_Nominal_Size): listing the scaled size let Options ask for it again, and each
+        // pick doubled the surfaces until the picture broke and the game aborted (Scout1250).
+        int nom_w = display_width, nom_h = display_height;
+        RB_Nominal_Size(&nom_w, &nom_h);
+        add(nom_w, nom_h);
         add(play_mode_width, play_mode_height);
         {
             // The list in the log (the Options dialog's Set Game Resolution; tests/resolution_change.py reads it).

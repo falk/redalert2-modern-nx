@@ -14,7 +14,8 @@ native-lan-pair, tests/lan_pair.py).
   back, every 600 frames; from --frames 6000 on, every combat unit hunts for the last 2,000 frames.
 
 Each instance has its own write folder with its player name in RA2MD.INI ([MultiPlayer] Handle) and
-the pair its own UDP port (RA2_NATIVE_IPX_PORT). Checks: no link-closure trap or fault in either log;
+the pair its own UDP port (RA2_NATIVE_IPX_PORT; RA2_LAN_PAIR_PORT names a fixed one a host firewall
+lets through, as for tests/lan_pair.py). Checks: no link-closure trap or fault in either log;
 the host seated Bravo (Bravo's guest screen shown; Alpha's join answer); each saw the other's chat
 line (RA2_NATIVE_LIST_LOG: the chat list's "[Name] text" line); both reached the game; the per-frame
 game CRCs both logged (RA2_NATIVE_CRC_LOG: "crc <frame> <value>") agree on every frame both logged,
@@ -127,7 +128,7 @@ def main():
         prefix = winehost.Prefix(wine, a.wine_prefix_b)
     work = os.path.abspath(a.work)
     shutil.rmtree(work, ignore_errors=True)
-    port = str(random.SystemRandom().randrange(27000, 60000, 8))
+    port = os.environ.get('RA2_LAN_PAIR_PORT') or str(random.SystemRandom().randrange(27000, 60000, 8))
     runs = []
     try:
         hunt = a.frames - 2000 if a.frames >= 6000 else 0

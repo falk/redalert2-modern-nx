@@ -204,11 +204,19 @@ def linux_system_exports(cxx='clang++', libs=()):
                 parts = line.split()
                 if len(parts) < 3:
                     continue   # an archive member's header
-                # name@@VERSION is what a link binds; name@VERSION alone is an old
-                # version kept for old binaries (glibc's sys_errlist), not linkable.
-                if '@' in parts[-1] and '@@' not in parts[-1]:
-                    continue
-                names.add(PREFIX + parts[-1].split('@')[0])
+                # name@@VERSION is what an unversioned reference binds; name@VERSION
+                # alone is an old version kept for old binaries (glibc's sys_errlist),
+                # not what an unversioned reference asks for -- but a .symver reference
+                # (sqrtf@GLIBC_2.2.5, port/src/os_linux.cpp) spells the version out, so
+                # that exact name is a system export too.
+                sym = parts[-1]
+                if '@' in sym:
+                    base, _, ver = sym.partition('@')
+                    if '@@' in sym:
+                        names.add(PREFIX + base)
+                    names.add(PREFIX + base + '@' + ver.lstrip('@'))
+                else:
+                    names.add(PREFIX + sym)
     names.update(PREFIX + n for n in LINUX_LINKER_NAMES)
     return names
 

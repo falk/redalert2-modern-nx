@@ -165,8 +165,8 @@ bool menu_scale_fit = false;      // Menu fill: Scale to fit (update_layout)
 bool menu_like();                 // a menu, or a scenario's loading screen, is shown (below)
 bool dialog_box_shown(int *w, int *h);
 
-// The touch controls (Scout1248): on where the screen is touched (iOS), or with
-// RA2_NATIVE_TOUCH_UI=1 (tests). A column of toggles at the usable part's left edge:
+// The touch controls (Scout1248): on where the screen is touched (iOS; Linux from its first touch,
+// touch_at_first_touch), or with RA2_NATIVE_TOUCH_UI=1 (tests). A column of toggles at the usable part's left edge:
 // force fire (Ctrl), force move (Alt), add to the selection (Shift) stay held while on;
 // attack-move (Ctrl and Shift held together, the original's keyboard form:
 // Unknown_Can_Force_Order 0x006F6670 reads 0x00A40BAC and 0x00A40BB4, Options +0x94
@@ -180,6 +180,21 @@ bool dialog_box_shown(int *w, int *h);
 // cutscene the Skip button alone (Controls). The interface scale item is gone: Game interface
 // size is on the Enhancements page.
 bool touch_ui = false;
+// Linux (lane L13): a touch screen there is mostly a laptop's or a convertible's, used with the
+// mouse and keyboard as well. The touch controls come on at the first touch from a touch screen
+// (SDL_TOUCH_DEVICE_DIRECT), not at start because one is present, so a player who never touches it
+// keeps the desktop's window: no toolbar over the map, the game's cursor shown. Turned on that way
+// (touch_auto) the mouse stays the pointer: the game's cursor is not hidden, the Keys controls are
+// not shown (no SDL on-screen keyboard there: SDL_HasScreenKeyboardSupport is false, text input
+// stays on for the keyboard), and the Enhancements page stays the desktop's. A Steam Deck (SDL's
+// SteamDeck hint) or a Wayland seat with no keyboard has SDL's on-screen keyboard: the touch
+// controls are on from the start there, as on iOS. RA2_NATIVE_TOUCH_UI=1/0 still decides alone.
+#if defined(__linux__)
+bool touch_at_first_touch = true;
+#else
+bool touch_at_first_touch = false;
+#endif
+bool touch_auto = false;
 bool system_toolbar = false;   // the iOS glass toolbar holds the toggles (hostos::toolbar_create; Scout1249)
 struct Toggle { const char *label; int vk; bool on; };
 Toggle toggles[] = {{"FIRE", 0x11, false}, {"MOVE", 0x12, false}, {"ADD", 0x10, false}, {"A-MOVE", 0, false},
@@ -786,9 +801,18 @@ void convert_event(SDL_Event &e)
 // Skip takes the top right during movies), a small fixed margin in. The full capsule when the
 // band left of the menus' 800x600 panel holds it, else the keyboard symbol alone in a 48-point
 // circle (less of the panel's art covered). (Lane C12 had put it right of the panel.)
+// Window units per point (lane A3): the drawn touch controls are sized in points, the same on the glass everywhere.
+// Apple's window coordinates are points; Android's and Windows' are pixels (on Android the controls were a third of
+// their size on a phone).
+double units_per_point()
+{
+    float density = window ? SDL_GetWindowPixelDensity(window) : 1, scale = window ? SDL_GetWindowDisplayScale(window) : 1;
+    return density > 0 && scale > 0 ? scale / density : 1;
+}
 hostos::Rect keys_rect()
 {
-    const double bar = 48, wide = 96, margin = 8;
+    const double k = units_per_point();
+    const double bar = 48 * k, wide = 96 * k, margin = 8 * k;
     double left = usable.w;
     if (pic_w >= 800 && pic_h >= 600 && picture.h > 0) {
         double scale = picture.h / pic_h;
@@ -799,18 +823,22 @@ hostos::Rect keys_rect()
 // The toggles' places in window points (the Mac's drawn controls, tests): a column at the
 // usable part's left edge in play; the floating Skip button at its top right, Keys at its top
 // left (keys_rect; never shown with the toolbar).
+// The Keys controls are not shown with touch_auto (lane L13: no on-screen keyboard to raise).
+bool keys_hidden(int i) { return touch_auto && (i == kKeysToggle || i == kKeysButton); }
 hostos::Rect toggle_rect(int i)
 {
-    double size = 44, gap = 6;
+    const double k = units_per_point();
+    double size = 44 * k, gap = 6 * k, edge = 6 * k;
     if (i == kKeysButton) return keys_rect();
-    if (i < 0) return hostos::Rect{usable.x + usable.w - 6 - 2 * size, usable.y + 6, 2 * size, size};
-    return hostos::Rect{usable.x + 6, usable.y + 6 + i * (size + gap), size, size};
+    if (i < 0) return hostos::Rect{usable.x + usable.w - edge - 2 * size, usable.y + edge, 2 * size, size};
+    int slot = touch_auto && i > kKeysToggle ? i - 1 : i;     // no gap where Keys is not shown
+    return hostos::Rect{usable.x + edge, usable.y + edge + slot * (size + gap), size, size};
 }
 // The drawn controls shown now: the toggles (play), or one floating button (-2, -3).
 int shown_buttons(int *first)
 {
     if (controls == Controls::play) return *first = 0, kToggleCount;
-    if (controls == Controls::menu) return *first = kKeysButton, 1;
+    if (controls == Controls::menu) return *first = kKeysButton, keys_hidden(kKeysButton) ? 0 : 1;
     if (controls == Controls::movie) return *first = kSkipButton, 1;
     return *first = 0, 0;
 }
@@ -821,6 +849,7 @@ int toggle_at(float wx, float wy)
     int first = 0, count = shown_buttons(&first);
     for (int k = 0; k < count; ++k) {
         int i = first + k;
+        if (keys_hidden(i)) continue;
         hostos::Rect r = toggle_rect(i);
         if (wx >= r.x && wx < r.x + r.w && wy >= r.y && wy < r.y + r.h) return i;
     }
@@ -869,6 +898,18 @@ void *create_window(const char *title, int width, int height)
         // Text input (WM_CHAR) from a keyboard; not where it would raise the on-screen
         // keyboard over the game (iOS, Scout1247).
         if (!SDL_HasScreenKeyboardSupport()) SDL_StartTextInput(window);
+        // Linux (lane L13): a touch screen present now is said; the touch controls wait for its
+        // first touch (touch_at_first_touch). One plugged in later is found by that touch too.
+        if (touch_at_first_touch && !touch_ui) {
+            int devices = 0;
+            SDL_TouchID *ids = SDL_GetTouchDevices(&devices);
+            for (int d = 0; d < devices; ++d)
+                if (SDL_GetTouchDeviceType(ids[d]) == SDL_TOUCH_DEVICE_DIRECT) {
+                    const char *name = SDL_GetTouchDeviceName(ids[d]);
+                    fprintf(stderr, "host: touch screen %s: the touch controls come on at its first touch\n", name ? name : "(no name)");
+                }
+            SDL_free(ids);
+        }
     }
     return window;
 }
@@ -1016,7 +1057,15 @@ void mouse_move(float x, float y)
 {
     pointer_x = x;
     pointer_y = y;
-    ra2port::post_message(ra2port::main_window(), 0x0200, 0, mouse_lparam(x, y));
+    // MK_LBUTTON / MK_RBUTTON as Windows sends them. A control that follows a drag reads the button from
+    // these flags rather than from the capture alone, and one of the game's own does: its trackbar
+    // subclass (OwnerDraw::Trackbar_Proc, ownrdraw.cpp) falls through from WM_MOUSEMOVE into its
+    // WM_LBUTTONUP case when MK_LBUTTON is clear, which drops the capture and ends the drag. With a bare
+    // 0 every slider drag died at the first motion, so a slider could only be jumped to by clicking it --
+    // on every platform, since this host is shared. The flags are the same ones press_button feeds
+    // set_key_state, so the game's GetKeyState and its message flags now agree.
+    WPARAM keys = (button_down[0] ? 0x0001 : 0) | (button_down[1] ? 0x0002 : 0);
+    ra2port::post_message(ra2port::main_window(), 0x0200, keys, mouse_lparam(x, y));
 }
 // The pointer left the window, or the window was minimised (lane P48, codex1's Windows recheck: "the map goes black
 // after a window size change"). The game reads its cursor where the last motion put it, and a pointer that leaves
@@ -1030,7 +1079,7 @@ void mouse_move(float x, float y)
 // still scroll), so a deliberate edge scroll is only lost by a pointer pushed past a window's edge.
 void hold_cursor_off_edges(const char *why)
 {
-    if (touch_ui || tex_w < 3 || tex_h < 3 || !ra2port::main_window()) return;
+    if ((touch_ui && !touch_auto) || tex_w < 3 || tex_h < 3 || !ra2port::main_window()) return;
     float x = SDL_clamp(pointer_x, 1.0f, (float)(tex_w - 2)), y = SDL_clamp(pointer_y, 1.0f, (float)(tex_h - 2));
     if (x == pointer_x && y == pointer_y) return;
     fprintf(stderr, "host: %s: the game's cursor held off the edge (%.0f,%.0f to %.0f,%.0f)\n", why, pointer_x, pointer_y, x, y);
@@ -1484,7 +1533,7 @@ void release_modes();
 void toolbar_tapped(int i)
 {
     if (i == kSkipButton || i == kKeysButton) {
-        bool shown = controls == (i == kSkipButton ? Controls::movie : Controls::menu);
+        bool shown = controls == (i == kSkipButton ? Controls::movie : Controls::menu) && !keys_hidden(i);
         if (!shown) {
             fprintf(stderr, "host: %s button tapped while hidden: nothing\n", i == kSkipButton ? "skip" : "keys");
             return;
@@ -1494,7 +1543,7 @@ void toolbar_tapped(int i)
         else press_toggle(kKeysToggle);
         return;
     }
-    if (controls != Controls::play) {
+    if (controls != Controls::play || keys_hidden(i)) {
         fprintf(stderr, "host: toolbar item %d tapped while hidden: nothing\n", i);
         return;
     }
@@ -1637,7 +1686,7 @@ void show_controls()
     controls = want;
     static const char *const names[] = {"none", "play", "menu", "movie"};
     fprintf(stderr, "host: touch controls: %s (toolbar %s, keys button %s, skip button %s)\n", names[(int)want],
-            want == Controls::play ? "shown" : "hidden", want == Controls::menu ? "shown" : "hidden",
+            want == Controls::play ? "shown" : "hidden", want == Controls::menu && !keys_hidden(kKeysButton) ? "shown" : "hidden",
             want == Controls::movie ? "shown" : "hidden");
     if (system_toolbar) {
         hostos::toolbar_show(want == Controls::play);
@@ -1664,6 +1713,67 @@ bool unreported_finger = false;   // a finger reached the game during a lifecycl
 // forgotten after 250 ms).
 uint64_t scripted_down[10];
 int scripted_count = 0;
+// Touch screen fingers as their events were read (lane L13, Linux). X11 hands a touch to the window
+// as XI2 touch events and also, while the mouse is grabbed (full screen), as the core pointer events
+// the X server emulates from it, which carry no XIPointerEmulated flag for SDL to drop them by
+// (SDL_x11xinput2.c XI_Motion): a mouse event read while a finger is down, or just after the last
+// lifts, is that finger's already (touch.cpp has it) and must not reach the game as a second press
+// or a pointer jump. Counted in the queue's order, not from SDL's finger lists, which are already
+// empty when a quick tap's emulated press is read. iOS and Wayland send none
+// (SDL_HINT_TOUCH_MOUSE_EVENTS is off).
+int direct_fingers = 0;
+Uint64 direct_event_ns = 0, direct_lift_ns = 0;     // the last direct finger event, the last lift (event timestamps)
+constexpr Uint64 kTouchMouseNs = 100 * 1000000ull;  // emulated pointer events after the lift
+void count_direct_finger(SDL_TouchFingerEvent const &f, Uint32 type)
+{
+    direct_event_ns = f.timestamp;
+    if (type == SDL_EVENT_FINGER_DOWN) ++direct_fingers;
+    else if ((type == SDL_EVENT_FINGER_UP || type == SDL_EVENT_FINGER_CANCELED) && direct_fingers > 0 && !--direct_fingers)
+        direct_lift_ns = f.timestamp;
+}
+bool direct_finger_listed()
+{
+    int devices = 0;
+    SDL_TouchID *ids = SDL_GetTouchDevices(&devices);
+    bool down = false;
+    for (int d = 0; d < devices && !down; ++d) {
+        if (SDL_GetTouchDeviceType(ids[d]) != SDL_TOUCH_DEVICE_DIRECT) continue;
+        int count = 0;
+        SDL_Finger **fingers = SDL_GetTouchFingers(ids[d], &count);
+        SDL_free(fingers);
+        down = count > 0;
+    }
+    SDL_free(ids);
+    return down;
+}
+// The left and right buttons whose press was a finger's: their release is too.
+bool button_was_touch[2] = {false, false};
+// A real (not scripted) mouse event to drop as a touch's own (Linux with the touch controls on).
+bool mouse_from_touch(SDL_Event const &e)
+{
+#if defined(__linux__)
+    if (!touch_ui) return false;
+    if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        int b = e.button.button == SDL_BUTTON_RIGHT ? 1 : 0;
+        bool was = button_was_touch[b];
+        button_was_touch[b] = false;
+        return was;
+    }
+    Uint64 t = e.common.timestamp;
+    // A lift never read (the window lost the touch): no finger is listed and none moved for a second.
+    if (direct_fingers > 0 && t > direct_event_ns + 1000000000ull && !direct_finger_listed()) direct_fingers = 0;
+    bool touching = direct_fingers > 0 || (direct_lift_ns && t >= direct_lift_ns && t - direct_lift_ns < kTouchMouseNs);
+    if (!touching) return false;
+    if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        button_was_touch[e.button.button == SDL_BUTTON_RIGHT ? 1 : 0] = true;
+        fprintf(stderr, "touch: a mouse press with a finger on the screen: the finger's (dropped)\n");
+    }
+    return true;
+#else
+    (void)e;
+    return false;
+#endif
+}
 void finger_event(SDL_TouchFingerEvent const &f, Uint32 type)
 {
     bool scripted = f.touchID == script_touch;
@@ -1671,7 +1781,19 @@ void finger_event(SDL_TouchFingerEvent const &f, Uint32 type)
     if (scripted && (type == SDL_EVENT_FINGER_UP || type == SDL_EVENT_FINGER_CANCELED))
         for (int i = 0; i < scripted_count; ++i)
             if (scripted_down[i] == f.fingerID) { scripted_down[i] = scripted_down[--scripted_count]; break; }
-    if (!scripted && (!touch_ui || SDL_GetTouchDeviceType(f.touchID) != SDL_TOUCH_DEVICE_DIRECT)) return;
+    bool direct = !scripted && SDL_GetTouchDeviceType(f.touchID) == SDL_TOUCH_DEVICE_DIRECT;
+    // Linux (lane L13): the first touch turns the touch controls on (touch_at_first_touch), and is
+    // itself the touch controls' first. A scripted finger stands in for a touch screen (tests; Xvfb
+    // has none).
+    if (!touch_ui && touch_at_first_touch && type == SDL_EVENT_FINGER_DOWN && (direct || scripted)) {
+        touch_ui = touch_auto = true;
+        const char *name = direct ? SDL_GetTouchDeviceName(f.touchID) : nullptr;
+        fprintf(stderr, "host: touch controls on: a touch from %s%s%s (the mouse stays the pointer)\n",
+                direct ? "the touch screen" : "the input script", name ? " " : "", name ? name : "");
+        layout_dirty = true;
+    }
+    if (!scripted && (!touch_ui || !direct)) return;
+    if (direct) count_direct_finger(f, type);
     float gx = f.x, gy = f.y;
     if (!scripted && type == SDL_EVENT_FINGER_DOWN && (in_background || (pause_on_focus_loss && !window_focused)))
         unreported_finger = true;     // resume_unreported_foreground
@@ -1827,7 +1949,7 @@ void pump_events()
     // a checkpoint resumed without a touch showed a black map). The touch app starts
     // with the pointer in the middle of the picture.
     static bool pointer_placed = false;
-    if (touch_ui && w && !pointer_placed) {
+    if (touch_ui && !touch_auto && w && !pointer_placed) {     // touch_auto: the mouse placed it (lane L13)
         pointer_placed = true;
         pointer_x = pic_w / 2.0f;
         pointer_y = pic_h / 2.0f;
@@ -1934,6 +2056,7 @@ void pump_events()
             break;
         case SDL_EVENT_MOUSE_MOTION:
             if (e.motion.which == SDL_TOUCH_MOUSEID) break;     // touches have their own gestures (touch.cpp)
+            if (!scripted && mouse_from_touch(e)) break;
             clamp_to_picture(e.motion.x, e.motion.y);
             if (e.motion.which == SDL_PEN_MOUSEID) {
                 hold_pen_off_edges(e.motion.x, e.motion.y);
@@ -1943,6 +2066,7 @@ void pump_events()
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: {
             if (e.button.which == SDL_TOUCH_MOUSEID) break;
+            if (!scripted && mouse_from_touch(e)) break;
             clamp_to_picture(e.button.x, e.button.y);
             if (e.button.button != SDL_BUTTON_LEFT && e.button.button != SDL_BUTTON_RIGHT) break;
             if (e.button.which == SDL_PEN_MOUSEID) {
@@ -2058,7 +2182,7 @@ void pump_events()
     forget_lost_fingers();
     touch_moves_due();
     static const bool keep_cursor = getenv("RA2_NATIVE_TOUCH_CURSOR") != nullptr;
-    if (touch_ui && !keep_cursor) ra2_native_hide_game_cursor();
+    if (touch_ui && !touch_auto && !keep_cursor) ra2_native_hide_game_cursor();     // touch_auto: the mouse's too (lane L13)
     if (render_scale > 1) {
         // A render scale above 1 (lane C16): the layout of a dialog in play follows the dialog on top.
         // (its handle, rectangle and visible controls: the menu's screens change them).
@@ -2155,6 +2279,7 @@ void draw_overlay(float density)
     int first = 0, count = shown_buttons(&first);
     for (int k = 0; k < count; ++k) {
         int i = first + k;
+        if (keys_hidden(i)) continue;
         hostos::Rect r = toggle_rect(i);
         SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
         bool on = i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
@@ -2165,8 +2290,10 @@ void draw_overlay(float density)
         SDL_RenderRect(renderer, &box);
         char label[8];
         snprintf(label, sizeof label, "%s", i == kSkipButton ? "SKIP" : i == kKeysButton ? "KEYS" : toggles[i].label);
-        float text_scale = density * 1.25f;
         float tw = 8.0f * (float)strlen(label);
+        // 1.25 times the debug font, narrower for a label wider than its button (A-MOVE: 60 points in 44).
+        const float upp = (float)units_per_point();
+        float text_scale = density * std::min(1.25f * upp, ((float)r.w - 6 * upp) / tw);
         SDL_SetRenderScale(renderer, text_scale, text_scale);
         SDL_RenderDebugText(renderer, (box.x + box.w / 2) / text_scale - tw / 2, (box.y + box.h / 2) / text_scale - 4, label);
         SDL_SetRenderScale(renderer, 1, 1);
@@ -2183,7 +2310,77 @@ void draw_overlay(float density)
 // picture's scale. Not in play (dialogs in play included), not during a movie: those draw as
 // before. RA2_NATIVE_MENU_FILL=backdrop|off overrides the setting (tests). Returns whether it
 // drew the picture itself.
-SDL_Texture *menu_blur[4] = {nullptr, nullptr, nullptr, nullptr};
+SDL_Texture *menu_blur[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+// Wide bands (user report 2026-12-19 from a Xiaomi Mi 9, about 2.2:1: the in-game menu's right band showed the
+// sidebar enlarged and blurred beside the real one, read as a duplicate). The backdrop is the whole panel enlarged
+// to cover the window, so the wider the bands, the more of the panel's own shapes they show. It is kept where the
+// bands are thin; past kBlurBandShare (a band's width, or height, as a share of the window's: a 16:10 window with a
+// 4:3 panel the height of the window has 8%, 16:9 12.5%, the Mi 9 19%, 21:9 21%) the bands are filled from the
+// panel's edges instead: the panel reduced to 25x19 (its blur chain's fifth step) and drawn outward with its edge
+// texels clamped, so each band continues the colour of the panel's edge next to it with no shapes, darkened, and
+// darker still toward the window's edge.
+constexpr double kBlurBandShare = 0.10;
+// In play (the in-game menu and the other in-play dialogs in a box), the bands show the battlefield behind the
+// dialog, darkened and softened: the picture as it was before the dialog opened (the texture still holds the
+// last game frame when the first picture with a dialog arrives, present_now), copied once at half size.
+SDL_Texture *battle_back = nullptr;
+int battle_w = 0, battle_h = 0;
+bool battle_ok = false;
+void snapshot_battlefield()
+{
+    battle_ok = false;
+    if (!texture || !renderer || pic_w <= 0 || pic_h <= 0) return;
+    // The map alone (the tactical area: no sidebar, no command bar), so the bands do not show a second sidebar.
+    int full[4] = {0, 0, pic_w - kSidebarWidth, pic_h};
+    if (!ra2_enh_tactical_rect(full) || full[2] <= 0 || full[3] <= 0) {
+        full[0] = full[1] = 0;
+        full[2] = SDL_max(1, pic_w - kSidebarWidth);
+        full[3] = pic_h;
+    }
+    // Softened: reduced to an eighth in three halvings (linear), enlarged when drawn.
+    static SDL_Texture *steps[2] = {nullptr, nullptr};
+    static int step_w[2] = {0, 0}, step_h[2] = {0, 0};
+    int w = SDL_max(1, full[2] / 8), h = SDL_max(1, full[3] / 8);
+    for (int i = 0; i < 2; ++i) {
+        int sw = SDL_max(1, full[2] >> (i + 1)), sh = SDL_max(1, full[3] >> (i + 1));
+        if (steps[i] && (step_w[i] != sw || step_h[i] != sh)) {
+            SDL_DestroyTexture(steps[i]);
+            steps[i] = nullptr;
+        }
+        if (!steps[i]) {
+            steps[i] = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, sw, sh);
+            if (!steps[i]) return;
+            SDL_SetTextureScaleMode(steps[i], SDL_SCALEMODE_LINEAR);
+            step_w[i] = sw;
+            step_h[i] = sh;
+        }
+    }
+    if (battle_back && (battle_w != w || battle_h != h)) {
+        SDL_DestroyTexture(battle_back);
+        battle_back = nullptr;
+    }
+    if (!battle_back) {
+        battle_back = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, w, h);
+        if (!battle_back) return;
+        SDL_SetTextureScaleMode(battle_back, SDL_SCALEMODE_LINEAR);
+        battle_w = w;
+        battle_h = h;
+    }
+    SDL_Texture *old = SDL_GetRenderTarget(renderer);
+    SDL_ScaleMode mode_before = SDL_SCALEMODE_NEAREST;
+    SDL_GetTextureScaleMode(texture, &mode_before);
+    SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
+    SDL_SetRenderTarget(renderer, steps[0]);
+    SDL_FRect src = {(float)full[0], (float)full[1], (float)full[2], (float)full[3]};
+    SDL_RenderTexture(renderer, texture, &src, nullptr);
+    SDL_SetRenderTarget(renderer, steps[1]);
+    SDL_RenderTexture(renderer, steps[0], nullptr, nullptr);
+    SDL_SetRenderTarget(renderer, battle_back);
+    SDL_RenderTexture(renderer, steps[1], nullptr, nullptr);
+    SDL_SetRenderTarget(renderer, old);
+    SDL_SetTextureScaleMode(texture, mode_before);
+    battle_ok = true;
+}
 // The panel (game pixels): the menus' and the loading screen's 800x600 at the screen's centre, or the in-play dialogs'
 // box at its top left (lane P100).
 bool menu_fill_active(double panel[4])
@@ -2210,10 +2407,33 @@ bool fill_menu_bands(float density)
     double scale = picture.w / pic_w;
     double gx0 = p[0], gy0 = p[1], gw = p[2], gh = p[3];                // the panel in game pixels
     double wx0 = picture.x + gx0 * scale, wy0 = picture.y + gy0 * scale; // ... and in window points
+    double pw = gw * scale, ph = gh * scale;
     int ww = 0, wh = 0;
     SDL_GetWindowSize(window, &ww, &wh);
-    static const int sizes[4][2] = {{400, 300}, {200, 150}, {100, 75}, {50, 38}};
-    for (int i = 0; i < 4; ++i) {
+    if (ww <= 0 || wh <= 0) return false;
+    SDL_FRect whole = {0, 0, (float)(ww * density), (float)(wh * density)};
+    SDL_FRect src = {(float)gx0, (float)gy0, (float)gw, (float)gh};
+    SDL_FRect panel = {(float)(wx0 * density), (float)(wy0 * density), (float)(pw * density), (float)(ph * density)};
+    int bw = 0, bh = 0;
+    if (battle_ok && battle_back && dialog_box_shown(&bw, &bh)) {
+        // The battlefield behind the in-play dialog: the last game frame covering the window, darkened.
+        double cover = SDL_max(ww / (double)battle_w, wh / (double)battle_h);
+        double cw = battle_w * cover, ch = battle_h * cover;
+        SDL_FRect back = {(float)((ww - cw) / 2 * density), (float)((wh - ch) / 2 * density), (float)(cw * density),
+                          (float)(ch * density)};
+        SDL_RenderTexture(renderer, battle_back, nullptr, &back);
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 200);
+        SDL_RenderFillRect(renderer, &whole);
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        SDL_RenderTexture(renderer, texture, &src, &panel);
+        return true;
+    }
+    double band = SDL_max(SDL_max(wx0, ww - wx0 - pw) / ww, SDL_max(wy0, wh - wy0 - ph) / wh);
+    bool edge = band > kBlurBandShare;
+    static const int sizes[5][2] = {{400, 300}, {200, 150}, {100, 75}, {50, 38}, {25, 19}};
+    int steps = edge ? 5 : 4;
+    for (int i = 0; i < steps; ++i) {
         if (!menu_blur[i]) {
             menu_blur[i] = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, sizes[i][0], sizes[i][1]);
             if (menu_blur[i]) SDL_SetTextureScaleMode(menu_blur[i], SDL_SCALEMODE_LINEAR);
@@ -2224,11 +2444,10 @@ bool fill_menu_bands(float density)
     SDL_ScaleMode mode_before = SDL_SCALEMODE_NEAREST;
     SDL_GetTextureScaleMode(texture, &mode_before);
     SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < steps; ++i) {
         SDL_SetRenderTarget(renderer, menu_blur[i]);
         SDL_FRect to = {0, 0, (float)sizes[i][0], (float)sizes[i][1]};
         if (i == 0) {
-            SDL_FRect src = {(float)gx0, (float)gy0, (float)gw, (float)gh};
             SDL_RenderTexture(renderer, texture, &src, &to);
         } else {
             SDL_RenderTexture(renderer, menu_blur[i - 1], nullptr, &to);
@@ -2236,6 +2455,36 @@ bool fill_menu_bands(float density)
     }
     SDL_SetRenderTarget(renderer, old);
     SDL_SetTextureScaleMode(texture, mode_before);
+    if (edge) {
+        // A 4x4 grid of vertices (the window's edges and the panel's), the reduced panel mapped onto the panel's
+        // rectangle and clamped outside it; the colour darkens the fill, more at the window's edges.
+        float xs[4] = {0, panel.x, panel.x + panel.w, whole.w}, ys[4] = {0, panel.y, panel.y + panel.h, whole.h};
+        const float inner = 0.42f, outer = 0.18f;
+        SDL_Vertex v[16];
+        for (int j = 0; j < 4; ++j)
+            for (int i = 0; i < 4; ++i) {
+                bool out_x = (i == 0 && panel.x > 0.5f) || (i == 3 && panel.x + panel.w < whole.w - 0.5f);
+                bool out_y = (j == 0 && panel.y > 0.5f) || (j == 3 && panel.y + panel.h < whole.h - 0.5f);
+                float c = inner * (out_x ? outer / inner : 1.0f) * (out_y ? outer / inner : 1.0f);
+                if (out_x && out_y) c = outer * 0.7f;
+                SDL_Vertex &e = v[j * 4 + i];
+                e.position = {xs[i], ys[j]};
+                e.color = {c, c, c, 1.0f};
+                e.tex_coord = {(xs[i] - panel.x) / panel.w, (ys[j] - panel.y) / panel.h};
+            }
+        int idx[54], n = 0;
+        for (int j = 0; j < 3; ++j)
+            for (int i = 0; i < 3; ++i) {
+                int a = j * 4 + i, b = a + 1, c = a + 4, d = a + 5;
+                int quad[6] = {a, b, c, b, d, c};
+                for (int k = 0; k < 6; ++k) idx[n++] = quad[k];
+            }
+        SDL_SetRenderTextureAddressMode(renderer, SDL_TEXTURE_ADDRESS_CLAMP, SDL_TEXTURE_ADDRESS_CLAMP);
+        SDL_RenderGeometry(renderer, menu_blur[4], v, 16, idx, n);
+        SDL_SetRenderTextureAddressMode(renderer, SDL_TEXTURE_ADDRESS_AUTO, SDL_TEXTURE_ADDRESS_AUTO);
+        SDL_RenderTexture(renderer, texture, &src, &panel);
+        return true;
+    }
     // Cover the whole window at the panel's aspect (4:3), centred: uniform scale, the overflow cut.
     double cover = SDL_max(ww / gw, wh / gh);
     double cw = gw * cover, ch = gh * cover;
@@ -2244,11 +2493,8 @@ bool fill_menu_bands(float density)
     SDL_RenderTexture(renderer, menu_blur[3], nullptr, &back);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
-    SDL_FRect whole = {0, 0, (float)(ww * density), (float)(wh * density)};
     SDL_RenderFillRect(renderer, &whole);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-    SDL_FRect src = {(float)gx0, (float)gy0, (float)gw, (float)gh};
-    SDL_FRect panel = {(float)(wx0 * density), (float)(wy0 * density), (float)(gw * scale * density), (float)(gh * scale * density)};
     SDL_RenderTexture(renderer, texture, &src, &panel);
     return true;
 }
@@ -2342,6 +2588,7 @@ void present_now(const void *pixels, int width, int height, int pitch)
     if (presents_frozen) return;
     last_present_ms = SDL_GetTicks();
     if (!texture || tex_w != width || tex_h != height) {
+        battle_ok = false;
         if (texture) SDL_DestroyTexture(texture);
         // The game's resolution (its DirectDraw display mode): the window
         // takes that size (in points; fullscreen keeps the display) and the
@@ -2381,6 +2628,10 @@ void present_now(const void *pixels, int width, int height, int pitch)
         int box_w = 0, box_h = 0;
         int menu_now = (menu_like() ? 1 : 0) | (ra2port_menu_shown() ? 2 : 0);
         if (dialog_box_shown(&box_w, &box_h)) menu_now |= 4 | box_w << 3 | box_h << 15;
+        // The battlefield behind the in-play dialogs (Menu fill): a menu opening in play, before this picture replaces
+        // the last game frame in the texture.
+        if (!ra2_enh_game_in_play()) battle_ok = false;
+        else if (menu_fill_on && (menu_now & 2) && menu_state >= 0 && !(menu_state & 2)) snapshot_battlefield();
         if (menu_now != menu_state) {
             menu_state = menu_now;
             layout_dirty = true;
@@ -3342,7 +3593,12 @@ void ra2_host_set_menu_fill(int mode)
 void ra2_host_set_fullscreen(bool on) { set_fullscreen(on); }
 bool ra2_host_is_fullscreen() { return is_fullscreen(); }
 // A touch host (iOS): fullscreen is decided by the display (the Fullscreen row shows Automatic).
-bool ra2_host_touch() { return touch_ui || SDL_HasScreenKeyboardSupport(); }
+// Not a Linux desktop whose touch screen turned the touch controls on (touch_auto, lane L13): the
+// mouse and keyboard are still there, and the page keeps their rows and words.
+bool ra2_host_touch() { return (touch_ui && !touch_auto) || SDL_HasScreenKeyboardSupport(); }
+// The touch controls are on (a touch host, or a Linux desktop's touch screen turned them on): the page's touch
+// settings rows (One-shot orders, Long press time) are shown.
+bool ra2_host_touch_controls() { return touch_ui || SDL_HasScreenKeyboardSupport(); }
 // Enhancements > Long press time (enhancements.cpp apply): the touch gestures' hold (touch.cpp).
 void ra2_host_set_touch_hold(int ms) { touch::set_hold_ms(ms); }
 // Enhancements > One-shot orders (enhancements.cpp apply): Fire, Move and A-Move off after one touch
@@ -3365,7 +3621,8 @@ void ra2_install_sdl_host()
     // after the mouse's click (user report: the pencil clicked by itself).
     SDL_SetHint(SDL_HINT_PEN_TOUCH_EVENTS, "0");
     touch_ui = SDL_HasScreenKeyboardSupport();
-    if (const char *v = getenv("RA2_NATIVE_TOUCH_UI")) touch_ui = *v == '1';
+    if (const char *v = getenv("RA2_NATIVE_TOUCH_UI")) touch_ui = *v == '1', touch_at_first_touch = false;
+    if (touch_ui) touch_at_first_touch = false;
     if (const char *v = getenv("RA2_NATIVE_CHECKPOINT_SECONDS")) {
         checkpoint_period_ms = (Uint64)atoi(v) * 1000u;
         checkpoints = true;

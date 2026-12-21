@@ -296,7 +296,12 @@ if(ra2_yr_linux)
   # an engine (yr/combined.cmake: Red Alert 2's with the rebuild's list). zlib: the host's mod import
   # (platform/sdl/mod_import.cpp).
   function(ra2_yr_linux_link target alias_list)
-    target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "-Wl,@${alias_list}")
+    # --no-dependent-libraries: ra2-decomp 3b739e32's data.cpp and dsurface.cpp carry #pragma comment(lib, "dxguid.lib"),
+    # which ELF lld would otherwise look for (the IIDs are defined in yr/data/globals.tsv).
+    # --wrap=sqrtf: the units' sqrtf call (clang -frounding-math keeps it a call) binds to glibc's original
+    # sqrtf@GLIBC_2.2.5 (port/src/os_linux.cpp, __wrap_sqrtf), not the GLIBC_2.43 version (cmake/linux.cmake).
+    target_link_options(${target} PRIVATE -fuse-ld=lld "LINKER:--allow-multiple-definition" "LINKER:--no-dependent-libraries"
+                        "LINKER:--wrap=sqrtf" "-Wl,@${alias_list}")
     set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${alias_list}")
     target_link_libraries(${target} PRIVATE z ${CMAKE_DL_LIBS})
   endfunction()
@@ -703,9 +708,10 @@ if(NOT WIN32)
     # computes into 0x0089DE70 at startup) where the e6d7bf2b pin read that global unset (0), so all nine recordings part
     # from the simulation (all04 at frame 12,052: a dog's leap explodes a frame later; sov07 lost at tick 23,465 on both
     # this pin and the old pin with only that value set to 104) and wait for re-recording; each comes back once it wins.
-    if(yr_won_name MATCHES "^(all01|all03|all04|all05|sov01|sov02|sov03|sov06|sov07)$")
-      set_tests_properties(yr-native-campaign-won-${yr_won_name} PROPERTIES DISABLED TRUE)
-    endif()
+    # Lane P115 re-recorded Allied 1 (won at 35,723), Allied 4 (67,185), Allied 5 (155,058) and Soviet 2 (10,482); the
+    # rest not won in its box (docs/yr-port-notes.md, lane P115) and stay disabled.
+    # Lane P116 re-recorded Allied 3 (won at 17,806), Soviet 1 (69,551), Soviet 3 (39,414), Soviet 6 (67,951) and
+    # Soviet 7 (173,986); all nine run.
   endforeach()
   # ctest yr-native-campaign-crash-all05 (lane P55, a survive replay of lane P52's Allied 5 crash: the sold tank bunker's
   # tank) retired by lane P95: on the e6d7bf2b pin the recording parts at frame 640 and never reaches Yuri's bunker sale,

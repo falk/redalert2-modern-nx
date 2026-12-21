@@ -32,6 +32,13 @@ if(ra2_yr_linux)
   set(ra2_engine_link_options "LINKER:--version-script=${CMAKE_CURRENT_BINARY_DIR}/engine_exports.map" "LINKER:--no-undefined")
   set_property(TARGET ra2_port rb_units_objs rb_data_objs rb_glue_objs yr_units_objs yr_data_obj
                PROPERTY POSITION_INDEPENDENT_CODE ON)
+  # The release tarball carries libSDL3.so.0 beside ra2yr-native, ra2-engine.so and yr-engine.so: the binaries find
+  # it through RUNPATH $ORIGIN (make_release_linux.sh checks that $ORIGIN is the only run path; SKIP_BUILD_RPATH keeps
+  # CMake from adding a build folder's path). A source build's libSDL3 in /usr/lib needs no other path.
+  function(ra2_linux_origin_runpath target)
+    set_target_properties(${target} PROPERTIES SKIP_BUILD_RPATH TRUE)
+    target_link_options(${target} PRIVATE "LINKER:--enable-new-dtags" "LINKER:-rpath,$ORIGIN")
+  endfunction()
 endif()
 
 # The thin host's launcher (lane P106, issue #9): the screen before either game, in each thin host
@@ -165,6 +172,7 @@ target_compile_definitions(ra2-engine PRIVATE RA2_NATIVE_GAME=1)
 if(ra2_yr_linux)
   target_link_options(ra2-engine PRIVATE ${ra2_engine_link_options})
   ra2_yr_linux_link(ra2-engine "${ra2_engine_ra2_alias_list}")   # yr/yr.cmake: lld, select-any, the --defsym aliases
+  ra2_linux_origin_runpath(ra2-engine)
 else()
 target_link_options(ra2-engine PRIVATE ${ra2_engine_link_options} "LINKER:-alias_list,${ra2_engine_ra2_alias_list}")
 set_property(TARGET ra2-engine APPEND PROPERTY LINK_DEPENDS "${ra2_engine_ra2_alias_list}")
@@ -180,6 +188,7 @@ target_compile_definitions(yr-engine PRIVATE RA2_NATIVE_GAME=1 RA2_NATIVE_YR=1)
 if(ra2_yr_linux)
   target_link_options(yr-engine PRIVATE ${ra2_engine_link_options})
   ra2_yr_linux_link(yr-engine "${RA2_NATIVE_YR_GEN}/alias_list.txt")
+  ra2_linux_origin_runpath(yr-engine)
 else()
 target_link_options(yr-engine PRIVATE ${ra2_engine_link_options} "LINKER:-alias_list,${RA2_NATIVE_YR_GEN}/alias_list.txt")
 set_property(TARGET yr-engine APPEND PROPERTY LINK_DEPENDS "${RA2_NATIVE_YR_GEN}/alias_list.txt")
@@ -193,6 +202,7 @@ target_link_libraries(ra2yr-native PRIVATE SDL3::SDL3)
 ra2_thin_host_launcher(ra2yr-native)
 if(ra2_yr_linux)
   target_link_libraries(ra2yr-native PRIVATE ${CMAKE_DL_LIBS})   # dlopen, dlinfo (libc itself since glibc 2.34)
+  ra2_linux_origin_runpath(ra2yr-native)
 endif()
 add_dependencies(ra2yr-native ra2-engine yr-engine)
 
