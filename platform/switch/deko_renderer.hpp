@@ -23,6 +23,7 @@ public:
     struct OverlayState {
         bool menu = false;
         ProductionWheel wheel;
+        int target_x = -1, target_y = -1; // Assisted ZL target in screen pixels
         MapView map;
         float rcas_sharpness = 0.0f; // > 0 enables RCAS
         int effects = 0;   // deband, glow, vibrance, sharp scaling, CRT strength

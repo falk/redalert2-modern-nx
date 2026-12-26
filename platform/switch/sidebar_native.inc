@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Included by both games alongside their native sidebar geometry helpers.
+#include "commands.hpp"
+
 static int sw_visible_icons()
 {
 #ifdef SWITCH_YR_SIDEBAR
@@ -103,11 +105,14 @@ extern "C" int ra2_switch_query_hud(int *bldg_pct, int *bldg_ready, int *unit_pc
     if (unit_ready)
         *unit_ready = ur;
     if (placing) {
-        *placing = Map.PendingObject != NULL || Map.IsTargettingMode != SUPER_NONE || Map.IsSellMode ||
-                   Map.IsRepairMode;
+        using namespace ra2switch;
+        *placing = Map.IsSellMode ? TargetSell
+                   : Map.IsRepairMode ? TargetRepair
+                   : Map.IsTargettingMode != SUPER_NONE ? TargetSuperweapon
+                   : Map.PendingObject ? TargetPlacement : TargetNone;
 #ifdef SWITCH_YR_SIDEBAR
         if (Map.PendingObjectPtr != NULL)
-            *placing = 1;
+            *placing = TargetPlacement;
 #endif
     }
     if (sel_count)
@@ -116,7 +121,6 @@ extern "C" int ra2_switch_query_hud(int *bldg_pct, int *bldg_ready, int *unit_pc
 }
 
 #include "construction.hpp"
-#include "commands.hpp"
 #include "session.h"
 #include "unit.h"
 #include "unittype.h"
@@ -124,8 +128,6 @@ extern "C" int ra2_switch_query_hud(int *bldg_pct, int *bldg_ready, int *unit_pc
 #include "_rules.h"
 #include "rules.h"
 bool __fastcall Planning_Active(void);
-extern Coord DAT_00B0FE10;
-extern Coord DAT_00B0FE38;
 #else
 #include "planmgr.h"
 #endif
@@ -189,7 +191,8 @@ static bool sw_on_screen(TechnoClass *unit)
 {
     Point2D pixel;
     return TacticalMap->Coord_To_Pixel(unit->Center_Coord(), pixel) && pixel.X >= 0 && pixel.Y >= 0 &&
-           pixel.X < TacticalRect.Width && pixel.Y < TacticalRect.Height;
+           pixel.X < TacticalRect.Width && pixel.Y < TacticalRect.Height &&
+           ra2_switch_map_pixel_visible(pixel.X + TacticalRect.X, pixel.Y + TacticalRect.Y);
 }
 
 extern "C" int ra2_switch_select_army(int all_map)
@@ -219,8 +222,8 @@ extern "C" int ra2_switch_select_army(int all_map)
     return started ? CurrentObject.Count() : 0;
 }
 
-// Query only while the command wheel is visible. Never alter the selection
-// to test a command, especially Screen and Army, which deselect before acting.
+// Check availability without changing the selection. Recheck on confirmation
+// since a unit can disappear while choosing a command or aiming a shot.
 extern "C" void ra2_switch_commands(ra2switch::Commands *out)
 {
     using namespace ra2switch;
@@ -230,27 +233,9 @@ extern "C" void ra2_switch_commands(ra2switch::Commands *out)
     bool *enabled = out->enabled;
     enabled[Slow] = Session.Type == GAME_NORMAL || Session.Type == GAME_SKIRMISH;
     enabled[Repair] = enabled[Sell] = PlayerPtr->CurBuildings > 0 && !Map.PendingObject;
-    enabled[Base] = PlayerPtr->CurBuildings > 0;
-#ifdef SWITCH_YR_SIDEBAR
-    if (!enabled[Base]) {
-        Coord base = PlayerPtr->Get_Base_Coord();
-        enabled[Base] = !(base == DAT_00B0FE10) && !(base == DAT_00B0FE38);
-    }
-#endif
-    for (int i = 0; i < Technos.Count() && !(enabled[Screen] && enabled[Base]); ++i) {
+    for (int i = 0; i < Technos.Count() && !enabled[Screen]; ++i) {
         TechnoClass *unit = Technos[i];
-        if (!enabled[Base] && unit && unit->IsActive && !unit->IsInLimbo && unit->House == PlayerPtr &&
-            unit->Fetch_RTTI() == RTTI_UNIT) {
-            UnitClass *vehicle = (UnitClass *)unit;
-#ifdef SWITCH_YR_SIDEBAR
-            for (int k = 0; k < Rule->BaseUnit.Count(); ++k)
-                if (Rule->BaseUnit[k] == vehicle->Class)
-                    enabled[Base] = true;
-#else
-            enabled[Base] = vehicle->Class && vehicle->Class->DeploysInto != NULL;
-#endif
-        }
-        if (!enabled[Screen] && sw_player_combatant(unit)) {
+        if (sw_player_combatant(unit)) {
             enabled[Army] = true;
             enabled[Screen] = sw_on_screen(unit);
         }
@@ -263,7 +248,9 @@ extern "C" void ra2_switch_commands(ra2switch::Commands *out)
             continue;
         bool mobile = object->Can_Player_Move();
         enabled[Scatter] |= mobile;
-        bool guard = mobile && object->Can_Player_Fire();
+        bool armed = object->Can_Player_Fire();
+        enabled[ForceFire] |= armed;
+        bool guard = mobile && armed;
 #ifdef SWITCH_YR_SIDEBAR
         guard = guard && object->RTTI != RTTI_BUILDING;
         if (object->RTTI == RTTI_UNIT) {
@@ -272,7 +259,7 @@ extern "C" void ra2_switch_commands(ra2switch::Commands *out)
         }
 #endif
         enabled[Guard] |= guard;
-        if (enabled[Guard] && enabled[Scatter])
+        if (enabled[Guard] && enabled[Scatter] && enabled[ForceFire])
             break;
     }
 #ifdef SWITCH_YR_SIDEBAR
@@ -422,4 +409,60 @@ extern "C" bool ra2_switch_place_ready(int tab)
         return false;
     BuildingClass *builder = pending->Who_Can_Build_Me(false, false);
     return builder && PlayerPtr->Manual_Place(builder, (BuildingClass *)pending);
+}
+
+static int sw_nearest_selectable(int cx, int cy, int radius_px, bool enemies_only, int *ox, int *oy)
+{
+    if (!TacticalMap || !PlayerPtr || !Scen || IgnoreInput || radius_px <= 0 ||
+        cx < TacticalRect.X || cy < TacticalRect.Y ||
+        cx >= TacticalRect.X + TacticalRect.Width || cy >= TacticalRect.Y + TacticalRect.Height)
+        return 0;
+    int best_d2 = radius_px * radius_px;
+    Point2D best(0, 0);
+    bool found = false;
+    for (int k = 0; k < TacticalMap->SelectableCount; ++k) {
+        Point2D p = Tactical::SelectableObjects[k].Position - Point2D(TacticalMap->TacPixelX, TacticalMap->TacPixelY);
+        if (p.X < 0 || p.Y < 0 || p.X >= TacticalRect.Width || p.Y >= TacticalRect.Height)
+            continue;
+        int dx = p.X + TacticalRect.X - cx, dy = p.Y + TacticalRect.Y - cy;
+        int d2 = dx * dx + dy * dy;
+        if (d2 >= best_d2 || !ra2_switch_map_pixel_visible(p.X + TacticalRect.X, p.Y + TacticalRect.Y))
+            continue;
+        ObjectClass *o = Tactical::SelectableObjects[k].Object;
+        if (!o || !o->IsActive || o->IsInLimbo || !o->Is_Techno())
+            continue;
+        if (enemies_only) {
+            HouseClass *house = o->Owner_HouseClass();
+            if (!house || house->Is_Player_Control() || PlayerPtr->Is_Ally(house) || o->IsDisguisedAs(PlayerPtr))
+                continue;
+        }
+        // A hidden or overlapping object must not displace a visible target.
+        // Use the same fog, cloak and hit tests as an actual map click.
+        Cell cell;
+        Coord coord;
+        ObjectClass *hit = nullptr;
+        bool fog, shadow;
+        if (!Map.Resolve_Point(p, cell, coord, hit, fog, shadow) || hit != o)
+            continue;
+        best_d2 = d2;
+        best = p;
+        found = true;
+    }
+    if (!found)
+        return 0;
+    if (ox)
+        *ox = best.X + TacticalRect.X;
+    if (oy)
+        *oy = best.Y + TacticalRect.Y;
+    return 1;
+}
+
+extern "C" int ra2_switch_nearest_object(int cx, int cy, int radius_px, int *ox, int *oy)
+{
+    return sw_nearest_selectable(cx, cy, radius_px, false, ox, oy);
+}
+
+extern "C" int ra2_switch_nearest_enemy(int cx, int cy, int radius_px, int *ox, int *oy)
+{
+    return sw_nearest_selectable(cx, cy, radius_px, true, ox, oy);
 }

@@ -10,7 +10,7 @@ layout(std140, binding = 0) uniform PresentUBO {
     vec4 cursor_info; // (cx, cy, rx, ry) in UV space; rx <= 0 hides overlay cursor
     vec4 filter_info; // (rcas_sharpness, inv_tex_w, inv_tex_h, effect bits and CRT strength)
     vec4 hud_info;    // (bldg_frac [-1=idle, 0..1, 2=READY], unit_frac [-1=idle, 0..1, 2=READY], slowmo, time_s)
-    vec4 ui_info; // menu, wheel center, radius or negative status height
+    vec4 ui_info; // menu, wheel center or assisted target, radius or negative status height
     vec4 map_full;
     vec4 map_shown;
 };
@@ -182,7 +182,8 @@ void main() {
     vec2 tc = in_uv / inv_size;
     vec2 footprint = clamp(fwidth(tc), vec2(0.0001), vec2(1.0));
     vec3 rgb;
-    if (hud_pixel(tc, rgb)) {
+    bool hud = hud_pixel(tc, rgb);
+    if (hud) {
         // Screen-space labels are never sharpened or tinted.
     } else if (!on_map(tc, 1.0 / inv_size)) {
         vec2 ui_width = mix(footprint * 0.30, footprint, step(vec2(0.999), footprint));
@@ -222,10 +223,10 @@ void main() {
         }
     }
 
-    // Dual-pane C&C production progress strip at top-left (Left bar = L Buildings, Right bar = R Units)
+    // Building and unit production progress at the top left.
     if (in_uv.y >= 0.008 && in_uv.y <= 0.023) {
         float pulse = 0.65 + 0.35 * sin(hud_info.w * 8.0);
-        // Left bar: Buildings (L) [x: 0.012 .. 0.148]
+        // Left bar: Buildings
         if (hud_info.x >= -0.5 && in_uv.x >= 0.012 && in_uv.x <= 0.148) {
             float t = (in_uv.x - 0.012) / (0.148 - 0.012);
             bool bdr = (in_uv.y < 0.010 || in_uv.y > 0.021 || in_uv.x < 0.014 || in_uv.x > 0.146);
@@ -240,7 +241,7 @@ void main() {
                 c.rgb = mix(c.rgb, vec3(0.06, 0.08, 0.10), 0.72);
             }
         }
-        // Right bar: Units (R) [x: 0.158 .. 0.294]
+        // Right bar: Units
         if (hud_info.y >= -0.5 && in_uv.x >= 0.158 && in_uv.x <= 0.294) {
             float t = (in_uv.x - 0.158) / (0.294 - 0.158);
             bool bdr = (in_uv.y < 0.010 || in_uv.y > 0.021 || in_uv.x < 0.160 || in_uv.x > 0.292);
@@ -256,6 +257,16 @@ void main() {
     }
 
     if (cursor_info.z > 0.0) {
+        // Bracket the enemy ZL will attack, leaving the precise pointer in
+        // place. Use screen pixels even when the map itself is zoomed.
+        if (ui_info.w <= 0.0 && ui_info.y >= 0.0 && !hud && on_map(in_uv / inv_size, 1.0 / inv_size)) {
+            vec2 delta = abs(floor(in_uv / inv_size) - ui_info.yz);
+            float outer = max(delta.x, delta.y);
+            float inner = min(delta.x, delta.y);
+            if (outer >= 12.0 && outer <= 15.0 && inner >= 6.0)
+                c.rgb = outer >= 13.0 && outer <= 14.0 && inner >= 7.0
+                        ? vec3(1.0, 0.38, 0.22) : vec3(0.13, 0.04, 0.02);
+        }
         vec2 d = (in_uv - cursor_info.xy) / cursor_info.zw;
         float ax = abs(d.x);
         float ay = abs(d.y);

@@ -6,7 +6,7 @@ This Switch port is a fork of [meastes/redalert2-modern](https://github.com/meas
 
 You’ll need a homebrew-enabled Switch and your own [PC game files](docs/PLAYING.md#1-get-a-supported-copy-of-the-game).
 
-[Controls](docs/switch-controls.md) · [Graphics](docs/switch-controls.md#graphics) · [Build without Docker](docs/development.md#switch-with-a-local-toolchain)
+[Controls](docs/switch-controls.md) · [Graphics](docs/switch-controls.md#graphics) · [Switch Lite performance](#switch-lite-performance) · [Build without Docker](docs/development.md#switch-with-a-local-toolchain)
 
 ## Build with Docker
 
@@ -37,10 +37,18 @@ For optional 2× artwork, [generate a Waifu2x pack](docs/switch-controls.md#gene
 
 ## First skirmish
 
-- Pan with the **left stick** and aim with the **right stick**.
-- Select your construction vehicle with **ZR**, then press **X** to deploy.
-- Hold **L** for structures, **R** for units or **Minus** for commands. Confirm with **ZR** or **A** before releasing.
-- Press **A** on the battlefield to select all combat units. Aim and tap **ZL** to move or attack.
+In menus, move the pointer with either stick and click with **A** or **ZR**. On the battlefield, pan with the **left stick** and aim with the **right stick**. To reach the sidebar, center the right stick and press it twice (**R3**) to switch to a free cursor.
+
+1. **Deploy.** Aim at your construction vehicle, select it with **ZR** or **A**, then press **X**.
+2. **Build.** Hold **R**, point at the power plant with either stick and tap **ZR** or **A**. Release **R**. When the plant is ready, press **Y**, aim at a green site and confirm with **ZR** or **A**.
+3. **Train units.** Build a refinery and a barracks. Hold **R** and tap **L** until you reach Infantry. Highlight a soldier, tap **ZR** for one or **X** for five, then release **R**.
+4. **Select and command.** Hold **L** and tap **A** once for combat units in view or twice within 0.35 seconds for the whole army. Release **L**, aim and tap **ZL** to move or attack. For attack-move, hold **L** while tapping **ZL**.
+
+Hold **Minus** for Force Fire, Repair, Sell and other commands. See the [controller guide](docs/switch-controls.md#battlefield) for targeting, groups, queues and zoom.
+
+## Switch Lite performance
+
+In a [heavy combat test](docs/switch-controls.md#switch-lite-heavy-combat) at 720p with Enhanced graphics, Red Alert 2 averaged **34.4–34.7 FPS** and Yuri’s Revenge averaged **35.3–35.5 FPS** across 1× and 2× zoom. Both briefly dipped below 30 FPS. The largest hitches followed orders to groups of 82–128 units.
 
 ---
 

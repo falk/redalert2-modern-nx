@@ -2,68 +2,88 @@
 
 [Install on Switch](../README.md#install-on-switch) · [Battlefield](#battlefield) · [Production](#production) · [Graphics](#graphics) · [HD artwork](#hd-artwork)
 
-Use a controller to play. On the battlefield, aim with the right stick, pan with the left stick, select with ZR and give orders with ZL. Press A to select all combat units. In menus, either stick moves the pointer and ZR or A clicks.
+Pan with the **left stick** and aim with the **right stick**. Keep both thumbs on the sticks by using **ZR** to select and **ZL** to give orders. Use **X** to deploy units and **Y** to place buildings. In menus, either stick moves the pointer and **A** or **ZR** clicks.
 
-L3 and R3 mean pressing the left and right sticks respectively. Both sticks use a circular 16% dead zone. Tilt a little for small adjustments or push to the rim for full speed in any direction. In menus, the stick tilted farther controls the pointer.
+**L3** and **R3** mean pressing the left and right sticks. Double-click **R3** with the stick centered to switch between the center reticle and a free cursor. The free cursor can reach the sidebar and command bar.
 
 ## First skirmish
 
-1. Aim at the construction vehicle, tap ZR and tap X to deploy.
-2. Hold L and tap ZR to enter **Base**. Keep L held, point at the power plant and tap ZR to order it. Release L.
-3. When **Y PLACE STRUCTURE** appears, tap Y. Move to a green site and tap ZR. A blocked site stays in placement mode.
-4. Start a refinery. Open Base again and choose a barracks. Place the refinery with Y and ZR. The barracks starts automatically.
-5. After placing the barracks, hold R and tap A to enter **Infantry**. Highlight a soldier and press X to train five. Release R.
-6. Hold ZR while sweeping the right stick across the squad. Release ZR, aim at a target, then tap ZL.
+1. Aim at your construction vehicle, tap **ZR** to select it and press **X** to deploy. If the site is blocked, move the vehicle to open ground with **ZL** and try again.
+2. Hold **R** to open **Base**. Point at the power plant and tap **ZR** to order it, then release **R**.
+3. When **Y PLACE STRUCTURE** appears, tap **Y**. Aim at a green site and tap **ZR**. If the site is blocked, try another spot.
+4. Hold **R** and order a refinery. Keep holding **R**, select the barracks and tap **ZR** to queue it. Release **R**. Place the refinery with **Y** and **ZR**. The barracks starts automatically.
+5. After placing the barracks, hold **R** and tap **L** until **Infantry** appears. Highlight a soldier and press **X** to train five. Release **R**.
+6. Hold **L** and tap **A** to select combat units in view. Release **L**, aim at a destination or enemy and tap **ZL**. For attack-move, keep **L** held when you tap **ZL**.
 
 ## Battlefield
 
 | Action | Control |
 | --- | --- |
-| Select one unit or drag a selection box | Tap ZR or hold ZR and move the right stick |
-| Select visible units of one type | Double-tap ZR on a unit |
-| Select combat units across the whole map | Press A once |
-| Move, attack, enter or harvest | Aim and tap ZL |
-| Attack-move | Hold ZL for 0.3 seconds, aim, release to issue the order. B cancels while aiming |
-| Deselect or stop | Tap B to clear the selection or hold B for 0.3 seconds to stop |
-| Deploy or undeploy | X |
-| Pick up the most recently completed building | Y, even while units are selected |
-| Place a building or confirm a target | ZR or A |
-| Cancel placement or targeting | ZL or B. Canceling placement leaves the building ready |
-| Save, recall or center a control group | Hold a D-pad direction for 0.45 seconds to assign, tap to recall, double-tap to center |
-| Select combat units in view | Hold Minus, choose Screen and press ZR or A |
-| Find base, repair, sell, guard, scatter or toggle tactical slow motion | Hold Minus, choose a command and press ZR or A |
-| Fine aim or toggle center lock | Hold R3 for precision. Double-click R3 with the stick centered to switch aiming modes |
+| Select one unit | Tap A or ZR |
+| Select a group | Hold ZR or A and move the right stick. Push against a map edge to scroll |
+| Add to the selection | Hold L and click or drag with ZR. A unit or box already fully selected is removed |
+| Select visible units of one type | Double-tap A or ZR on a unit |
+| Select combat units | Hold L and tap A once for units in view or twice for the whole map |
+| Move, attack, enter or harvest | Aim and press ZL |
+| Attack-move | Hold L and press ZL or X |
+| Deselect or stop | Tap B to deselect. Hold B for 0.25 seconds or press L + B to stop |
+| Deploy or undeploy selected units | X, even when a building is ready |
+| Pick up the newest ready building | Y |
+| Jump to base | L + Y |
+| Confirm placement or a target | Tap A or ZR on the map. Releasing the button confirms |
+| Cancel placement or targeting | B or ZL, even while holding confirm. The building stays ready |
+| Save, recall or center a control group | Hold a D-pad direction for 0.35 seconds to assign, tap to recall, double-tap to center |
+| Force fire, repair, sell, guard, scatter or toggle tactical slow motion | Hold Minus, choose a command and press A or ZR |
+| Switch between center reticle and free cursor | Double-click R3 with the stick centered |
+| Aim without snapping | Hold R3. This also slows the free cursor |
 | Fast pan or jump to last alert | Hold L3 while panning or tap it while stationary |
 | Zoom in or out | L3 + X zooms in. L3 + Y zooms out |
 | Game menu | Plus |
 
-A uses the same combat-unit rules as **Army** on the command wheel. It works even with the pointer over the sidebar. Use ZR to click a sidebar icon. If there are no eligible units, your current selection stays intact.
+**Aiming.** The center reticle snaps to nearby visible targets and favors enemies when units are selected. Red brackets show which nearby enemy ZL will target in either cursor mode. To move past that enemy, hold R3 and press ZL on the ground. Snapping is off during placement and targeting.
+
+**Box selection.** If the right stick is already tilted when you press ZR or A with the center reticle, holding it steady keeps your starting point. Turn the stick or let it center and tilt again to drag.
+
+**Army selection.** L + A uses the **Screen** command. Tap A again within 0.35 seconds while holding L for **Army**. The shortcut works over the sidebar. If there are no eligible units, your current selection stays intact.
 
 D-pad groups run clockwise from Up (1), Right (2), Down (3) and Left (4). Empty slots leave the current selection intact.
+
+Both sticks have a circular 20% dead zone and reach full speed at 92% tilt. In menus, the stick tilted farther controls the pointer.
 
 ## Command wheel
 
 Hold Minus to open the wheel. Aim with either stick or step through commands with the D-pad. Confirm with ZR or A while holding Minus. Releasing Minus without confirming closes the wheel and issues no order.
 
-On both wheels, the right stick takes priority. If you were panning when you opened the wheel, releasing the right stick keeps your choice. Move the left stick to a different slice or center it and tilt again to take over.
+On both wheels, the right stick takes priority. A stick already tilted when you open a wheel or change tabs or pages won’t change your choice until you point at another slice or center it and tilt again. After closing the wheel, center any tilted stick to resume panning or aiming with it.
 
 Both wheels match your faction. The Allies use blue, the Soviets red, and Yuri purple. Amber side arrows mark the current choice. The center shows the available action and how to go back. Dim icons stay in their usual positions when unavailable.
 
-Clockwise from the top, the positions are always **Screen, Army, Base, Repair, Sell, Guard, Scatter, Slow**. Grey commands show **UNAVAILABLE** when highlighted. Confirming one leaves the wheel open and preserves your selection.
+Clockwise from the top, the positions are always **Screen, Army, Force Fire, Repair, Sell, Guard, Scatter, Slow**. Grey commands show **UNAVAILABLE** when highlighted. Confirming one leaves the wheel open and preserves your selection.
 
-Screen and Army need eligible units in view or on the map respectively. Repair and Sell need a building. Guard and Scatter light up when at least one selected unit can follow the order. Slow is available in campaign and skirmish. Use ZL on the map for contextual orders such as entering a transport or harvesting.
+- **Force Fire** lets selected combat units attack a spot on the map. Choose it, release Minus and aim without snapping. Tap ZR or A to issue one order. B or ZL cancels.
+- **Repair** and **Sell** need a building. Check the active command on the HUD before confirming the building with ZR or A. B or ZL cancels.
+- **Screen** and **Army** need eligible units in view or on the map respectively. **Guard** and **Scatter** light up when at least one selected unit can follow the order. **Slow** is available in campaign and skirmish.
 
 ## Production
 
-Hold L for structures and defenses or R for infantry and vehicles. Keep holding the button while choosing a category and an item. Releasing it closes the wheel without ordering the highlighted item.
+Hold **R** to reopen the last production tab you used. If it’s unavailable, the wheel opens the next available tab. The four bars above the tab name represent **Base**, **Defense**, **Infantry** and **Vehicles**. Boats and aircraft appear under Vehicles. If nothing is buildable yet, the wheel opens on the category overview.
 
-Boats and aircraft appear under Vehicles when available. Choose with either stick or D-pad left/right. Tap ZR or A to enter a category. Tap the opposite shoulder to switch production tabs. D-pad up/down changes pages of eight.
+| While holding R | Action |
+| --- | --- |
+| Either stick or D-pad left/right | Highlight an item or category |
+| L / Y | Open the next / previous available tab, starting from the highlighted category |
+| D-pad up/down | Change pages of eight items |
+| A or ZR | Open a category or order one item. Confirming a ready building starts placement |
+| X | Order five units in Infantry or Vehicles |
+| ZL | Remove, pause or cancel an order |
+| B | Show all categories. Press again to close |
+| R3 | Close the wheel |
 
-- ZR or A orders one item and closes the wheel. X orders five units. The map pointer stays where you opened the wheel.
-- B backs up one layer. Y closes the wheel.
+Keep holding **R** to queue multiple orders. Release it to close without ordering the highlighted item. The map pointer stays where you opened the wheel.
+
 - Base and Defense each hold up to 75 waiting orders. Use the wheel or the sidebar. The HUD shows totals and Q on an icon counts waiting copies. A completed building waits for placement. The next order starts when you place or cancel the current one.
-- ZL on an icon removes its newest waiting copy first. With no copies waiting, ZL pauses the active build and a second press cancels it. Confirm the held icon to resume.
-- On the battlefield, Y picks up the newest ready building. To choose another ready building, confirm its icon. The game clears the selection when entering building placement.
+- ZL on an icon removes its newest waiting copy first. With no copies waiting, ZL pauses an active build or cancels one that is paused or ready. Confirm the paused icon to resume.
+- Away from base? Press L + Y to jump home, release L and tap Y to pick up the newest ready building. To choose another ready building, confirm its icon. Starting placement clears your unit selection.
 - Waiting orders belong to the current session. Loading a save or starting a scenario clears them. The game handles in-progress construction through its normal saves. If a queued type becomes unavailable, the queue skips it when its turn arrives.
 
 ## Graphics
@@ -74,7 +94,7 @@ Under **Options → Enhancements**, choose **Original** for nearest-neighbor pix
 
 **Map zoom** sets 1×, 2× or 3× when you resume, start or load a game. **Zoom steps** controls L3 + X/Y during play. Integer switches between 1× and 2× by default. Choose 3× in Map zoom to include it in the shortcut range. Fine uses smaller 15% steps. The shortcuts zoom around the pointer and leave the saved value unchanged.
 
-Adjust individual effects if desired. OK saves to `switch-graphics.cfg` in the game's save directory. Cancel discards the edits. Hold L3 and press R3 to switch temporarily between the two presets. Presets leave zoom settings unchanged.
+Adjust individual effects if desired. OK saves to `switch-graphics.cfg` in the game's save directory. Cancel discards the edits. With both sticks centered, hold L3 and press R3 to switch temporarily between the two presets. Presets leave zoom settings unchanged.
 
 ## HD artwork
 
@@ -91,7 +111,7 @@ Both games can use the same optional 2× packs. Choose one to display at a time.
 2. Open **Options → Enhancements**. Choose **Enhanced**, set **Map zoom** to **2×** and select **Waifu2x** or **Yuri HD-2D** under **HD artwork**.
 3. Press **OK**. Each game saves its own choice. To disable a pack, select **Off**.
 
-At 3× the game scales the same 2× detail. Below 2× or with **Original** or **Custom**, the game uses the regular artwork. Changing an effect such as **Desktop CRT** switches the preset to **Custom**. At 2×, hold L3 and press R3 to compare Enhanced with Original.
+At 3× the game scales the same 2× detail. Below 2× or with **Original** or **Custom**, the game uses the regular artwork. Changing an effect such as **Desktop CRT** switches the preset to **Custom**. To compare Enhanced with Original at 2×, center both sticks, hold L3 and press R3.
 
 ### PC requirements
 
@@ -157,7 +177,7 @@ c++ -std=c++17 -O2 tests/switch_controls.cpp -o /tmp/switch-controls
 for ms in 1 4 8 16 17 33; do /tmp/switch-controls "$ms" || exit 1; done
 ```
 
-The simulator runs the Switch input handler, construction queues and wheel renderer with a simulated clock, controller, factories and match. It checks stick response at every degree, fine aim, wheel stability and handoff, thumb reach during combat, held inputs, pause transitions, queue ordering, placement, selection, orders, page navigation and pixel boundaries. It does not measure console latency or run the game AI.
+The simulator runs the Switch input handler, construction queues and wheel renderer with a simulated clock, controller, factories and match. It checks stick response at every degree, precise orders near enemies, taps while aiming, zoomed drag boundaries, wheel navigation, thumb reach during combat, held inputs, pause transitions, queue ordering, placement cancellation and pixel boundaries. It does not measure console latency or run the game AI.
 
 Run `python3 -B tests/switch_graphics.py` with ModernGL and EGL to check the display effects. To test the HD-2D importer with synthetic artwork, run `PYTHONPATH="../OpenCNC3D/tools/ra3d" python3 -B tests/switch_hd2d.py` with the [import dependencies](#importing-yuri-hd-2d-20).
 
@@ -168,6 +188,21 @@ Launch in full application mode for archive caching. The port keeps read-only co
 Normal-speed gameplay uses the display's refresh interval. Tactical slow motion retains the game timer. Performance measurements from nxlink or the diagnostic log are CPU submission intervals after presentation. Long intervals can interrupt pacing even when a one-second average rounds to 60 FPS. Test without taking screenshots during the measured interval.
 
 On Switch, RA2 loads construction art, reusable warhead effects and destruction animations for placed buildings when the scenario starts. The first shroud refresh scans the map. Subsequent refreshes revisit changed cells and their neighbours in the original order. Run the standalone comparison with `c++ -std=c++17 -O2 tests/switch_shroud.cpp -o /tmp/switch-shroud && /tmp/switch-shroud`.
+
+### Switch Lite heavy combat
+
+On 26 December 2026, a Switch Lite ran one complete test per game and zoom level in full application mode. These measurements predate the final input and targeting fixes. Both games used Enhanced graphics at 1280 × 720, with standard artwork at 1× and the Waifu2x pack at 2×.
+
+| Game | Zoom | Average FPS | Slowest 60 consecutive frames | 99th percentile frame time | Worst frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Red Alert 2 | 1× | 34.7 | 28.4 FPS | 40.9 ms | 71.7 ms |
+| Red Alert 2 | 2× | 34.4 | 28.2 FPS | 41.7 ms | 72.7 ms |
+| Yuri’s Revenge | 1× | 35.3 | 29.3 FPS | 38.7 ms | 77.8 ms |
+| Yuri’s Revenge | 2× | 35.5 | 29.5 FPS | 38.0 ms | 77.5 ms |
+
+A temporary test driver used the release engines and renderer on MP29U2 and XMP29U2. It added 72 units per side, then four waves of 36 per side. Red Alert 2 peaked at 238 live units and Yuri’s Revenge at 221. Within each game the counts of units, targets, projectiles and casualties matched across zoom levels at every sample.
+
+Each run measured 1,795 consecutive frame submissions during combat, including panning and opening the command wheel. The five slowest frames in every run followed the five group Hunt orders. The test measured CPU submission intervals. It did not measure display latency or controller response. The bundled RA2 test below uses a different battle.
 
 ### RA2 combat performance test
 

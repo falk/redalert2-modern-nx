@@ -7,7 +7,7 @@ layout(std140, binding = 0) uniform PresentUBO {
     vec4 cursor_info; // (cx, cy, radius_x, radius_y) in UV [0, 1], radius_x <= 0 disables overlay
     vec4 filter_info; // (rcas_sharpness, inv_tex_w, inv_tex_h, enhance_flags)
     vec4 hud_info;    // (bldg_frac [-1=idle, 0..1, 2=READY], unit_frac [-1=idle, 0..1, 2=READY], slowmo, time_s)
-    vec4 ui_info; // menu, wheel center, radius or negative status height
+    vec4 ui_info; // menu, wheel center or assisted target, radius or negative status height
     vec4 map_full;
     vec4 map_shown;
 };

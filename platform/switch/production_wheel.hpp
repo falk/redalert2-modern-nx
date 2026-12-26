@@ -17,7 +17,7 @@ struct ProductionWheel {
     int queued[8]{}, waiting[2]{}, latest = -1;
     const char *prompt = nullptr;
     const char *release_hint = nullptr;
-    bool building = false, busy = false, ready = false, held = false, full = false;
+    bool building = false, busy = false, ready = false, held = false, full = false, can_hold = false;
     struct Icon {
         int x = 0, y = 0;
     } icons[8];
@@ -320,8 +320,8 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
     const char *names[] = {"BASE", "DEFENSE", "INFANTRY", "VEHICLES"};
     const bool root = w.layer == Wheel::Categories;
     const bool command = w.layer == Wheel::Commands;
-    static constexpr const char *actions[] = {"SCREEN", "ARMY", "BASE", "REPAIR", "SELL", "GUARD", "SCATTER", "SLOW"};
-    static constexpr const char *help[] = {"ON SCREEN", "COMBAT UNITS", "FIND BASE", "REPAIR MODE",
+    static constexpr const char *actions[] = {"SCREEN", "ARMY", "FORCE", "REPAIR", "SELL", "GUARD", "SCATTER", "SLOW"};
+    static constexpr const char *help[] = {"ON SCREEN", "COMBAT UNITS", "AIM ON MAP", "REPAIR MODE",
                                            "SELL MODE", "GUARD AREA", "SCATTER", "SLOW MOTION"};
     int count = w.size();
     if (!count)
@@ -357,11 +357,15 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
         bool enabled = command ? w.commands.enabled[i] : !root || w.available[i];
         bezel(c.x, c.y, Wheel::tile, active, enabled);
         if (command || root) {
-            symbol(c.x, c.y - 14, command ? commands[i] : categories[i], active, enabled);
+            const bool two_lines = command && i == ForceFire;
+            symbol(c.x, c.y - (two_lines ? 21 : 14), command ? commands[i] : categories[i], active, enabled);
             const char *label = command ? actions[i] : names[i];
-            text(c.x, c.y + 7, label, 14, !enabled ? muted : active ? pale : white, 73);
+            const auto color = !enabled ? muted : active ? pale : white;
+            text(c.x, c.y + (two_lines ? 0 : 7), label, 14, color, 73);
+            if (two_lines)
+                text(c.x, c.y + 16, "FIRE", 14, color, 73);
             if (active)
-                box(c.x - 12, c.y + 30, 25, 3, amber);
+                box(c.x - 12, c.y + (two_lines ? 34 : 30), 25, 3, amber);
             continue;
         }
 
@@ -385,8 +389,15 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
         }
     }
     // At the top level, show which button to release. Inside a tab,
-    // keep the back action visible so browsing needs no second press.
+    // show the 4-column indicator (Base, Defense, Infantry, Vehicles).
     bezel(x, y, 85, false);
+    if (w.layer == Wheel::Items) {
+        for (int t = 0; t < 4; ++t) {
+            int px = x - 38 + t * 20;
+            uint16_t pill = t == w.tab ? amber : w.available[t] ? colors.accent : rgb(0x243444);
+            box(px, y - 61, 16, 4, pill);
+        }
+    }
     text(x, y - 51, command ? "COMMANDS" : root ? "PRODUCTION" : names[w.tab], 14, colors.accent, 91);
     box(x - 53, y - 30, 107, 1, colors.divider);
     auto key = [&](int cy, const char *button, const char *label, uint16_t color) {
@@ -412,25 +423,34 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
                                        : "BUILD";
         key(y - 19, "ZR", action, pale);
     }
-    if (w.release_hint && w.layer != Wheel::Items)
-        text(x, y + 7, w.release_hint, 14, white, 118);
-    else
-        key(y + 7, "B", command || root ? "CLOSE" : "BACK", steel);
-
-    box(x - 53, y + 29, 107, 1, colors.separator);
     if (command || root) {
-        const char *hint = command ? help[w.slot] : w.tab == 3 ? "LAND SEA AIR" : "L/R TABS";
+        if (w.release_hint)
+            text(x, y + 7, w.release_hint, 14, white, 118);
+        else
+            key(y + 7, "B", "CLOSE", steel);
+        box(x - 53, y + 29, 107, 1, colors.separator);
+        const char *hint = command ? help[w.slot] : w.tab == 3 ? "LAND SEA AIR" : "L/Y TABS";
         text(x, y + 36, hint, 14, amber, 92);
     } else {
-        text(x, y + 33,
-             w.queued[w.slot] ? "ZL REMOVE ONE"
-             : w.building     ? "ZL HOLD/CANCEL"
-             : w.tab >= 2     ? "X +5 ZL CANCEL"
-                              : "Y EXIT",
-             10, white, 100);
-        char pages[40];
-        snprintf(pages, sizeof pages, "UP/DN %d/%d", w.page + 1, (w.total + 7) / 8);
-        text(x, y + 48, w.total > 8 ? pages : "A CONFIRM", 10, amber, 84);
+        // Keep category navigation visible even when the footer shows pages.
+        key(y + 3, "B", "ALL TABS", steel);
+        text(x, y + 23, "L NEXT Y PREV", 10, amber, 104);
+        box(x - 50, y + 35, 101, 1, colors.separator);
+        text(x, y + 38,
+             w.queued[w.slot]    ? "ZL REMOVE ONE"
+             : w.ready || w.held ? "ZL CANCEL"
+             : w.can_hold        ? "ZL HOLD"
+             : w.tab >= 2        ? "X+5 ZL CANCEL"
+             : w.full            ? ""
+                                 : "A CONFIRM",
+             10, white, 96);
+        if (w.total > 8) {
+            char pages[40];
+            snprintf(pages, sizeof pages, "UP/DN %d/%d", w.page + 1, (w.total + 7) / 8);
+            text(x, y + 51, pages, 10, amber, 84);
+        } else if (w.release_hint) {
+            text(x, y + 51, w.release_hint, 10, amber, 84);
+        }
     }
 }
 

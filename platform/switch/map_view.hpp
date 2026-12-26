@@ -8,7 +8,13 @@ namespace ra2switch
 // One transform for rendering and hit testing. The engine rounds its drawing
 // surface up to whole cells, but reports a smaller, fractional visible crop.
 struct MapView {
-    struct Rect { float x, y, w, h; };
+    struct Rect {
+        float x, y, w, h;
+        bool contains(float px, float py) const
+        {
+            return px >= x && py >= y && px < x + w && py < y + h;
+        }
+    };
     Rect full{}, shown{};
     void crop(double x, double y, double w, double h)
     {
@@ -26,7 +32,13 @@ struct MapView {
     }
     bool contains(int x, int y) const
     {
-        return x >= full.x && y >= full.y && x < full.x + full.w && y < full.y + full.h;
+        return full.contains(x, y);
+    }
+    // The engine renders extra cells around the zoomed image. A unit in
+    // this padding belongs to Army but must not be selected by Screen.
+    bool shows_game_pixel(int x, int y) const
+    {
+        return !shown.w || shown.contains(x + .5f, y + .5f);
     }
     float scale() const { return shown.w > 0 ? shown.w / full.w : 1.f; }
     void to_game(int &x, int &y) const

@@ -560,35 +560,5 @@ extern "C" int ra2_switch_cycle_base(void)
 	return 1;
 }
 
-extern "C" int ra2_switch_nearest_object(int cx, int cy, int radius_px, int * ox, int * oy)
-{
-	if (!TacticalMap) return 0;
-	int best_d2 = radius_px * radius_px;
-	int bx = 0, by = 0;
-	bool found = false;
-	for (int k = 0; k < TacticalMap->SelectableCount; ++k) {
-		ObjectClass * o = Tactical::SelectableObjects[k].Object;
-		if (!o || !o->IsActive) continue;
-		Point2D p = Tactical::SelectableObjects[k].Position - Point2D(TacticalMap->TacPixelX, TacticalMap->TacPixelY);
-		if (p.X < 0 || p.Y < 0 || p.X >= TacticalRect.Width || p.Y >= TacticalRect.Height) continue;
-		int sx = p.X + TacticalRect.X;
-		int sy = p.Y + TacticalRect.Y;
-		int dx = sx - cx, dy = sy - cy;
-		int d2 = dx * dx + dy * dy;
-		if (d2 < best_d2) {
-			best_d2 = d2;
-			bx = sx;
-			by = sy;
-			found = true;
-		}
-	}
-	if (found) {
-		if (ox) *ox = bx;
-		if (oy) *oy = by;
-		return 1;
-	}
-	return 0;
-}
-
 #include "../../platform/switch/sidebar_native.inc"
 #endif

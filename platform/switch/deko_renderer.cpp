@@ -398,9 +398,10 @@ void DekoRenderer::present(const void *pixels, int width, int height, int pitch,
     }
 
     ubo->ui_info[0] = overlay && overlay->menu ? 1.0f : 0.0f;
-    ubo->ui_info[1] = overlay ? overlay->wheel.x : 0;
-    ubo->ui_info[2] = overlay ? overlay->wheel.y : 0;
-    ubo->ui_info[3] = !hud_rows ? 0 : overlay->wheel.layer ? ProductionWheel::radius : -hud_rows;
+    const bool show_wheel = hud_rows && overlay->wheel.layer;
+    ubo->ui_info[1] = show_wheel ? overlay->wheel.x : overlay ? overlay->target_x : -1;
+    ubo->ui_info[2] = show_wheel ? overlay->wheel.y : overlay ? overlay->target_y : -1;
+    ubo->ui_info[3] = show_wheel ? ProductionWheel::radius : -hud_rows;
     ubo->map = overlay ? overlay->map : MapView{};
     if (overlay) {
         ubo->filter_info[0] = overlay->rcas_sharpness;

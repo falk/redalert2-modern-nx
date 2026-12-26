@@ -32,7 +32,8 @@ extern "C" __attribute__((weak)) int ra2_native_hide_game_cursor(void) { return 
 extern "C" void ra2_switch_deselect_all(void);
 extern "C" int ra2_switch_select_army(int);
 extern "C" __attribute__((weak)) int ra2_switch_cycle_base(void) { return 0; }
-extern "C" __attribute__((weak)) int ra2_switch_nearest_object(int, int, int, int *, int *) { return 0; }
+extern "C" int ra2_switch_nearest_object(int, int, int, int *, int *);
+extern "C" int ra2_switch_nearest_enemy(int, int, int, int *, int *);
 extern "C" int ra2_switch_query_hud(int *, int *, int *, int *, int *, int *);
 extern "C" void ra2_switch_set_slowmo(int);
 
@@ -300,6 +301,10 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
         ra2_switch_query_hud(&g_hud_bldg_pct, &g_hud_bldg_ready,
                              &g_hud_unit_pct, &g_hud_unit_ready,
                              &g_hud_placing, &g_hud_sel_count);
+        if (force_fire_target && (g_hud_placing || !g_hud_sel_count)) {
+            force_fire_target = false;
+            placement_pressed = false;
+        }
     }
 
     float cu = (g_game_w > 0) ? (g_cursor_x / (float)g_game_w) : -1.0f;
@@ -309,21 +314,24 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
     if (battlefield) {
         if (map_view.valid(width, height))
             overlay.map = map_view;
-        if (!g_hud_placing && wheel.layer == Wheel::Commands)
+        if (!targeting() && wheel.layer == Wheel::Commands)
             ra2_switch_commands(&wheel.commands);
-        if (!g_hud_placing) {
+        if (!targeting()) {
             overlay.wheel = wheel;
             if (wheel.layer)
                 overlay.wheel.faction = ra2_switch_wheel_faction();
+            else {
+                int sx, sy;
+                if (assisted_target(sx, sy)) {
+                    overlay.target_x = sx;
+                    overlay.target_y = sy;
+                }
+            }
         }
         overlay.wheel.waiting[0] = construction.lines[0].size;
         overlay.wheel.waiting[1] = construction.lines[1].size;
         overlay.wheel.latest = construction.ready();
-        if (g_hud_placing) overlay.wheel.prompt = "ZR CONFIRM  ZL CANCEL";
-        else if (attack_aiming(armTicksToNs(t_now))) overlay.wheel.prompt = "RELEASE ZL ATTACK MOVE";
-        else if (armTicksToNs(t_now) < notice_until && notice) overlay.wheel.prompt = notice;
-        else if (overlay.wheel.latest >= 0)
-            overlay.wheel.prompt = overlay.wheel.latest ? "Y PLACE DEFENSE" : "Y PLACE STRUCTURE";
+        overlay.wheel.prompt = battlefield_prompt(armTicksToNs(t_now), overlay.wheel.latest);
     }
     overlay.rcas_sharpness = graphics.sharpness();
     overlay.effects = graphics.effects();
@@ -338,7 +346,7 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
         pixels = ra2switch::assets::compose(pixels, width, height, pitch, overlay.map);
     bool linear_flt = (graphics.current[0] != 0);
     uint64_t t_p0 = armGetSystemTick();
-    g_renderer.present(pixels, width, height, pitch, bits, cu, cv, g_show_cursor_overlay && !overlay.wheel.layer, linear_flt, &overlay);
+    g_renderer.present(pixels, width, height, pitch, bits, cu, cv, cursor_overlay_visible() && !overlay.wheel.layer, linear_flt, &overlay);
     uint64_t t_p1 = armGetSystemTick();
     double p_ms = (double)armTicksToNs(t_p1 - t_p0) * 1e-6;
     if (battlefield && g_logged_first_play && g_win_frames > 0) {
@@ -439,7 +447,7 @@ void pump_menu_frame()
         overlay.rcas_sharpness = graphics.sharpness();
         overlay.effects = graphics.effects();
         g_renderer.present(nullptr, g_game_w, g_game_h, 0, 0,
-            g_cursor_x / g_game_w, g_cursor_y / g_game_h, g_show_cursor_overlay,
+            g_cursor_x / g_game_w, g_cursor_y / g_game_h, cursor_overlay_visible(),
             graphics.current[0] != 0, &overlay);
     }
 }
@@ -601,6 +609,7 @@ int ra2_enh_sidebar_height(int screen_height)
 }
 
 double ra2_enh_map_zoom(void) { return graphics.zoom.factor(); }
+bool ra2_switch_map_pixel_visible(int x, int y) { return map_view.shows_game_pixel(x, y); }
 void ra2_enh_map_view(int, int, int, int, int x, int y, int w, int h)
 {
     map_view.full = {float(x), float(y), float(w), float(h)};
@@ -621,8 +630,10 @@ void ra2_enh_in_play(int on) {
         construction = {};
         notice = nullptr;
         g_hud_placing = g_hud_sel_count = 0;
-        last_tab[0] = 0;
-        last_tab[1] = 2;
+        force_fire_target = placement_pressed = placement_cancel = false;
+        selection_pending = false;
+        after_selection = {};
+        last_tab = 0;
         close_wheel();
     }
     g_in_play = (on != 0);
