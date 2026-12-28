@@ -45,8 +45,10 @@ s2+1000 click 720 304
 s3+2000 click 720 262
 """
 
+# ShortGame=no: with it on, the two superweapons on the lone enemy's base sometimes won the match at about frame 1,230,
+# before the last orders (frame 1250).
 SETTINGS = ('[Intro]\nPlay=no\n\n[Skirmish]\nGameMode=1\nScenIndex=0\nGameSpeed=1\nCredits=10000\nUnitCount=10\n'
-            'ShortGame=yes\nSuperWeaponsAllowed=yes\nBuildOffAlly=yes\nMCVRepacks=yes\nCratesAppear=yes\n'
+            'ShortGame=no\nSuperWeaponsAllowed=yes\nBuildOffAlly=yes\nMCVRepacks=yes\nCratesAppear=yes\n'
             + ''.join('Slot%02d=%d,-2,-2\n' % (i, 6 if i == 1 else 1) for i in range(1, 8)))
 
 ORDERS = ['60 spawn TELE', '61 spawn SREF', '62 spawn MGTK', '63 spawn HTNK enemy', '64 spawn HTNK enemy',
@@ -118,11 +120,11 @@ def main():
     # the first free cell in rings from the base, at some start positions 11 cells from the thief, who did not reach it
     # by 1250 (the flake of lanes N5/N6: 2 of 4 runs). 4 cells from the thief, the thief 9 east of that base still
     # never moved (its cell probably cut off), so the thief is 3,3 from the base and the truck 3 from it (`near CIV1`).
-    # Under load a 170 s run reached only about 1,240 frames (frame 1250 missed): 220 s now.
     truck_before, truck_after = owners(952, 'TRUCKA'), owners(1250, 'TRUCKA')
     thief_after = owners(1250, 'CIV1')
     if not re.search(r'^harness-order 1250 owner TRUCKA', text, re.M):
-        failures.append('the run ended before frame 1250 (a slow machine: --seconds)')
+        won = 'MPScoreScreen' in text
+        failures.append('the %s before frame 1250' % ('match was won or lost' if won else 'run ended'))
     print('standins hijack: enemy truck %s at frame 952, %s at frame 1250; thieves left %d'
           % (truck_before or 'none', truck_after or 'none', len([x for x in thief_after if not x[2]])))
     if not re.search(r'^harness-thief CIV1$', text, re.M) or not re.search(r'^harness-enter CIV1 ', text, re.M):

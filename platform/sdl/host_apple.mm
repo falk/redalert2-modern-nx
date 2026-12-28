@@ -176,6 +176,7 @@ bool post_system_keys(void *native_window, const char *text)
 }
 
 bool pick_import_folder(void *, void (*)(void *, const char *), void *) { return false; }
+bool pick_mod_source(void *, void (*)(void *, const char *), void *) { return false; }
 bool imports_game_files() { return false; }
 bool usable_rect(void *, Rect *) { return false; }
 void watch_audio_interruptions(void (*)(bool)) {}
@@ -771,7 +772,8 @@ double background_time_remaining()
     return t >= 1e6 ? -1 : (double)t;     // DBL_MAX while in the foreground
 }
 
-bool pick_import_folder(void *native_window, void (*done)(void *, const char *), void *user)
+namespace {
+bool present_picker(void *native_window, NSArray<UTType *> *types, void (*done)(void *, const char *), void *user)
 {
     UIWindow *window = (__bridge UIWindow *)native_window;
     UIViewController *parent = window.rootViewController;
@@ -780,7 +782,7 @@ bool pick_import_folder(void *native_window, void (*done)(void *, const char *),
     RA2ImportPicker *picker = [RA2ImportPicker new];
     picker.done = done;
     picker.user = user;
-    picker.controller = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder] asCopy:NO];
+    picker.controller = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:NO];
     picker.controller.delegate = picker;
     picker.controller.allowsMultipleSelection = NO;
     // SDL's view stays attached under the picker (Outpost 2's iOS host found the
@@ -789,6 +791,21 @@ bool pick_import_folder(void *native_window, void (*done)(void *, const char *),
     active_picker = picker;
     [parent presentViewController:picker.controller animated:YES completion:nil];
     return true;
+}
+}  // namespace
+
+bool pick_import_folder(void *native_window, void (*done)(void *, const char *), void *user)
+{
+    return present_picker(native_window, @[UTTypeFolder], done, user);
+}
+bool pick_mod_source(void *native_window, void (*done)(void *, const char *), void *user)
+{
+    NSMutableArray<UTType *> *types = [NSMutableArray arrayWithObjects:UTTypeFolder, UTTypeZIP, nil];
+    // .rar (mod_import.cpp, libarchive): RARLAB's type (declared in Info.plist) and the extension's, for a file the
+    // Files app typed otherwise.
+    if (UTType *rar = [UTType typeWithIdentifier:@"com.rarlab.rar-archive"]) [types addObject:rar];
+    if (UTType *rar = [UTType typeWithFilenameExtension:@"rar"]) [types addObject:rar];
+    return present_picker(native_window, types, done, user);
 }
 
 #endif

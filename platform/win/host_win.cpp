@@ -124,6 +124,7 @@ bool post_system_keys(void *, const char *) { return false; }
 
 bool imports_game_files() { return false; }
 bool pick_import_folder(void *, void (*)(void *, const char *), void *) { return false; }
+bool pick_mod_source(void *, void (*)(void *, const char *), void *) { return false; }
 bool usable_rect(void *, Rect *) { return false; }
 void watch_audio_interruptions(void (*)(bool)) {}
 bool toolbar_create(void *, ToolbarItem const *, int, void (*)(int)) { return false; }

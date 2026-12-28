@@ -4,8 +4,8 @@
 
 **Nintendo Switch** users can check their PC game files in [section 1](#1-get-a-supported-copy-of-the-game), then follow the [Switch installation steps](../README.md#install-on-switch). The desktop and mobile instructions below cover the upstream ports.
 
-RA2 runs Red Alert 2 and Yuri's Revenge natively on the Mac, on Windows and on iPhone/iPad, and (built from source)
-on Linux. On Linux, the Windows build also runs under Wine (section 7). RA2 includes no game data. It reads the
+RA2 runs Red Alert 2 and Yuri's Revenge natively on the Mac, on Windows, on Linux, on iPhone/iPad and on
+Android. On Linux, the Windows build also runs under Wine (section 7). RA2 includes no game data. It reads the
 files of a copy of the game you own. This guide covers getting a supported copy, pointing RA2 at it on each platform,
 and opening the downloads, which are not signed by Apple or Microsoft. The release is a **preview**: read the known
 issues at the end.
@@ -82,6 +82,22 @@ The first time:
 4. Click **Red Alert 2** or **Yuri's Revenge**. The game starts at its main menu. To switch games later, use the
    **Play Yuri's Revenge** / **Play Red Alert 2** button at the bottom left of the main menu.
 
+### Updates
+
+When the launcher opens, it asks GitHub which RA2 release is the newest. If there is a newer one, a card at the bottom
+left says so. Nothing about you or your game is sent. Without a connection, nothing is shown and nothing waits.
+
+- **Update Now** downloads the new version, checks it, puts it in place and starts it. Your saved games, settings and
+  game files are not touched. If the new version does not start, RA2 goes back to the one you had. On Android, the
+  system asks you to confirm, and the first time it also asks you to allow installs from RA2.
+- **What's New** opens the release's page.
+- Where RA2 cannot replace itself, the card has **Open Download Page** instead: always on iPhone and iPad, and where
+  RA2 may not change its own folder. On a Mac, move RA2 to **Applications** first.
+- Untick **Check for updates** to turn all of this off.
+
+RA2 only checks from the launcher. With **Start directly next time** ticked, the launcher does not show, so neither
+does an update. For a LAN game, both players should have the same version.
+
 To get the launcher back after ticking **Start directly next time**: start RA2 with `--launcher`, or set
 `launcher=1` in the settings file (section 3.1). Shortcuts can also pick the game and skip the launcher:
 `RA2.exe --game=ra2` or `RA2.exe --game=yr` on Windows; on the Mac,
@@ -106,6 +122,7 @@ closes, keeping your comments and the order of the lines. Keys you leave out tak
 | `data_dir` | a folder | The game folder (Mac and Windows). The launcher's **Change…** sets it. |
 | `game` | `ra2`, `yr` | The game played last: selected in the launcher, or started directly with `launcher=0`. |
 | `launcher` | `1` (default), `0` | `0`: skip the launcher and start `game` directly (the launcher's tick box). |
+| `check_updates` | `1` (default), `0` | `0`: the launcher does not ask GitHub for a newer version (its **Check for updates** box). |
 | `game_exe`, `yr_game_exe` | a file | A supported `game.exe` / `gamemd.exe` kept elsewhere, when the one in the folder is not supported. Set when the game asks for one. |
 | `fullscreen` | `0`, `1` | Fullscreen at start (also Options › Enhancements, or Cmd+Return / Alt+Return). |
 | `mod` | a folder name | The mod in use (Options › Enhancements › Mod). Empty: none. |
@@ -204,7 +221,9 @@ reads Red Alert 2's files from the same folder, so both games install into one f
 
 Run `RA2/install-desktop.sh` once to add an application-menu entry: it writes
 `~/.local/share/applications/ra2.desktop` and the icon for wherever the folder is unpacked, so run it again if the
-folder moves (`--uninstall` removes both). A menu launch is the app form: without `--data-dir` it asks for your game
+folder moves (`--uninstall` removes both). If you added the entry with 0.1.12 or earlier, run it once more: the entry
+now opens the launcher, which is where updates show (section 3). Updates use your system's libcurl and OpenSSL, which
+nearly every desktop has; without them RA2 plays the same but shows no notice. A menu launch is the app form: without `--data-dir` it asks for your game
 folder the first time (section 1) and remembers it, and its own files go in the folders the table in section 3 lists.
 
 **The Linux build is built and tested by contributors. The maintainer has not tested it.** In the automated checks it
@@ -260,8 +279,48 @@ RA2 keeps its settings, saved games and log inside the Wine prefix (`~/.wine` un
 This was checked with Wine 11.23 and the Steam copy: RA2 started and reached the main menu. Playing a whole game
 under Wine on Linux, and Steam's Proton, have not been checked yet.
 
-## 8. Known issues in this preview
+## 8. Android
 
+**The Android version is new and maintained by contributors. The maintainer has tried it only in an emulator**
+(both games: importing, starting a skirmish, saving and loading). A contributor has played a few Yuri's Revenge skirmishes
+on one phone (Android 15). Reports from other devices help: https://github.com/meastes/redalert2-modern/issues.
+
+It needs a phone or tablet with a 64-bit ARM processor (arm64) and **Android 9 or later**.
+
+1. Download `RA2-android-arm64.apk` on the device and open it.
+2. Android asks you to allow installs from the app you opened it with (your browser or file manager). Allow it, then
+   install. Play Protect may also ask, because RA2 does not come from the Play Store.
+3. Copy your whole game folder (section 1) to the device, for example into **Download**, or put it on a USB drive.
+4. Start RA2, tap **Import Game Files...** and choose that folder (Android does not let an app use
+   **Download** itself, only a folder inside it). RA2 copies the files it needs into its own storage and checks them: about 1 GB for each game. Leave about 3 GB free. You can delete your copy afterwards.
+
+When a new version is out, the launcher says so, and **Update Now** installs it (section 3). You can also install a newer
+APK over the old one yourself. Do not uninstall RA2 first: uninstalling deletes the imported files and your
+saved games. Mods come in through **Import Mods...** in the launcher (`.zip` or `.rar`).
+
+In play, the touch buttons stand in a column at the left. From the top:
+
+| Button | Icon | What it does |
+|---|---|---|
+| **Fire** | a sight | While on, a tap attacks what you tap, your own things and the ground too |
+| **Move** | four arrows, up, down and to the sides | While on, a tap moves there, whatever is under it |
+| **Add** | a box with a plus | While on, taps add units to the selection |
+| **Attack-move** | a sight with an arrow | While on, a tap moves there, attacking on the way |
+| **Guard** | a shield | The selected units guard |
+| **Keys** | a keyboard | Shows or hides the on-screen keyboard |
+| **Menu** | three lines | Opens the game's menu, as Esc does |
+| **Stop** | a stop sign | The selected units stop |
+| **Scatter** | four arrows to the corners | The selected units scatter |
+| **Base** | a house | Shows your base |
+| **Hide** | two chevrons | Puts the buttons away and leaves **Show** in their place |
+
+A red button is on until you tap it again; Fire, Move and Attack-move go off after one tap with
+Options → Enhancements → **One-shot orders**. A mouse works too:
+moving it shows the game's cursor, and touching the screen hides it again.
+
+## 9. Known issues in this preview
+
+- **Android** is maintained by contributors and has had little testing (section 8).
 - **No internet play.** Westwood Online is gone, and its button is disabled. The packet router and NAT are not
   supported either.
 - **LAN play** works between several copies on one Mac in tests. Games between separate machines, and between the
@@ -281,8 +340,10 @@ under Wine on Linux, and Steam's Proton, have not been checked yet.
   between Linux and the Mac and Windows versions, and saves made by the original game load on Linux. Yuri's Revenge
   saves have gone both ways between Linux and the Mac, but not yet between Linux and Windows. Some Yuri's Revenge
   checks still fail on Linux (`docs/linux-port-notes.md`, Known issues). A firewall that drops incoming UDP (ufw's
-  default on some distributions) hides LAN games from each other. A run started from a script or over a remote
-  session should set `RA2_NATIVE_IGNORE_FOCUS=1`.
+  default on some distributions) hides LAN games from each other. The game pauses when its window loses input
+  focus, as the original does; Options › Enhancements › Pause when unfocused turned off keeps it playing while
+  another window is in front. A run started from a script or over a remote session should set
+  `RA2_NATIVE_IGNORE_FOCUS=1`.
 - **iPhone/iPad:** the first start needs about 2 GB of game files copied onto the device. The import shows no
   progress while it copies: wait for the launcher to come back.
 - **Mac:** on very long loads the pointer may show the spinning wheel for a moment. A game folder on a slow network

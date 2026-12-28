@@ -10,12 +10,7 @@
 
 #include <chrono>
 #include <condition_variable>
-#if !defined(__SWITCH__)
-#include <execinfo.h>
-#else
-static inline int backtrace(void **, int) { return 0; }
-static inline void backtrace_symbols_fd(void *const *, int, int) {}
-#endif
+#include "ra2port/backtrace_port.hpp"   // <execinfo.h>, or its Android stand-in
 #include <map>
 #include <pthread.h>
 #include <mutex>

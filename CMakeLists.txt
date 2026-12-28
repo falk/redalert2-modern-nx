@@ -18,7 +18,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_TOOLCHAIN_FILE AND NOT 
     set(CMAKE_CXX_COMPILER clang++)
   endif()
 endif()
-project(redalert2_modern VERSION 0.1.9 LANGUAGES C CXX ASM)
+project(redalert2_modern VERSION 0.1.14 LANGUAGES C CXX ASM)
 if(APPLE)
   # The host's Apple services (platform/sdl/host_apple.mm). Before SDL's directory, so it sees the language.
   enable_language(OBJCXX)
@@ -32,36 +32,45 @@ if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
   set(CMAKE_OSX_ARCHITECTURES arm64)
 endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-# Lane L1: the native x86_64 Linux build (cmake/linux.cmake).
 if(CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch" OR RA2_SWITCH)
   set(RA2_SWITCH ON)
   set(RA2_LINUX OFF)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(RA2_ANDROID OFF)
+# Lane L1: the native x86_64 Linux build (cmake/linux.cmake). Android (lane A1; the NDK's toolchain file, arm64-v8a) is
+# the same ELF build on bionic: RA2_LINUX and RA2_ANDROID are both on there.
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
   set(RA2_SWITCH OFF)
   set(RA2_LINUX ON)
-  # libc++ for every C++ object and the link (the port, the host, the glue and the units alike, so the C++ names they
-  # share have one ABI), as on the Mac and Windows: the units cannot take libstdc++ (ra2/tools/ra2_probe.py, lane L2).
-  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>")
-  add_link_options(-stdlib=libc++)
-  # The release tarball links libc++ and libc++abi statically (packaging/make_release_linux.sh), as the Windows build
-  # does: most desktops do not install the distribution's libc++ runtime. The archives are the ones clang's own
-  # driver would find; -nostdlib++ keeps it from adding the shared libc++ the archives already replace.
-  option(RA2_LINUX_STATIC_LIBCXX "Link libc++ and libc++abi statically (the release build)" OFF)
-  if(RA2_LINUX_STATIC_LIBCXX)
-    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -stdlib=libc++ -print-file-name=libc++.a
-                    OUTPUT_VARIABLE ra2_libcxx_a OUTPUT_STRIP_TRAILING_WHITESPACE)
-    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -stdlib=libc++ -print-file-name=libc++abi.a
-                    OUTPUT_VARIABLE ra2_libcxxabi_a OUTPUT_STRIP_TRAILING_WHITESPACE)
-    foreach(ra2_static_lib IN ITEMS "${ra2_libcxx_a}" "${ra2_libcxxabi_a}")
-      if(NOT IS_ABSOLUTE "${ra2_static_lib}" OR NOT EXISTS "${ra2_static_lib}")
-        message(FATAL_ERROR "RA2_LINUX_STATIC_LIBCXX: ${CMAKE_CXX_COMPILER} found no ${ra2_static_lib} (install libc++-dev and libc++abi-dev)")
-      endif()
-    endforeach()
-    add_link_options(-nostdlib++)
-    link_libraries("${ra2_libcxx_a}" "${ra2_libcxxabi_a}")
+  if(ANDROID)
+    # The NDK links libc++ already (ANDROID_STL=c++_shared): no -stdlib options.
+    set(RA2_ANDROID ON)
+  else()
+    # libc++ for every C++ object and the link (the port, the host, the glue and the units alike, so the C++ names they
+    # share have one ABI), as on the Mac and Windows: the units cannot take libstdc++ (ra2/tools/ra2_probe.py, lane L2).
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-stdlib=libc++>")
+    add_link_options(-stdlib=libc++)
+    # The release tarball links libc++ and libc++abi statically (packaging/make_release_linux.sh), as the Windows build
+    # does: most desktops do not install the distribution's libc++ runtime. The archives are the ones clang's own
+    # driver would find; -nostdlib++ keeps it from adding the shared libc++ the archives already replace.
+    option(RA2_LINUX_STATIC_LIBCXX "Link libc++ and libc++abi statically (the release build)" OFF)
+    if(RA2_LINUX_STATIC_LIBCXX)
+      execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -stdlib=libc++ -print-file-name=libc++.a
+                      OUTPUT_VARIABLE ra2_libcxx_a OUTPUT_STRIP_TRAILING_WHITESPACE)
+      execute_process(COMMAND "${CMAKE_CXX_COMPILER}" -stdlib=libc++ -print-file-name=libc++abi.a
+                      OUTPUT_VARIABLE ra2_libcxxabi_a OUTPUT_STRIP_TRAILING_WHITESPACE)
+      foreach(ra2_static_lib IN ITEMS "${ra2_libcxx_a}" "${ra2_libcxxabi_a}")
+        if(NOT IS_ABSOLUTE "${ra2_static_lib}" OR NOT EXISTS "${ra2_static_lib}")
+          message(FATAL_ERROR "RA2_LINUX_STATIC_LIBCXX: ${CMAKE_CXX_COMPILER} found no ${ra2_static_lib} (install libc++-dev and libc++abi-dev)")
+        endif()
+      endforeach()
+      add_link_options(-nostdlib++)
+      link_libraries("${ra2_libcxx_a}" "${ra2_libcxxabi_a}")
+    endif()
+    set(RA2_ANDROID OFF)
   endif()
 else()
   set(RA2_SWITCH OFF)
+  set(RA2_ANDROID OFF)
   set(RA2_LINUX OFF)
 endif()
 
@@ -78,7 +87,8 @@ elseif(RA2_SDL_SOURCE)
   # both games draw in): SDL3::SDL3 is then the shared library; the static one stays for the link closure. The Mac
   # links SDL3::SDL3 as the shared library always (libSDL3.0.dylib, bundled by packaging/make_app.sh), the same shape as
   # Homebrew's. iOS links one executable, so SDL stays static there.
-  if((WIN32 AND RA2_NATIVE_COMBINED) OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS"))
+  # Android's two-game app (lane A1) shares one libSDL3.so the same way (its host libmain.so and the two engines).
+  if((WIN32 AND RA2_NATIVE_COMBINED) OR (APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS") OR (ANDROID AND RA2_NATIVE_COMBINED))
     set(SDL_SHARED ON CACHE BOOL "" FORCE)
   else()
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -126,6 +136,10 @@ else()
   list(FILTER RA2_PORT_SOURCES EXCLUDE REGEX "/os_switch\\.cpp$")
 endif()
 add_library(ra2_port STATIC ${RA2_PORT_SOURCES})
+if(RA2_ANDROID)
+  # Android (lane A3): host_android.cpp sends stderr to the system log (liblog) in every library that links the port.
+  target_link_libraries(ra2_port INTERFACE log)
+endif()
 target_include_directories(ra2_port PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/port/include")
 target_compile_options(ra2_port PRIVATE -Wall -Wno-unused-parameter -Wno-unused-function)
 if(RA2_SWITCH)
@@ -166,22 +180,31 @@ else()
     set_source_files_properties(platform/sdl/host_apple.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   elseif(WIN32)
     list(APPEND ra2_host_sources platform/win/host_win.cpp)
+  elseif(RA2_ANDROID)
+    list(APPEND ra2_host_sources platform/android/host_android.cpp)   # lane A1: the host's Android services
   elseif(RA2_LINUX)
     list(APPEND ra2_host_sources platform/linux/host_linux.cpp)   # lane L1: the host's Linux services
   endif()
 endif()
-# libarchive (vendor/libarchive, BSD-2-Clause, unchanged) on the Mac, iOS and Linux: mod import reads .rar (RAR4 and RAR5)
+# libarchive (vendor/libarchive, BSD-2-Clause, unchanged) on the Mac, iOS, Linux and Windows: mod import reads .rar (RAR4 and RAR5)
 # with it, and a .zip its own reader cannot (platform/sdl/mod_import.cpp). Only what reading those needs is built:
 # the read core (archive, entry, string, open by file name), the RAR, RAR5 and zip readers and what they call (PPMd
 # for RAR4 and zip, BLAKE2 for RAR5's checksums, CRC-32, zip's decryption hooks; deflate is the system's zlib). No
 # writer, disk reader or writer, other format, stream filter or external-program filter. Compiled into the host's
 # own sources, so each engine that carries the host carries it; its config.h is platform/sdl/libarchive/config.h
 # (Linux: platform/sdl/libarchive/linux/config.h, the same options configured on Linux; zlib is linked there by
-# cmake/linux.cmake).
-if(APPLE OR RA2_LINUX)
+# cmake/linux.cmake. Windows: platform/sdl/libarchive/windows/config.h, configured with llvm-mingw; Windows has no
+# system zlib, so vendor/zlib's inflate side is compiled in as well, ra2_zlib_sources below).
+if(APPLE OR RA2_LINUX OR WIN32)
   set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive")
-  if(RA2_LINUX)
+  set(ra2_zlib_include "")
+  if(RA2_ANDROID)
+    set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive/android")
+  elseif(RA2_LINUX)
     set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive/linux")
+  elseif(WIN32)
+    set(ra2_libarchive_config "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/libarchive/windows")
+    set(ra2_zlib_include "${CMAKE_CURRENT_SOURCE_DIR}/vendor/zlib")
   endif()
   set(ra2_libarchive_sources
     archive_acl.c archive_check_magic.c archive_entry.c archive_entry_sparse.c archive_entry_xattr.c archive_rb.c
@@ -190,15 +213,33 @@ if(APPLE OR RA2_LINUX)
     archive_read_support_format_rar.c archive_read_support_format_rar5.c archive_read_support_format_zip.c
     archive_ppmd7.c archive_ppmd8.c archive_blake2s_ref.c archive_blake2sp_ref.c archive_crc32.c archive_cryptor.c
     archive_hmac.c)
+  if(WIN32)
+    # libarchive's Win32 layer (open, stat and the UTF-16 file names behind archive_read_open_filename_w), its
+    # random source (BCryptGenRandom, for zip's decryption hooks: bcrypt is linked by cmake/windows.cmake) and its
+    # reader options (mod_import.cpp reads RAR4's non-Unicode names as UTF-8 there, as the Mac and Linux do).
+    list(APPEND ra2_libarchive_sources archive_windows.c archive_random.c archive_read_set_options.c archive_options.c)
+  endif()
   list(TRANSFORM ra2_libarchive_sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive/")
   set_source_files_properties(${ra2_libarchive_sources} PROPERTIES
     COMPILE_DEFINITIONS "HAVE_CONFIG_H;LIBARCHIVE_STATIC"
-    INCLUDE_DIRECTORIES "${ra2_libarchive_config};${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive"
+    INCLUDE_DIRECTORIES "${ra2_libarchive_config};${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive;${ra2_zlib_include}"
     COMPILE_OPTIONS "-w")
+  if(WIN32)
+    # zlib (vendor/zlib, unchanged): only what inflating needs, for libarchive and mod import's own .zip reader.
+    set(ra2_zlib_sources adler32.c crc32.c inffast.c inflate.c inftrees.c zutil.c)
+    list(TRANSFORM ra2_zlib_sources PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/vendor/zlib/")
+    set_source_files_properties(${ra2_zlib_sources} PROPERTIES INCLUDE_DIRECTORIES "${ra2_zlib_include}" COMPILE_OPTIONS "-w")
+    list(APPEND ra2_libarchive_sources ${ra2_zlib_sources})
+  endif()
   list(APPEND ra2_host_sources ${ra2_libarchive_sources})
-  set_source_files_properties(platform/sdl/mod_import.cpp PROPERTIES
-    COMPILE_DEFINITIONS "RA2_HAVE_LIBARCHIVE=1;LIBARCHIVE_STATIC"
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive")
+  # Appended: cmake/windows.cmake gives mod_import.cpp its own include folder and forced include too.
+  set_property(SOURCE platform/sdl/mod_import.cpp APPEND PROPERTY COMPILE_DEFINITIONS RA2_HAVE_LIBARCHIVE=1 LIBARCHIVE_STATIC)
+  if(WIN32)
+    # libarchive's archive_entry.h reads <windows.h> on Windows: Winsock's own names, as in the files that include it.
+    set_property(SOURCE platform/sdl/mod_import.cpp APPEND PROPERTY COMPILE_DEFINITIONS RA2_WIN32_HEADERS)
+  endif()
+  set_property(SOURCE platform/sdl/mod_import.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
+    "${CMAKE_CURRENT_SOURCE_DIR}/vendor/libarchive/libarchive" ${ra2_zlib_include})
 endif()
 option(RA2_SWITCH_SPECULATIVE_PATHS "Diagnostic parallel hierarchy with serial fallback" OFF)
 if(RA2_SWITCH_SPECULATIVE_PATHS AND NOT RA2_SWITCH)
@@ -305,6 +346,11 @@ if(RA2_NATIVE_YR)
     target_compile_options(ra2_dialect BEFORE INTERFACE
       "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/dialect_linux.hpp>")
     target_compile_options(ra2_dialect INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:-fno-strict-return>")
+    if(RA2_ANDROID)
+      # Android (lane A1), as ra2_probe.py --target android: char signed as the game expects (unsigned on Linux arm64),
+      # char16_t and char32_t keywords for the NDK's libc++.
+      target_compile_options(ra2_dialect INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:-fsigned-char;-fms-compatibility-version=19>")
+    endif()
   endif()
   # The host's Apple frameworks and zlib, and what link_closure.py counts as system.
   if(WIN32)
@@ -342,6 +388,9 @@ if(RA2_NATIVE_YR)
     set(ra2_original_layouts_target --target windows "--cxx=${CMAKE_CXX_COMPILER}")
   elseif(RA2_SWITCH)
     set(ra2_original_layouts_target --target switch "--cxx=clang++")
+  elseif(RA2_ANDROID)
+    set(ra2_original_layouts_target --target android "--cxx=${CMAKE_CXX_COMPILER}"
+        "--driver-arg=--target=${CMAKE_CXX_COMPILER_TARGET}" "--driver-arg=--sysroot=${CMAKE_SYSROOT}")
   elseif(RA2_LINUX)
     set(ra2_original_layouts_target --target linux "--cxx=${CMAKE_CXX_COMPILER}")
   endif()
@@ -429,15 +478,27 @@ set_tests_properties(commander-select PROPERTIES LABELS "ra2-quick;static")
 # Lane P75: place_legal aims by the footprint YR's step server reports (Allied 4's 2x2 robot control centre never placed).
 add_test(NAME commander-place COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/commander_place.py")
 set_tests_properties(commander-place PROPERTIES LABELS "ra2-quick;static")
-# Mod import (platform/sdl/mod_import.cpp, Mac and Linux): a .zip and a RAR4 and RAR5 .rar put in a Mods folder come
-# out as folders, names kept inside it, links skipped (tests/mod_import.py; mod-import-check is built by the first test).
-if((APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS") OR RA2_LINUX)
+# Mod import (platform/sdl/mod_import.cpp, Mac, Linux and Windows): a .zip and a RAR4 and RAR5 .rar put in a Mods folder
+# come out as folders, names kept inside it, links skipped (tests/mod_import.py; mod-import-check is built by the first
+# test). The Windows build's checker runs under Wine (RA2_NATIVE_WINE, tests/wine.py), skipped (77) without one.
+set(ra2_mod_import_wine "")
+if(WIN32 AND RA2_NATIVE_WINE)
+  set(ra2_mod_import_wine --wine "${RA2_NATIVE_WINE}")
+endif()
+if((APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS") OR RA2_LINUX OR WIN32)
   add_executable(mod-import-check EXCLUDE_FROM_ALL tests/mod_import_check.cpp platform/sdl/mod_import.cpp
                  ${ra2_libarchive_sources})
-  target_link_libraries(mod-import-check PRIVATE z)
+  if(WIN32)
+    target_link_libraries(mod-import-check PRIVATE bcrypt)   # zlib is vendor/zlib's, in ra2_libarchive_sources
+    # cmake/windows.cmake's forced include for mod_import.cpp (host_compat.h) reads one SDL header.
+    target_include_directories(mod-import-check PRIVATE $<TARGET_PROPERTY:SDL3::SDL3,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_link_options(mod-import-check PRIVATE -static)
+  else()
+    target_link_libraries(mod-import-check PRIVATE z)
+  endif()
   add_test(NAME mod-import-build COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target mod-import-check)
   set_tests_properties(mod-import-build PROPERTIES FIXTURES_SETUP mod_import LABELS "ra2-quick;static")
   add_test(NAME mod-import COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/mod_import.py"
-           "$<TARGET_FILE:mod-import-check>")
-  set_tests_properties(mod-import PROPERTIES FIXTURES_REQUIRED mod_import LABELS "ra2-quick;static")
+           "$<TARGET_FILE:mod-import-check>" ${ra2_mod_import_wine})
+  set_tests_properties(mod-import PROPERTIES FIXTURES_REQUIRED mod_import SKIP_RETURN_CODE 77 LABELS "ra2-quick;static")
 endif()

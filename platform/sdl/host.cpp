@@ -17,6 +17,7 @@
 #include "ra2port/win32_port.hpp"
 #include "host_os.hpp"
 #include "touch.hpp"
+#include "touch_icons.hpp"
 
 namespace ra2port { void set_key_state(int vk, bool down); }
 void ra2_enhancements_start();   // platform/sdl/enhancements.cpp
@@ -54,6 +55,7 @@ extern "C" __attribute__((weak)) int ra2_native_leave_network_game(void) { retur
 // The touch app hides the game's own cursor, each mouse the game makes once (Scout1249;
 // link/native_touch_cursor.cpp). Weak default: nothing to hide.
 extern "C" __attribute__((weak)) int ra2_native_hide_game_cursor(void) { return 1; }
+extern "C" __attribute__((weak)) int ra2_native_show_game_cursor(void) { return 1; }
 extern "C" int ra2port_last_frame(void);
 extern "C" int ra2port_text_input_wanted(void);   // port/src/user32.cpp: an edit control has the focus
 extern "C" int ra2port_focus_at(int x, int y);   // port/src/user32.cpp: the pixel is on the focused control
@@ -86,6 +88,92 @@ int tex_w = 0, tex_h = 0;
 // The picture and overlay textures dropped so the next present makes them again (SDL's render
 // device reset, below). Defined after hd_texture.
 void drop_picture_textures();
+// The picture texture's format: RGB565, the game's, where the renderer takes it; else a 32-bit format
+// the picture is widened into here (texture_wide). SDL's renderers on this port's systems (Metal,
+// OpenGL ES, Direct3D 11) have no RGB565 textures: SDL made a 32-bit one and widened every picture
+// itself, a table look-up per pixel; this loop does the same widening (each channel's bits repeated
+// into its low bits, as SDL's tables do), which the compiler vectorises.
+bool texture_wide = false;
+SDL_PixelFormat picture_texture_format()
+{
+    const SDL_PixelFormat *formats = (const SDL_PixelFormat *)SDL_GetPointerProperty(SDL_GetRendererProperties(renderer),
+                                                                                     SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, nullptr);
+    bool argb = false, xrgb = false;
+    for (const SDL_PixelFormat *f = formats; f && *f != SDL_PIXELFORMAT_UNKNOWN; ++f) {
+        if (*f == SDL_PIXELFORMAT_RGB565) return SDL_PIXELFORMAT_RGB565;
+        if (*f == SDL_PIXELFORMAT_XRGB8888) xrgb = true;
+        if (*f == SDL_PIXELFORMAT_ARGB8888) argb = true;
+    }
+    return xrgb ? SDL_PIXELFORMAT_XRGB8888 : argb ? SDL_PIXELFORMAT_ARGB8888 : SDL_PIXELFORMAT_RGB565;
+}
+void widen_565(const uint16_t *src, uint32_t *dst, int n)
+{
+    for (int i = 0; i < n; ++i) {
+        uint32_t c = src[i], r = c >> 11, g = (c >> 5) & 63, b = c & 31;
+        dst[i] = 0xFF000000u | (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+    }
+}
+// Only the part of the picture that changed goes up: the rows that differ from the picture last
+// uploaded (kept in last_picture), from the first column that differs to the last. In play most of
+// the picture stays as it was from one frame to the next (a unit moving, the radar, the cursor), and
+// often none of it, so most of the copy (and on OpenGL ES the driver's copy) goes. The whole picture
+// goes up when the texture is new or the renderer may have lost it (picture_upload_all).
+std::vector<uint16_t> last_picture;
+bool picture_upload_all = true;
+bool hd_upload_all = true;       // the HD overlay's texture is new or may have lost its pixels
+bool upload_picture(const void *pixels, int width, int height, int pitch)
+{
+    if (picture_upload_all || last_picture.size() != (size_t)width * height) {
+        last_picture.resize((size_t)width * height);
+        for (int y = 0; y < height; ++y)
+            memcpy(&last_picture[(size_t)y * width], (const unsigned char *)pixels + (size_t)y * pitch, (size_t)width * 2);
+        picture_upload_all = false;
+        if (!texture_wide) {
+            SDL_UpdateTexture(texture, nullptr, pixels, pitch);
+            return true;
+        }
+        void *out = nullptr;
+        int out_pitch = 0;
+        if (!SDL_LockTexture(texture, nullptr, &out, &out_pitch)) return true;
+        for (int y = 0; y < height; ++y)
+            widen_565(&last_picture[(size_t)y * width], (uint32_t *)((unsigned char *)out + (size_t)y * out_pitch), width);
+        SDL_UnlockTexture(texture);
+        return true;
+    }
+    int y0 = -1, y1 = -1, x0 = width, x1 = -1;
+    for (int y = 0; y < height; ++y) {
+        const uint16_t *row = (const uint16_t *)((const unsigned char *)pixels + (size_t)y * pitch);
+        uint16_t *kept = &last_picture[(size_t)y * width];
+        if (!memcmp(row, kept, (size_t)width * 2)) continue;
+        // The game's mouse thread may draw in this row meanwhile (the cursor erased): the row is copied, then
+        // compared again, since the loops below stop only at a pixel that differs.
+        static std::vector<uint16_t> line;
+        line.assign(row, row + width);
+        row = line.data();
+        if (!memcmp(row, kept, (size_t)width * 2)) continue;
+        int a = 0, b = width - 1;
+        while (row[a] == kept[a]) ++a;
+        while (row[b] == kept[b]) --b;
+        memcpy(kept + a, row + a, (size_t)(b - a + 1) * 2);
+        if (y0 < 0) y0 = y;
+        y1 = y;
+        if (a < x0) x0 = a;
+        if (b > x1) x1 = b;
+    }
+    if (y0 < 0) return false;     // the same picture
+    SDL_Rect r = {x0, y0, x1 - x0 + 1, y1 - y0 + 1};
+    if (!texture_wide) {
+        SDL_UpdateTexture(texture, &r, &last_picture[(size_t)y0 * width + x0], width * 2);
+        return true;
+    }
+    void *out = nullptr;
+    int out_pitch = 0;
+    if (!SDL_LockTexture(texture, &r, &out, &out_pitch)) return true;
+    for (int y = 0; y < r.h; ++y)
+        widen_565(&last_picture[(size_t)(y0 + y) * width + x0], (uint32_t *)((unsigned char *)out + (size_t)y * out_pitch), r.w);
+    SDL_UnlockTexture(texture);
+    return true;
+}
 // Enhancements (platform/sdl/enhancements.cpp; native additions, off by default): how the
 // game picture is scaled to the window (the original look: SDL_SCALEMODE_PIXELART, sharp
 // pixels at any scale) and whether presents wait for the display (off: the game paces itself).
@@ -97,15 +185,27 @@ bool picture_vsync = false;
 bool want_fullscreen = false;
 bool app_mode = false;
 // The host pause (ra2port::request_pause, Scout1247) when the window loses the focus:
-// on in the app, off in test runs; RA2_NATIVE_FOCUS_PAUSE=1 or 0 overrides either.
+// on in the app while Pause when unfocused is on, off in test runs; RA2_NATIVE_FOCUS_PAUSE=1
+// or 0 overrides either.
 bool pause_on_focus_loss = false;
-// RA2_NATIVE_IGNORE_FOCUS=1 (test runs, C5): the system's focus reports are not passed on, so
-// the game stays active whatever window is in front. Another game window starting on a busy
-// machine (a second test, another lane's run) took the focus: the menu then redrew without its
-// buttons and slid them in again, presents were held while it was inactive (no window dumps),
-// and an inactive game stops (MSEngine::Check_Focus 0x005B3670), so a skirmish run waited for
-// the focus until its time limit. The scripted blur/focus lines still apply.
+// Whether the system's focus reports are passed on to the game (WM_ACTIVATEAPP). The original
+// pauses when its window loses the focus: told of a loss, the game stops where it is --
+// `Sync_Delay` -> `Wait_Delay` calls `Wait_For_Focus` (MSEngine 0x005B3670's neighbour,
+// msengine.cpp:418), which pauses every animation and sleeps until the focus is back, and the
+// startup movie pauses with it (BinkHandle::Draw_Frame). That is the default and the Original
+// preset's behaviour. Enhancements > Pause when unfocused off tells the game nothing
+// (`GameInFocus` stays true), so it keeps playing unfocused -- the owner's report, 2026-12-12:
+// "its pausing when it looses focus. it should not".
+//
+// The host's own pause follows the same row: the packaged app pauses on a loss while Pause
+// when unfocused is on, and a launch from a terminal does not pause the host on its own.
+// Both are set by ra2_host_set_focus_pause (enhancements.cpp apply); RA2_NATIVE_IGNORE_FOCUS=1
+// or 0 overrides the game side and RA2_NATIVE_FOCUS_PAUSE=1 or 0 the host's (test runs, C5: a
+// second test window on a busy machine takes the focus, and the run then waited for it until
+// its time limit). The scripted blur/focus lines still apply.
 bool ignore_system_focus = false;
+bool ignore_focus_forced = false;   // RA2_NATIVE_IGNORE_FOCUS named the answer
+bool pause_focus_forced = false;    // RA2_NATIVE_FOCUS_PAUSE named the answer
 constexpr Sint32 kScriptedFocus = 0x52413246;   // window.data1 of a scripted blur/focus ('RA2F')
 // iOS: the app is in the background (nothing may be drawn there).
 bool in_background = false;
@@ -211,6 +311,27 @@ constexpr int kToggleCount = 10, kFireToggle = 0, kMoveToggle = 1, kAddToggle = 
 // The floating buttons, as the input script's "toolbar ITEM" and RA2_NATIVE_TOOLBAR_TAPS name
 // them: -2 Skip (lane I), -3 Keys (lane C10).
 constexpr int kSkipButton = -2, kKeysButton = -3;
+// The drawn column's last button (issue 55): Hide leaves it alone on the screen, as Show, in the same place. For this
+// run of the app; the iOS glass toolbar has none (it folds itself).
+constexpr int kHideItem = kToggleCount;
+bool column_hidden = false;
+// On Android the buttons are one slim column of icons (issue 56: on a phone the words took two columns); iOS has its glass
+// toolbar, and a Windows or Linux touch screen the words. RA2_NATIVE_TOUCH_ICONS=1/0 decides alone (tests).
+bool touch_icons_on()
+{
+    static const bool on = [] {
+        if (const char *v = getenv("RA2_NATIVE_TOUCH_ICONS")) return atoi(v) != 0;
+#ifdef __ANDROID__
+        return true;
+#else
+        return false;
+#endif
+    }();
+    return on;
+}
+// A mouse is the pointer now (issue 56: a USB mouse on an Android phone; an iPad's): the game's cursor, kept hidden on
+// a touch screen, is shown from the mouse's first move until the next touch.
+bool mouse_in_use = false;
 // Which touch controls are shown (lane C10): the toolbar in play (a game frame ran, no dialog
 // up, no movie), the Keys button in the menus (a dialog up, in play too: Options, save
 // descriptions), the Skip button during a cutscene, nothing otherwise (start-up, loading).
@@ -260,7 +381,8 @@ int virtual_key(SDL_Keycode k)
     case SDLK_BACKSPACE: return 0x08; case SDLK_TAB: return 0x09; case SDLK_RETURN: return 0x0D;
     case SDLK_LSHIFT: case SDLK_RSHIFT: return 0x10; case SDLK_LCTRL: case SDLK_RCTRL: return 0x11;
     case SDLK_LALT: case SDLK_RALT: return 0x12; case SDLK_PAUSE: return 0x13; case SDLK_CAPSLOCK: return 0x14;
-    case SDLK_ESCAPE: return 0x1B; case SDLK_SPACE: return 0x20; case SDLK_PAGEUP: return 0x21;
+    // Android's Back (SDL_ANDROID_TRAP_BACK_BUTTON, android/app's manifest; lane A1) is the game's Escape.
+    case SDLK_ESCAPE: case SDLK_AC_BACK: return 0x1B; case SDLK_SPACE: return 0x20; case SDLK_PAGEUP: return 0x21;
     case SDLK_PAGEDOWN: return 0x22; case SDLK_END: return 0x23; case SDLK_HOME: return 0x24;
     case SDLK_LEFT: return 0x25; case SDLK_UP: return 0x26; case SDLK_RIGHT: return 0x27; case SDLK_DOWN: return 0x28;
     case SDLK_INSERT: return 0x2D; case SDLK_DELETE: return 0x2E;
@@ -410,6 +532,9 @@ void toolbar_tapped(int i);
 void pencil_squeezed(int phase, bool hovering, double wx, double wy);
 void keys_button_tapped();
 void show_controls();
+// The main menu's idle step for the app (main.cpp, ra2_sdl_host_main_menu_handler): a restart for a mod chosen on the
+// Mod settings page waits for the main menu, the one screen the game can end from.
+void (*main_menu_idle)() = nullptr;
 void press_escape();
 void set_attack_move(bool on);
 void sync_toolbar();
@@ -595,17 +720,29 @@ bool update_layout_scaled()
     return true;
 }
 
+// The window's usable part now: the device's own (hostos::usable_rect), else the whole window. The layout and its
+// twice-a-second check (present) both read it here, so they cannot disagree. *native: what hostos takes for the window.
+bool read_usable(hostos::Rect *out, void **native)
+{
+    int ww = 0, wh = 0;
+    SDL_GetWindowSize(window, &ww, &wh);
+    *out = hostos::Rect{0, 0, (double)ww, (double)wh};
+    *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+#ifdef __ANDROID__
+    *native = window;     // hostos::usable_rect: the window less the cut-out and rounded corners (lane A3)
+#endif
+    hostos::Rect r;
+    bool device = *native && hostos::usable_rect(*native, &r);
+    if (device && r.w > 0 && r.h > 0) *out = r;
+    return device;
+}
+
 void update_layout()
 {
     layout_dirty = false;
     if (!window) return;
-    int ww = 0, wh = 0;
-    SDL_GetWindowSize(window, &ww, &wh);
-    usable = hostos::Rect{0, 0, (double)ww, (double)wh};
-    void *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
-    hostos::Rect r;
-    bool device = native && hostos::usable_rect(native, &r);
-    if (device && r.w > 0 && r.h > 0) usable = r;
+    void *native = nullptr;
+    bool device = read_usable(&usable, &native);
     // Folded (the iPhone Duo's outer display) or upright: too small for the game. (The
     // Duo's inner display in landscape leaves about 594x432 points clear in the Simulator.)
     bool was = folded;
@@ -825,19 +962,56 @@ hostos::Rect keys_rect()
 // left (keys_rect; never shown with the toolbar).
 // The Keys controls are not shown with touch_auto (lane L13: no on-screen keyboard to raise).
 bool keys_hidden(int i) { return touch_auto && (i == kKeysToggle || i == kKeysButton); }
+// The column ends above the command bar (issue 55: on a phone, about 410 points tall, it ran over the bar and off
+// the screen): the buttons get less tall as needed, their width and labels as they are, down to 30 points; on a
+// shorter screen still they keep their size and go on in the next column. The icons (touch_icons_on) are square, 38
+// points at most and 24 at least before they go on in the next column.
+struct ToggleColumn { double w, h, gap, edge; int rows; };
+ToggleColumn toggle_column()
+{
+    const double k = units_per_point();
+    ToggleColumn c = {44 * k, 44 * k, 6 * k, 6 * k, 1};
+    const int count = kToggleCount + 1 - (touch_auto ? 1 : 0);     // with Hide
+    float bar_x = 0, bar_y = 0;
+    game_to_window(0, (float)(pic_h - 32), &bar_x, &bar_y);     // the command bar's rows
+    double room = SDL_min((double)bar_y, usable.y + usable.h) - usable.y - c.edge;
+    double pitch = room / count;
+    c.rows = count;
+    if (touch_icons_on()) {
+        c.gap = 2 * k;
+        if (pitch < 26 * k) c.rows = SDL_max(1, (int)(room / (26 * k)));
+        c.w = c.h = SDL_clamp(pitch - c.gap, 24 * k, 38 * k);
+    } else if (pitch < c.h + c.gap) {
+        if (pitch >= 34 * k) {
+            c.gap = 4 * k;
+            c.h = pitch - c.gap;
+        } else {
+            c.rows = SDL_max(1, (int)(room / (c.h + c.gap)));
+        }
+    }
+    static int said[4] = {0, 0, 0, 0};
+    int now[4] = {(int)(c.h / k + 0.5), c.rows, (int)(usable.y + c.edge + c.rows * (c.h + c.gap) - c.gap + 0.5), (int)(bar_y + 0.5)};
+    if (memcmp(said, now, sizeof said)) {
+        memcpy(said, now, sizeof said);
+        fprintf(stderr, "host: touch column: %d buttons %d points tall, %d in a column, to %d; the command bar from %d\n", count,
+                now[0], now[1], now[2], now[3]);
+    }
+    return c;
+}
 hostos::Rect toggle_rect(int i)
 {
     const double k = units_per_point();
-    double size = 44 * k, gap = 6 * k, edge = 6 * k;
+    double size = 44 * k, edge = 6 * k;
     if (i == kKeysButton) return keys_rect();
     if (i < 0) return hostos::Rect{usable.x + usable.w - edge - 2 * size, usable.y + edge, 2 * size, size};
     int slot = touch_auto && i > kKeysToggle ? i - 1 : i;     // no gap where Keys is not shown
-    return hostos::Rect{usable.x + edge, usable.y + edge + slot * (size + gap), size, size};
+    const ToggleColumn c = toggle_column();
+    return hostos::Rect{usable.x + c.edge + slot / c.rows * (c.w + c.gap), usable.y + c.edge + slot % c.rows * (c.h + c.gap), c.w, c.h};
 }
 // The drawn controls shown now: the toggles (play), or one floating button (-2, -3).
 int shown_buttons(int *first)
 {
-    if (controls == Controls::play) return *first = 0, kToggleCount;
+    if (controls == Controls::play) return *first = column_hidden ? kHideItem : 0, column_hidden ? 1 : kToggleCount + 1;
     if (controls == Controls::menu) return *first = kKeysButton, keys_hidden(kKeysButton) ? 0 : 1;
     if (controls == Controls::movie) return *first = kSkipButton, 1;
     return *first = 0, 0;
@@ -851,6 +1025,15 @@ int toggle_at(float wx, float wy)
         int i = first + k;
         if (keys_hidden(i)) continue;
         hostos::Rect r = toggle_rect(i);
+        if (i >= 0 && touch_icons_on()) {       // small buttons: a finger between two, or left of them, counts
+            const ToggleColumn c = toggle_column();
+            if (r.x <= usable.x + c.edge) {
+                r.w += r.x;
+                r.x = 0;
+            }
+            r.w += c.gap;
+            r.h += c.gap;
+        }
         if (wx >= r.x && wx < r.x + r.w && wy >= r.y && wy < r.y + r.h) return i;
     }
     return -1;
@@ -954,6 +1137,7 @@ void quit()
 
 void play_timed();
 void present_now(const void *pixels, int width, int height, int pitch);
+void forget_present_period();
 // A present asked for off the main thread (the game's mouse timer thread:
 // WWMouseClass::Low_Hide_Mouse unlocks the primary surface) is deferred to the
 // main thread: SDL's renderer (Metal) is not thread-safe, and two threads
@@ -1514,6 +1698,8 @@ void sync_toolbar()
     hostos::keys_button_set(toggles[kKeysToggle].on || text_input_on);
 }
 void press_toggle(int i);
+void set_modifier_toggle(int i, bool on);
+void set_attack_move(bool on);
 // The toolbar's game commands by unique name (ra2_native_command: ra2/glue/mainloop_native.inc,
 // yr/glue/yr_app_hooks.cpp; the weak default has none), run by the next frame() on the game's
 // thread, as a hotkey's command runs from the game loop.
@@ -1543,7 +1729,17 @@ void toolbar_tapped(int i)
         else press_toggle(kKeysToggle);
         return;
     }
-    if (controls != Controls::play || keys_hidden(i)) {
+    if (i == kHideItem && controls == Controls::play && !system_toolbar) {
+        column_hidden = !column_hidden;
+        if (column_hidden) {        // a mode left on would hold its key unseen
+            set_attack_move(false);
+            for (int j = kFireToggle; j <= kAddToggle; ++j) set_modifier_toggle(j, false);
+        }
+        fprintf(stderr, "host: touch column %s\n", column_hidden ? "hidden" : "shown");
+        redraw();
+        return;
+    }
+    if (controls != Controls::play || keys_hidden(i) || column_hidden || i >= kToggleCount) {
         fprintf(stderr, "host: toolbar item %d tapped while hidden: nothing\n", i);
         return;
     }
@@ -1664,10 +1860,16 @@ void keys_screen_changed()
         sync_toolbar();
     }
 }
+// The main menu shown, no movie and no dialog over it: the app's idle step there (main_menu_idle).
+void main_menu_watch()
+{
+    if (main_menu_idle && !ra2port::movie_playing() && ra2port_menu_shown() && ra2port::main_menu_shown()) main_menu_idle();
+}
 // The touch controls follow the game (lane C10): the toolbar in play, the Keys button in the
 // menus, the Skip button during a cutscene (Controls).
 void show_controls()
 {
+    main_menu_watch();
     if (!touch_ui) return;
     Controls want = ra2port::movie_playing() ? Controls::movie
                     : ra2port_menu_shown()   ? Controls::menu
@@ -1774,8 +1976,18 @@ bool mouse_from_touch(SDL_Event const &e)
     return false;
 #endif
 }
+// The pointer in use changed (issue 56). touch_auto and a desktop show the game's cursor always.
+void use_mouse(bool mouse)
+{
+    if (mouse == mouse_in_use) return;
+    mouse_in_use = mouse;
+    if (!touch_ui || touch_auto) return;
+    fprintf(stderr, "host: %s\n", mouse ? "a mouse is the pointer: the game's cursor shown" : "a touch: the game's cursor hidden");
+    if (mouse) ra2_native_show_game_cursor();
+}
 void finger_event(SDL_TouchFingerEvent const &f, Uint32 type)
 {
+    if (type == SDL_EVENT_FINGER_DOWN && touch_ui) use_mouse(false);
     bool scripted = f.touchID == script_touch;
     if (scripted && type == SDL_EVENT_FINGER_DOWN && scripted_count < 10) scripted_down[scripted_count++] = f.fingerID;
     if (scripted && (type == SDL_EVENT_FINGER_UP || type == SDL_EVENT_FINGER_CANCELED))
@@ -1926,6 +2138,7 @@ void resume_unreported_foreground()
     active_since = 0;
     if (in_background) {
         in_background = false;
+        picture_upload_all = hd_upload_all = true;
         layout_dirty = true;
         update_pause();
     }
@@ -1992,6 +2205,7 @@ void pump_events()
             }
             if (input && !ours) continue;
         }
+        const float raw_x = e.button.x, raw_y = e.button.y;     // a mouse button's place in the window
         if (renderer && !scripted) convert_event(e);
         switch (e.type) {
         case SDL_EVENT_QUIT:
@@ -2008,6 +2222,10 @@ void pump_events()
             drop_picture_textures();
             layout_dirty = true;
             redraw();
+            break;
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:          // the window moved to another display
+        case SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED:    // the display's mode (refresh rate) changed
+            forget_present_period();
             break;
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
             fullscreen_latched = e.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN;
@@ -2058,6 +2276,7 @@ void pump_events()
             if (e.motion.which == SDL_TOUCH_MOUSEID) break;     // touches have their own gestures (touch.cpp)
             if (!scripted && mouse_from_touch(e)) break;
             clamp_to_picture(e.motion.x, e.motion.y);
+            if (e.motion.which != SDL_PEN_MOUSEID && (scripted || e.motion.xrel != 0 || e.motion.yrel != 0)) use_mouse(true);
             if (e.motion.which == SDL_PEN_MOUSEID) {
                 hold_pen_off_edges(e.motion.x, e.motion.y);
                 if (pen_scroll_event(e.type, 0, e.motion.x, e.motion.y)) break;
@@ -2067,6 +2286,22 @@ void pump_events()
         case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: {
             if (e.button.which == SDL_TOUCH_MOUSEID) break;
             if (!scripted && mouse_from_touch(e)) break;
+            if (e.button.which != SDL_PEN_MOUSEID) use_mouse(true);
+            // A click on a drawn touch control presses it (issue 56: it went to the map under it).
+            static bool control_pressed = false;
+            if (e.button.button == SDL_BUTTON_LEFT && e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                float cx = 0, cy = 0;
+                game_to_window(e.button.x, e.button.y, &cx, &cy);
+                int t = toggle_at(scripted ? cx : raw_x, scripted ? cy : raw_y);
+                control_pressed = t != -1;
+                if (control_pressed) {
+                    toolbar_tapped(t);
+                    break;
+                }
+            } else if (e.button.button == SDL_BUTTON_LEFT && control_pressed) {
+                control_pressed = false;
+                break;
+            }
             clamp_to_picture(e.button.x, e.button.y);
             if (e.button.button != SDL_BUTTON_LEFT && e.button.button != SDL_BUTTON_RIGHT) break;
             if (e.button.which == SDL_PEN_MOUSEID) {
@@ -2182,7 +2417,7 @@ void pump_events()
     forget_lost_fingers();
     touch_moves_due();
     static const bool keep_cursor = getenv("RA2_NATIVE_TOUCH_CURSOR") != nullptr;
-    if (touch_ui && !touch_auto && !keep_cursor) ra2_native_hide_game_cursor();     // touch_auto: the mouse's too (lane L13)
+    if (touch_ui && !touch_auto && !keep_cursor && !mouse_in_use) ra2_native_hide_game_cursor();     // touch_auto: the mouse's too (lane L13)
     if (render_scale > 1) {
         // A render scale above 1 (lane C16): the layout of a dialog in play follows the dialog on top.
         // (its handle, rectangle and visible controls: the menu's screens change them).
@@ -2261,6 +2496,31 @@ void present(const void *pixels, int width, int height, int pitch, int bits)
     if (SDL_IsMainThread() && SDL_GetTicks() - last_present_ms >= 100) present_deferred();
 }
 
+// The touch controls' icons at the size drawn last (touch_icons.hpp), made again after a renderer reset.
+SDL_Texture *icon_textures[touch_icons::kIcons] = {};
+int icon_px = 0;
+void drop_icon_textures()
+{
+    for (SDL_Texture *&t : icon_textures) {
+        if (t) SDL_DestroyTexture(t);
+        t = nullptr;
+    }
+}
+SDL_Texture *icon_texture(int icon, int px)
+{
+    if (px != icon_px) drop_icon_textures();
+    icon_px = px;
+    SDL_Texture *&t = icon_textures[icon];
+    if (t || px <= 0) return t;
+    t = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, px, px);
+    if (!t) return nullptr;
+    const std::vector<uint32_t> argb = touch_icons::draw(icon, px);
+    SDL_UpdateTexture(t, nullptr, argb.data(), px * 4);
+    SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);      // drawn pixel for pixel
+    return t;
+}
+
 // The touch controls over the picture (Scout1248): the toggles, and while the device
 // is folded a note in place of the game.
 void draw_overlay(float density)
@@ -2282,14 +2542,24 @@ void draw_overlay(float density)
         if (keys_hidden(i)) continue;
         hostos::Rect r = toggle_rect(i);
         SDL_FRect box = {(float)(r.x * density), (float)(r.y * density), (float)(r.w * density), (float)(r.h * density)};
-        bool on = i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
+        bool on = i == kHideItem ? false : i >= 0 ? toggles[i].on : i == kKeysButton && (toggles[kKeysToggle].on || text_input_on);
         if (on) SDL_SetRenderDrawColor(renderer, 200, 30, 20, 210);
-        else SDL_SetRenderDrawColor(renderer, 0, 0, 0, 150);
+        else SDL_SetRenderDrawColor(renderer, 0, 0, 0, i >= 0 && touch_icons_on() ? 90 : 150);     // the icons: more of the game shows
         SDL_RenderFillRect(renderer, &box);
+        if (i >= 0 && touch_icons_on()) {
+            const int px = (int)(box.w * 0.74f + 0.5f);
+            if (SDL_Texture *t = icon_texture(i == kHideItem && column_hidden ? touch_icons::kShow : i, px)) {
+                SDL_SetTextureColorMod(t, 255, on ? 255 : 215, on ? 255 : 90);
+                SDL_FRect at = {floorf(box.x + (box.w - px) / 2), floorf(box.y + (box.h - px) / 2), (float)px, (float)px};
+                SDL_RenderTexture(renderer, t, nullptr, &at);
+                continue;
+            }
+        }
         SDL_SetRenderDrawColor(renderer, 230, 200, 60, 230);
         SDL_RenderRect(renderer, &box);
         char label[8];
-        snprintf(label, sizeof label, "%s", i == kSkipButton ? "SKIP" : i == kKeysButton ? "KEYS" : toggles[i].label);
+        snprintf(label, sizeof label, "%s", i == kSkipButton ? "SKIP" : i == kKeysButton ? "KEYS"
+                 : i == kHideItem ? (column_hidden ? "SHOW" : "HIDE") : toggles[i].label);
         float tw = 8.0f * (float)strlen(label);
         // 1.25 times the debug font, narrower for a label wider than its button (A-MOVE: 60 points in 44).
         const float upp = (float)units_per_point();
@@ -2516,6 +2786,7 @@ int hd_w = 0, hd_h = 0, hd_scale = 2;   // hd_scale: the overlay texture's, take
 constexpr int kHdAreas = 64;
 int hd_areas[kHdAreas][4], hd_area_count = 0;   // the areas written last (1x pixels: x, y, w, h)
 bool hd_shown = false;
+std::vector<uint32_t> hd_last;   // the overlay as its texture holds it
 // A mode change drops any present not yet made (Scout1250): `Deferred` holds the game surface's
 // pixels by pointer, and the mode change frees the surface those pixels belonged to, so presenting
 // it afterwards memcpys from freed memory. Both the textures and the pending present go here, so the
@@ -2533,6 +2804,7 @@ extern "C" void ra2_sdl_host_mode_changed(void)
 // change the size, so that check alone would keep the stale one.
 void drop_picture_textures()
 {
+    drop_icon_textures();
     if (texture) SDL_DestroyTexture(texture);
     texture = nullptr;
     tex_w = tex_h = 0;
@@ -2541,10 +2813,13 @@ void drop_picture_textures()
     hd_w = hd_h = 0;
     hd_area_count = 0;
     hd_shown = false;
+    picture_upload_all = hd_upload_all = true;   // new textures: the next picture and overlay go up whole
+    hd_last.clear();
 }
-void hd_update(const void *pixels, int width, int height, int pitch)
+// Returns whether the overlay shown changed (its areas or their pixels).
+bool hd_update(const void *pixels, int width, int height, int pitch)
 {
-    if (!pixels) return;      // the last picture again: the overlay stays as it is
+    if (!pixels) return false;      // the last picture again: the overlay stays as it is
     int N = ra2_hd_scale();
     if (hd_w != width || hd_h != height || hd_scale != N) {
         if (hd_texture) SDL_DestroyTexture(hd_texture);
@@ -2563,30 +2838,218 @@ void hd_update(const void *pixels, int width, int height, int pitch)
         for (int y = old_areas[k][1] * N; y < (old_areas[k][1] + old_areas[k][3]) * N; ++y)
             memset(&hd_argb[(size_t)y * W + old_areas[k][0] * N], 0, (size_t)old_areas[k][2] * N * sizeof(uint32_t));
     bool any = ra2_hd_overlay(pixels, pitch, width, height, hd_argb.data(), hd_areas, kHdAreas, &hd_area_count) != 0;
-    if (!any && !hd_shown) return;
+    if (!any && !hd_shown) return false;
     if (!hd_texture) {
         hd_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, W, height * N);
-        if (!hd_texture) return;
+        hd_upload_all = true;
+        if (!hd_texture) return true;
         SDL_SetTextureBlendMode(hd_texture, SDL_BLENDMODE_BLEND);
-        SDL_UpdateTexture(hd_texture, nullptr, hd_argb.data(), W * sizeof(uint32_t));
     }
     SDL_SetTextureScaleMode(hd_texture, picture_scale_mode);
-    // The areas cleared and the areas written go up.
+    // Nothing goes up when the overlay is as it was (the same areas, the same pixels in them: hd_last
+    // holds what the texture has), as it is in most pictures where the units stand still.
+    if (hd_last.size() != hd_argb.size()) {
+        hd_last.assign(hd_argb.size(), 0);
+        hd_upload_all = true;
+    }
+    bool changed = hd_upload_all || hd_shown != any || old_count != hd_area_count ||
+                   memcmp(old_areas, hd_areas, sizeof(int) * 4 * hd_area_count) != 0;
+    for (int k = 0; k < hd_area_count && !changed; ++k)
+        for (int y = hd_areas[k][1] * N; y < (hd_areas[k][1] + hd_areas[k][3]) * N && !changed; ++y) {
+            size_t i = (size_t)y * W + hd_areas[k][0] * N;
+            changed = memcmp(&hd_argb[i], &hd_last[i], (size_t)hd_areas[k][2] * N * sizeof(uint32_t)) != 0;
+        }
+    hd_shown = any;
+    if (!changed) return false;
+    // The areas cleared and the areas written go up (the whole texture after a reset).
     auto upload = [&](const int *a) {
         SDL_Rect r = {a[0] * N, a[1] * N, a[2] * N, a[3] * N};
-        if (r.w > 0 && r.h > 0) SDL_UpdateTexture(hd_texture, &r, &hd_argb[(size_t)r.y * W + r.x], W * sizeof(uint32_t));
+        if (r.w <= 0 || r.h <= 0) return;
+        SDL_UpdateTexture(hd_texture, &r, &hd_argb[(size_t)r.y * W + r.x], W * sizeof(uint32_t));
+        for (int y = r.y; y < r.y + r.h; ++y)
+            memcpy(&hd_last[(size_t)y * W + r.x], &hd_argb[(size_t)y * W + r.x], (size_t)r.w * sizeof(uint32_t));
     };
+    if (hd_upload_all) {
+        int all[4] = {0, 0, width, height};
+        upload(all);
+        hd_upload_all = false;
+        return true;
+    }
     for (int k = 0; k < old_count; ++k) upload(old_areas[k]);
     for (int k = 0; k < hd_area_count; ++k) upload(hd_areas[k]);
-    hd_shown = any;
+    return true;
 }
 
 bool presents_frozen = false;   // the combined app's swap (lane Y5): the last frame stays
+// A mod's splash picture , drawn over the game's start-up frames while they are still black
+// (the game reads its archives and rules meanwhile) and never again after its first picture: Splash=<file> in the
+// mod's mod.ini, else splash.png, else Resources/splashScreen.png (a CnCNet client's).
+// A PNG, centred in the game picture's place, at most 60% of its width and 40% of its height. Drawn with the game's
+// frames, so it takes their layout (drawn at the window's making it showed in a quarter of an iPad's screen).
+std::string mod_splash_path()
+{
+    const char *dir = ra2port::mod_dir();
+    if (!dir || !*dir) return std::string();
+    std::string root = dir;
+    std::vector<std::string> names;
+    if (FILE *f = fopen((root + "/mod.ini").c_str(), "r")) {
+        char line[512];
+        while (fgets(line, sizeof line, f)) {
+            char *p = line;
+            while (*p == ' ' || *p == '\t') ++p;
+            if (strncasecmp(p, "Splash", 6) != 0) continue;
+            p += 6;
+            while (*p == ' ' || *p == '\t') ++p;
+            if (*p != '=') continue;
+            ++p;
+            while (*p == ' ' || *p == '\t') ++p;
+            size_t n = strcspn(p, ";\r\n");
+            while (n > 0 && (p[n - 1] == ' ' || p[n - 1] == '\t')) --n;
+            std::string name(p, n);
+            for (char &c : name) if (c == '\\') c = '/';
+            if (!name.empty() && name.find("..") == std::string::npos) names.push_back(name);
+        }
+        fclose(f);
+    }
+    names.push_back("splash.png");
+    names.push_back("Resources/splashScreen.png");
+    for (const std::string &name : names) {
+        std::string path = root + "/" + name;
+        if (access(path.c_str(), R_OK) == 0) return path;
+    }
+    return std::string();
+}
+
+int splash_state = 0;     // 0: not looked for, 1: shown while the frames are black, 2: done
+SDL_Texture *splash_texture = nullptr;
+int splash_w = 0, splash_h = 0;
+
+// Whether the splash goes over this frame (it ends for good at the game's first frame with anything in it).
+bool splash_wanted(const void *pixels, int width, int height, int pitch)
+{
+    if (splash_state == 2) return false;
+    if (splash_state == 0) {
+        splash_state = 2;
+        std::string path = mod_splash_path();
+        if (path.empty()) return false;
+        SDL_Surface *picture = SDL_LoadPNG(path.c_str());
+        if (!picture) {
+            fprintf(stderr, "host: mod splash %s not read: %s\n", path.c_str(), SDL_GetError());
+            return false;
+        }
+        splash_texture = SDL_CreateTextureFromSurface(renderer, picture);
+        splash_w = picture->w;
+        splash_h = picture->h;
+        SDL_DestroySurface(picture);
+        if (!splash_texture) return false;
+        SDL_SetTextureScaleMode(splash_texture, SDL_SCALEMODE_LINEAR);
+        splash_state = 1;
+        fprintf(stderr, "host: mod splash %s (%dx%d)\n", path.c_str(), splash_w, splash_h);
+    }
+    const unsigned char *row = (const unsigned char *)pixels;
+    bool blank = row != nullptr;
+    for (int y = 0; blank && y < height; ++y, row += pitch)
+        for (int x = 0; x < width * 2; ++x)
+            if (row[x]) { blank = false; break; }
+    if (!blank) {
+        SDL_DestroyTexture(splash_texture);
+        splash_texture = nullptr;
+        splash_state = 2;
+        fprintf(stderr, "host: mod splash ends (the game's first picture)\n");
+    }
+    return blank;
+}
+
+void draw_splash(const SDL_FRect &area)
+{
+    if (!splash_texture || area.w <= 0 || area.h <= 0) return;
+    float scale = area.w * 0.6f / splash_w;
+    if (splash_h * scale > area.h * 0.4f) scale = area.h * 0.4f / splash_h;
+    SDL_FRect at = {area.x + (area.w - splash_w * scale) / 2, area.y + (area.h - splash_h * scale) / 2,
+                    splash_w * scale, splash_h * scale};
+    SDL_RenderTexture(renderer, splash_texture, nullptr, &at);
+}
+// The display refresh period the present throttle reads (see present_now). Kept until the
+// window's display or that display's current mode changes (pump_events resets it on
+// SDL_EVENT_WINDOW_DISPLAY_CHANGED and SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED), so a move
+// to a display with another refresh rate does not leave a stale period behind.
+Uint64 present_period_ns = 0;
+SDL_DisplayID present_period_display = 0;
+// The game's Main_Loop frame number (frame() below), so present_now can tell the extra presents
+// within one game frame (the cursor redraw) from the next frame's own picture.
+int present_loop_frame = 0;
+void forget_present_period()
+{
+    present_period_ns = 0;
+    present_period_display = 0;
+}
 void present_now(const void *pixels, int width, int height, int pitch)
 {
     if (in_background || !renderer) return;     // iOS: no drawing in the background
     if (presents_frozen) return;
+    // One present a display refresh at most, with vsync on (Scout1249, the user's judder: "it
+    // only stutters when I move the mouse in the game window"). The game draws its own cursor,
+    // and as the pointer moves it redraws it and unlocks the primary, which reaches the host as
+    // another blit wanting a present. With vsync on every present waits for the next vblank, so
+    // presents asked for faster than the display can show take their slot from the game's own
+    // frame. Measured on the user's machine, wiggling the mouse in play: 60 presents a second
+    // and 14.7 game frames a second -- four presents for every frame, the animation stopping
+    // while the pointer moved, and the same run with the mouse still gave 60.7 frames. The
+    // surface holds the newest picture, so a present that arrives early loses nothing by
+    // waiting: the next one shows the cursor where it is by then.
+    // Only with vsync on: with it off the renderer does not wait for the display, so presents
+    // are not limited to the refresh rate and the host keeps presenting as it did before.
+    // Only a new picture from the game (pixels) is throttled: a re-present of the picture
+    // already in the texture (pixels == nullptr: redraw after a layout change, the step
+    // server's screenshot) draws nothing new and must not be held back, or a screenshot
+    // taken right after a frame would wait for the next present that never comes.
+    // Only extra presents within the same game frame are held back: a game frame's own picture
+    // goes out even when it arrives a little before one display period has passed, and vsync
+    // makes it wait for the next vblank. Deferring that frame instead let the loop fall back
+    // to its own 62.5 fps timer and miss refreshes with the mouse still (Mike's measurement on
+    // the Mac, 60 Hz: 62.5 game frames a second, about 57 presents, before this).
+    if (pixels && picture_vsync) {
+        static Uint64 last_drawn_ns = 0;
+        static int last_drawn_frame = -1;
+        SDL_DisplayID id = window ? SDL_GetDisplayForWindow(window) : SDL_GetPrimaryDisplay();
+        if (!present_period_ns || id != present_period_display) {
+            double hz = 60.0;
+            const SDL_DisplayMode *mode = id ? SDL_GetCurrentDisplayMode(id) : nullptr;
+            if (mode && mode->refresh_rate_numerator > 0 && mode->refresh_rate_denominator > 0)
+                hz = (double)mode->refresh_rate_numerator / (double)mode->refresh_rate_denominator;
+            else if (mode && mode->refresh_rate > 1.0f)
+                hz = (double)mode->refresh_rate;
+            if (hz < 1.0) hz = 60.0;
+            present_period_ns = (Uint64)(1e9 / hz);
+            present_period_display = id;
+        }
+        Uint64 now_ns = SDL_GetTicksNS();
+        if (last_drawn_ns && present_loop_frame == last_drawn_frame && now_ns - last_drawn_ns < present_period_ns) {
+            // Too soon for the display to show another in this game frame: keep the request
+            // for a later pump.
+            deferred_pending = true;
+            return;
+        }
+        last_drawn_ns = now_ns;
+        last_drawn_frame = present_loop_frame;
+    }
     last_present_ms = SDL_GetTicks();
+    // RA2_NATIVE_PRESENT_COUNT=1 (diagnostics, Scout1249): presents a second against the game's
+    // own frames a second. One line per 5 s.
+    {
+        static const bool count = getenv("RA2_NATIVE_PRESENT_COUNT") != nullptr;
+        if (count) {
+            static Uint64 since = 0; static unsigned n = 0;
+            Uint64 now = SDL_GetTicks();
+            if (!since) since = now;
+            ++n;
+            if (now - since >= 5000) {
+                fprintf(stderr, "presents: %.1f a second\n", n * 1000.0 / (double)(now - since));
+                fflush(stderr);
+                since = now; n = 0;
+            }
+        }
+    }
     if (!texture || tex_w != width || tex_h != height) {
         battle_ok = false;
         if (texture) SDL_DestroyTexture(texture);
@@ -2605,7 +3068,11 @@ void present_now(const void *pixels, int width, int height, int pitch)
         widescreen_own_change = false;
         fit_window(width, height);
         update_layout();
-        texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, width, height);
+        SDL_PixelFormat format = picture_texture_format();
+        texture = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_STREAMING, width, height);
+        texture_wide = format != SDL_PIXELFORMAT_RGB565;
+        picture_upload_all = true;
+        if (texture) SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);     // opaque, as the RGB565 texture was
         // Sharp pixels at any scale (Retina 2x, fullscreen's fractional fit), unless the
         // Picture scaling enhancement chose another mode.
         if (texture) SDL_SetTextureScaleMode(texture, picture_scale_mode);
@@ -2648,12 +3115,9 @@ void present_now(const void *pixels, int width, int height, int pitch)
         Uint64 now_ms = SDL_GetTicks();
         if (!layout_dirty && window && now_ms - size_checked_ms >= 500) {
             size_checked_ms = now_ms;
-            int ww = 0, wh = 0;
-            SDL_GetWindowSize(window, &ww, &wh);
-            hostos::Rect now = hostos::Rect{0, 0, (double)ww, (double)wh};
-            void *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
-            hostos::Rect r;
-            if (native && hostos::usable_rect(native, &r) && r.w > 0 && r.h > 0) now = r;
+            hostos::Rect now;
+            void *native = nullptr;
+            read_usable(&now, &native);
             if (fabs(now.x - usable.x) > 0.5 || fabs(now.y - usable.y) > 0.5 || fabs(now.w - usable.w) > 0.5 || fabs(now.h - usable.h) > 0.5) {
                 fprintf(stderr, "host: window now %.0fx%.0f points (the layout had %.0fx%.0f): laid out again\n", now.w, now.h, usable.w, usable.h);
                 layout_dirty = true;
@@ -2661,7 +3125,7 @@ void present_now(const void *pixels, int width, int height, int pitch)
         }
     }
     if (layout_dirty) update_layout();
-    if (pixels) SDL_UpdateTexture(texture, nullptr, pixels, pitch);
+    if (pixels && texture) upload_picture(pixels, width, height, pitch);
     hd_update(pixels, width, height, pitch);
     // No drawing while the window's drawable has no size (lane P32: a renderer made on the window
     // the combined app keeps, after a swap, before the window has its size back, or with no screen
@@ -2679,6 +3143,7 @@ void present_now(const void *pixels, int width, int height, int pitch)
         drawable_waiting = false;
     }
     float density = pixel_density();
+    bool splash = splash_wanted(pixels, width, height, pitch);
     // The picture (with_hd: and the HD vehicles' overlay; RA2_NATIVE_HD_COMPARE dumps it both ways).
     auto draw_picture = [&](bool with_hd) {
         bool hd_was = hd_shown;
@@ -2686,6 +3151,27 @@ void present_now(const void *pixels, int width, int height, int pitch)
         SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
         SDL_RenderClear(renderer);
         SDL_FRect dst = {(float)(picture.x * density), (float)(picture.y * density), (float)(picture.w * density), (float)(picture.h * density)};
+        // Scale movies (enhancement): while a full movie plays, draw its rectangle from the picture as
+        // large as the picture holds, keeping its shape. Done here, at composite time, and not in the
+        // game's surface: the game draws a movie over its own 640x480 rectangle and assumes only that
+        // much of the picture changed, so enlarging it in place left the next screen half scaled (the
+        // Movies & Credits backdrop stretched with its buttons at the old size).
+        int mvx = 0, mvy = 0, mvw = 0, mvh = 0;
+        if (texture && ra2port::movie_scale() && ra2port::movie_rect(&mvx, &mvy, &mvw, &mvh) &&
+            mvw > 0 && mvh > 0 && mvw <= width && mvh <= height) {
+            double fit = (double)picture.w / mvw < (double)picture.h / mvh ? (double)picture.w / mvw : (double)picture.h / mvh;
+            if (fit > 1.0) {
+                SDL_FRect src = {(float)mvx, (float)mvy, (float)mvw, (float)mvh};
+                float w = (float)(mvw * fit), h = (float)(mvh * fit);
+                SDL_FRect to = {(float)(picture.x * density) + (float)((picture.w - w) / 2) * density,
+                                (float)(picture.y * density) + (float)((picture.h - h) / 2) * density,
+                                w * density, h * density};
+                SDL_RenderTexture(renderer, texture, &src, &to);
+                draw_overlay(density);
+                hd_shown = hd_was;
+                return;
+            }
+        }
         int box_w = 0, box_h = 0;
         if (texture && !regions.empty() && dialog_box_shown(&box_w, &box_h) && fill_menu_bands(density)) {
             // The in-play dialogs' box with Menu fill's Blurred backdrop (lane P100): drawn with its bands.
@@ -2706,6 +3192,7 @@ void present_now(const void *pixels, int width, int height, int pitch)
             SDL_RenderTexture(renderer, texture, nullptr, &dst);
             if (hd_shown && hd_texture) SDL_RenderTexture(renderer, hd_texture, nullptr, &dst);
         }
+        if (splash) draw_splash(dst);
         draw_overlay(density);
         hd_shown = hd_was;
     };
@@ -2991,7 +3478,7 @@ void script_parse_line(char *line)
             if (script_ms >= 0) { s.ms = script_ms; s.frame = 0x7FFFFFFF; s.dialog = script_dialog; }
             s.event.type = kScriptedToolbar;
             s.event.user.code = tokens.size() >= 3 ? atoi(tokens[2].c_str()) : -1;
-            ok = (s.event.user.code >= 0 && s.event.user.code < kToggleCount) || s.event.user.code == kSkipButton
+            ok = (s.event.user.code >= 0 && s.event.user.code <= kHideItem) || s.event.user.code == kSkipButton
                  || s.event.user.code == kKeysButton;
             if (ok) script_out->push_back(s);
             if (!ok) fprintf(stderr, "input-script: cannot read line %d %s\n", frame, action.c_str());
@@ -3163,6 +3650,7 @@ std::vector<size_t> timed;      // indices of timed events, in order
 size_t timed_next = 0;
 void frame(int number)
 {
+    present_loop_frame = number;
     release_held_buttons();
     // Every 30 s of play, the frame rate and (iOS) memory and thermal state in the log
     // (Scout1248).
@@ -3504,6 +3992,9 @@ const ra2port::Host sdl_host = {create_window, pump_events, present, set_relativ
 bool SDLCALL lifecycle_watch(void *, SDL_Event *e)
 {
     switch (e->type) {
+    case SDL_EVENT_RENDER_TARGETS_RESET: case SDL_EVENT_RENDER_DEVICE_RESET:
+        picture_upload_all = hd_upload_all = true;     // the textures' pixels may be gone: the next picture goes up whole
+        break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND: case SDL_EVENT_DID_ENTER_BACKGROUND:
         // A network game (lane C22): the resign active (WILL_ENTER_BACKGROUND, from the scene's
         // sceneWillResignActive) leaves it running; the real background (DID_ENTER_BACKGROUND)
@@ -3538,6 +4029,7 @@ bool SDLCALL lifecycle_watch(void *, SDL_Event *e)
         if (in_background) {
             fprintf(stderr, "host: foreground%s\n", background_runs ? " (network game ran on)" : "");
             in_background = false;
+            picture_upload_all = hd_upload_all = true;
             background_runs = false;
             background_leaving = false;
             hostos::background_task_end();
@@ -3572,6 +4064,28 @@ void ra2_host_set_vsync(bool on)
     if (picture_vsync == on) return;
     picture_vsync = on;
     if (renderer) SDL_SetRenderVSync(renderer, on ? 1 : 0);
+}
+// Scale movies (enhancement): the host enlarges a playing movie at composite time (draw_picture),
+// from the rectangle BinkCopyToBuffer recorded (ra2port::movie_rect), instead of drawing it at
+// its own 640x480. The flag lives in the port (ra2port::set_movie_scale, read by the host each
+// frame), so setting it here costs nothing per frame. RA2_NATIVE_MOVIE_SCALE=1|0 overrides it for
+// a test run.
+void ra2_host_set_movie_scale(bool on)
+{
+    if (const char *env = getenv("RA2_NATIVE_MOVIE_SCALE")) on = *env && *env != '0';
+    ra2port::set_movie_scale(on);
+}
+// Enhancements > Pause when unfocused (enhancements.cpp apply): on, the game is told of a focus
+// loss and stops where it is, as the original does; off, it is told nothing and keeps playing,
+// and the host does not pause on the loss either. See ignore_system_focus. The environment
+// variables keep the last word when named (RA2_NATIVE_IGNORE_FOCUS, RA2_NATIVE_FOCUS_PAUSE).
+void ra2_host_set_focus_pause(bool on)
+{
+    if (!ignore_focus_forced) ignore_system_focus = !on;
+    if (!pause_focus_forced) pause_on_focus_loss = app_mode && on;
+    fprintf(stderr, "host: focus pause %s: focus reports %s%s, host pause %s\n",
+            on ? "on" : "off", ignore_system_focus ? "ignored" : "passed on",
+            ignore_focus_forced ? " (RA2_NATIVE_IGNORE_FOCUS)" : "", pause_on_focus_loss ? "on" : "off");
 }
 // Menu fill: 0 off (the original look), 1 blurred backdrop, 2 scale to fit (lane Y11b); RA2_NATIVE_MENU_FILL=backdrop|fit|off
 // overrides it (tests, the C11 prototype's variable).
@@ -3612,10 +4126,13 @@ void ra2_host_set_touch_oneshot(bool on)
 void ra2_install_sdl_host()
 {
     ra2port::set_host(&sdl_host);
-    if (const char *v = getenv("RA2_NATIVE_FOCUS_PAUSE")) pause_on_focus_loss = *v == '1';
-    if (const char *v = getenv("RA2_NATIVE_IGNORE_FOCUS")) ignore_system_focus = *v == '1';
+    if (const char *v = getenv("RA2_NATIVE_FOCUS_PAUSE")) { pause_on_focus_loss = *v == '1'; pause_focus_forced = true; }
+    if (const char *v = getenv("RA2_NATIVE_IGNORE_FOCUS")) { ignore_system_focus = *v == '1'; ignore_focus_forced = true; }
     // Touches make their own gestures (touch.cpp), never SDL's mouse.
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    // Nor the other way round (issue 56): on Android and iOS SDL makes a finger of a mouse's left button too, so a press
+    // was a touch as well: a drag panned the map in place of the selection box.
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
     // An Apple Pencil is a mouse (its hover moves the cursor, its tip is the left button), never a
     // finger as well: SDL sent each tip both ways, and the gesture's tap clicked a second time
     // after the mouse's click (user report: the pencil clicked by itself).
@@ -3643,6 +4160,11 @@ void ra2_sdl_host_options(bool app, bool fullscreen, void (*on_quit)())
     want_fullscreen = fullscreen;
     before_exit = on_quit;
     pause_on_focus_loss = app;
+}
+// The app's step at the main menu (main.cpp: a restart waiting for it, tests).
+void ra2_sdl_host_main_menu_handler(void (*idle)())
+{
+    main_menu_idle = idle;
 }
 // The touch app (iOS, main.cpp; Scout1248): checkpoints when it goes to the background and
 // every `checkpoint_seconds` of play.
@@ -3674,6 +4196,7 @@ void ra2_sdl_host_release()
     // The touches' own gestures (ra2_install_sdl_host) were this game's: SDL's mouse from touches is
     // back on for whatever the window shows next (the launcher takes fingers itself either way).
     SDL_ResetHint(SDL_HINT_TOUCH_MOUSE_EVENTS);
+    SDL_ResetHint(SDL_HINT_MOUSE_TOUCH_EVENTS);
     if (renderer) SDL_DestroyRenderer(renderer);   // its textures with it
     renderer = nullptr;
     texture = nullptr;

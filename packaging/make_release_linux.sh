@@ -202,13 +202,13 @@ xdg_test="$stage/xdg-test"
 XDG_DATA_HOME="$xdg_test" "$app/install-desktop.sh" >/dev/null
 desktop_file="$xdg_test/applications/ra2.desktop"
 [[ -s "$desktop_file" ]] || die "install-desktop.sh wrote no desktop entry"
-grep -qxF "Exec=\"$app/ra2yr-native\"" "$desktop_file" ||
+grep -qxF "Exec=env RA2_NATIVE_LAUNCHER=1 \"$app/ra2yr-native\"" "$desktop_file" ||
   die "install-desktop.sh's Exec line is not this copy's absolute path: $(grep '^Exec=' "$desktop_file" || true)"
 [[ -s "$xdg_test/icons/hicolor/256x256/apps/ra2.png" ]] || die "install-desktop.sh installed no icon"
 if command -v desktop-file-validate >/dev/null 2>&1; then
   desktop-file-validate "$desktop_file" || die "install-desktop.sh wrote an invalid desktop entry"
 fi
-say "desktop: install-desktop.sh writes Exec=\"$app/ra2yr-native\""
+say "desktop: install-desktop.sh writes Exec=env RA2_NATIVE_LAUNCHER=1 \"$app/ra2yr-native\""
 
 # The README the artifact carries states the same glibc the check above enforced and names the desktop installer;
 # otherwise the tarball would tell a player a version the binaries do not actually run on, or a step that is not there.

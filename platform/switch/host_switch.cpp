@@ -583,6 +583,19 @@ void ra2_enh_accept(void) {
     menu_cursor_dirty=true;
 }
 
+// The dialog's page callbacks. Switch has the one graphics page: no Mod settings page to
+// reopen, no in-process restart, no scripted mod tests.
+const char *ra2_enh_title(void) { return "Enhancements"; }
+const char *ra2_enh_heading(void) { return "Native additions (not in the original game)"; }
+const char *ra2_enh_button_label(int slot) { return slot == 0 ? "Original" : slot == 1 ? "Enhanced" : ""; }
+void ra2_enh_button(int slot) { if (slot == 0 || slot == 1) ra2_enh_set_preset(slot); }
+int ra2_enh_ok(void) { ra2_enh_accept(); return 1; }
+int ra2_enh_cancel(void) { return 1; }
+int ra2_enh_take_reopen(void) { return 0; }
+int ra2_enh_take_close_options(void) { return 0; }
+int ra2_enh_test_open_options(void) { return 0; }
+int ra2_enh_poll(void) { return 0; }
+
 int ra2_enh_zoom_gestures(void) { return 0; }
 void ra2_enh_set_render_scale(int scale) { g_render_scale = scale > 1 ? scale : 1; }
 int ra2_enh_render_scale(void) { return g_render_scale; }

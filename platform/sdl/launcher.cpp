@@ -16,7 +16,8 @@
 // screen's path), key:<return|escape|tab>, folder:<path> (answers
 // the next folder dialog; empty cancels), wait, quit. RA2_NATIVE_LAUNCHER_DUMP=<prefix> writes the screen (its real
 // pixels) to <prefix>-<n>.bmp before each action and when the launcher ends. RA2_NATIVE_LAUNCHER_BACKDROP=0 leaves
-// the game's backdrop out (the fallback is drawn).
+// the game's backdrop out (the fallback is drawn). The updates (updater.hpp; yr/tests/launcher_update.py): click:update,
+// click:whatsnew, click:updates; until:<available|note> waits.
 #include "launcher.hpp"
 
 #include <SDL3/SDL.h>
@@ -32,14 +33,18 @@
 #include "game_files.hpp"
 #include "launcher_art.hpp"
 #include "launcher_text.hpp"
+#include "updater.hpp"
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-#define LAUNCHER_IMPORTS 1      // iOS: the game files are imported into the app (no folder kept)
+#if (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__ANDROID__)
+#define LAUNCHER_IMPORTS 1      // iOS and Android (lane A1): the game files are imported into the app (no folder kept)
 #include "host_os.hpp"
 #else
 #define LAUNCHER_IMPORTS 0
+#endif
+#ifdef __ANDROID__
+#include "../android/host_android.hpp"   // Import Mods (lane A3)
 #endif
 
 namespace launcher {
@@ -100,9 +105,27 @@ void import_picked(void *user, const char *path)
     Pick *p = (Pick *)user;
     if (path && *path) {
         p->path = path;
+        // Android (host_android.cpp): the picker's copy of the folder, in the app's own files, is moved in and removed
+        // (as app_mode.hpp's import).
+        std::string staged = hostos::settings_dir() + "/ImportSource";
+        bool own_copy = staged == path;
         p->error = gamefiles::import_game_files(path, hostos::settings_dir(), game_data_dir(), ra2build::Game::ra2, true,
-                                                hostos::exclude_from_backup);
+                                                hostos::exclude_from_backup, own_copy);
+        if (own_copy) {
+            gamefiles::remove_tree(staged);
+            p->path = "the chosen folder";
+        }
     }
+    SDL_SetAtomicInt(&p->done, 1);
+}
+#endif
+
+#ifdef __ANDROID__
+// Import Mods (lane A3): the archives are copied by the activity; the game unpacks them at its start.
+void mods_picked(void *user, const char *path)
+{
+    Pick *p = (Pick *)user;
+    p->path = path ? path : "";
     SDL_SetAtomicInt(&p->done, 1);
 }
 #endif
@@ -119,6 +142,7 @@ public:
         : preferred_(preferred), data_dir_(data_dir), settings_(settings), settings_path_(settings_path)
     {
         always_ = settings_.get("launcher") == "0";
+        updates_ = settings_.get("check_updates") != "0";
         SDL_SetAtomicInt(&pick_.done, 0);
         static int shows = 0;     // each showing takes its own part of the script ('|' between them)
         int show = shows++;
@@ -152,6 +176,9 @@ public:
                  : status_[1 - preferred_].available ? (preferred_ == RA2_ENGINE_YR ? "ra2" : "yr")
                  : LAUNCHER_IMPORTS ? "import" : "change";
         fprintf(stderr, "launcher: shown (%s)\n", LAUNCHER_IMPORTS ? "imported game files" : data_dir_.empty() ? "no game folder" : data_dir_.c_str());
+        // Updates (updater.hpp): asked for once per process, never by a scripted run unless its test stands in for GitHub.
+        test_updates_ = getenv("RA2_NATIVE_UPDATE_SOURCE") != nullptr;
+        if (updates_ && (script_.empty() || test_updates_)) updater::check();
         int frame = 0;
         while (result_ == -2) {
             SDL_Event e;
@@ -160,6 +187,7 @@ public:
                 while (SDL_PollEvent(&e)) handle(e);
             }
             if (picking_ && SDL_GetAtomicInt(&pick_.done)) finish_pick();
+            update_ = updates_ ? updater::status() : updater::Status();
             draw();
             ++frame;
             if (!script_.empty() && !picking_ && frame % 6 == 0) {
@@ -169,6 +197,8 @@ public:
                 scripted(action);
             }
             SDL_RenderPresent(renderer_);
+            if (frame == 2) updater::launcher_shown();
+            if (update_.phase == updater::Phase::ready) install_update();
         }
         draw();
         dump();
@@ -197,6 +227,9 @@ private:
     Tone folder_tone_ = dim;
     bool always_ = false;
     bool folder_changed_ = false;
+    bool updates_ = true;       // "Check for updates" (check_updates in the settings)
+    bool test_updates_ = false;
+    updater::Status update_;
     std::string focus_, hover_, pressed_;
     std::vector<Button> buttons_;
     std::vector<std::string> script_;
@@ -205,6 +238,7 @@ private:
     std::string dump_prefix_;
     static int dumps_;
     bool picking_ = false;
+    bool mods_pick_ = false;    // Android: the pick is Import Mods' (lane A3)
     Pick pick_;
     int result_ = -2;       // -2 running, -1 quit, else the game
     std::unique_ptr<launcher_text::Renderer> text_;
@@ -236,6 +270,7 @@ private:
     {
         SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");    // as the game's window (host.cpp)
         SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+        SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");             // a mouse's press is not a finger's too (issue 56)
         if (window_) SDL_SetWindowTitle(window_, "RA2");
 #if LAUNCHER_IMPORTS
         else window_ = SDL_CreateWindow("RA2", 800, 600, SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
@@ -379,7 +414,11 @@ private:
 #if LAUNCHER_IMPORTS
         folder_note_ = "Choose the folder with the game in the picker. Copying takes a minute or two.";
         folder_tone_ = dim;
+#ifdef __ANDROID__
+        void *native = window_;     // (the activity's picker needs no window)
+#else
         void *native = SDL_GetPointerProperty(SDL_GetWindowProperties(window_), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
+#endif
         if (!native || !hostos::pick_import_folder(native, import_picked, &pick_)) {
             picking_ = false;
             folder_note_ = "The folder picker could not be shown.";
@@ -393,6 +432,14 @@ private:
     void finish_pick()
     {
         picking_ = false;
+        if (mods_pick_) {
+            mods_pick_ = false;
+            fprintf(stderr, "launcher: mods %s\n", pick_.path.empty() ? "not imported (cancelled, or none was a .zip or .rar)" : "copied into Mods");
+            if (pick_.path.empty()) return;
+            folder_note_ = "Mods copied. Choose one in Options, Enhancements, Mod once the game has started.";
+            folder_tone_ = good;
+            return;
+        }
         std::string chosen = pick_.path;
         fprintf(stderr, "launcher: folder chosen: %s\n", chosen.empty() ? "(cancelled)" : chosen.c_str());
         if (chosen.empty()) return;
@@ -460,17 +507,56 @@ private:
             result_ = game;
         } else if (id == "change" || id == "import") {
             change_folder();
+#ifdef __ANDROID__
+        } else if (id == "mods") {
+            SDL_SetAtomicInt(&pick_.done, 0);
+            pick_.path.clear();
+            pick_.error.clear();
+            picking_ = mods_pick_ = true;
+            if (!android_host::pick_mod_archives(mods_picked, &pick_)) {
+                picking_ = mods_pick_ = false;
+                folder_note_ = "The file picker could not be shown.";
+                folder_tone_ = bad;
+            }
+#endif
         } else if (id == "recheck") {
             folder_note_.clear();
             check();
         } else if (id == "always") {
             always_ = !always_;
+        } else if (id == "updates") {
+            updates_ = !updates_;
+            settings_.set("check_updates", updates_ ? "1" : "0");
+            if (updates_) updater::check();
+        } else if (id == "update") {
+            updater::start();
+        } else if (id == "whatsnew") {
+            std::string url = updater::page_url();
+            bool ok = test_updates_ || SDL_OpenURL(url.c_str());
+            fprintf(stderr, "launcher: release page %s: %s\n", url.c_str(), ok ? "opened" : SDL_GetError());
         } else if (id == "settings") {
             open_settings_folder();
         } else if (id == "quit") {
             fprintf(stderr, "launcher: quit\n");
             result_ = -1;
         }
+    }
+
+    // The new version is unpacked: into place, and this process ends once the new launcher is on the screen.
+    void install_update()
+    {
+#if !LAUNCHER_IMPORTS
+        SDL_HideWindow(window_);
+#endif
+        bool gone = updater::replace([](void *) { SDL_PumpEvents(); }, nullptr);
+        if (gone) {
+            result_ = -1;
+            return;
+        }
+#if !LAUNCHER_IMPORTS
+        SDL_ShowWindow(window_);
+        SDL_RaiseWindow(window_);
+#endif
     }
 
     const Button *at(float x, float y) const
@@ -626,6 +712,14 @@ private:
             fprintf(stderr, "launcher: script: no button %s\n", id.c_str());
         } else if (action == "quit") {
             press("quit");
+        } else if (!action.compare(0, 6, "until:")) {
+            // Again on the next turn until the update has come this far (available, or a note after a try).
+            updater::Status s = updater::status();
+            std::string want = action.substr(6);
+            bool there = want == "available" ? s.phase == updater::Phase::available
+                         : want == "note" ? s.phase == updater::Phase::available && !s.note.empty() : true;
+            if (!there) script_.insert(script_.begin(), action);
+            else fprintf(stderr, "launcher: update %s %s: %s\n", s.version.c_str(), s.can_install ? "can be installed" : "page only", s.note.c_str());
         } else if (!action.compare(0, 4, "key:")) {
             std::string name = action.substr(4);
             SDL_Event e = {};
@@ -849,15 +943,31 @@ private:
         SDL_GetWindowSize(window_, &window_w, &window_h);
         density_ = window_w > 0 ? (float)full_w / (float)window_w : 1;
         if (density_ < 0.5f) density_ = 1;
+#ifdef __ANDROID__
+        // SDL's window size is in pixels on Android: points are its density-independent pixels (lane A1).
+        if (float scale = SDL_GetWindowDisplayScale(window_); scale > 0) density_ *= scale;
+#endif
         float W = (float)full_w, H = (float)full_h;
         // The safe area (a phone's camera cut-out and rounded corners), in pixels.
         float ax = 0, ay = 0, aw = W, ah = H;
+#ifdef __ANDROID__
+        // Android (lane A3): the game's own edges (hostos::usable_rect, in the window's pixels, which SDL's window
+        // coordinates are there; not SDL's safe area, which also takes the back gesture's strips at both sides).
+        hostos::Rect usable;
+        if (hostos::usable_rect(window_, &usable) && usable.w > 0 && usable.h > 0) {
+            float px = window_w > 0 ? W / (float)window_w : 1;
+            ax = (float)usable.x * px, ay = (float)usable.y * px, aw = (float)usable.w * px, ah = (float)usable.h * px;
+            if (aw > W - ax) aw = W - ax;
+            if (ah > H - ay) ah = H - ay;
+        }
+#else
         SDL_Rect safe;
         if (SDL_GetWindowSafeArea(window_, &safe) && safe.w > 0 && safe.h > 0) {
             ax = safe.x * density_, ay = safe.y * density_, aw = safe.w * density_, ah = safe.h * density_;
             if (aw > W - ax) aw = W - ax;
             if (ah > H - ay) ah = H - ay;
         }
+#endif
         float right_inset = W - (ax + aw);
         // The page's em: 14 points in an 800x600 window, between 10 and 18 points.
         float em_pt = fminf(aw / density_ / 57.0f, ah / density_ / 40.0f);
@@ -903,8 +1013,12 @@ private:
 
         float sbh = small_button_height();
         if (first_run) {
+#ifdef __ANDROID__
+            std::string note = "Import the game folder you copied to this device or a USB drive.";
+#else
             std::string note = LAUNCHER_IMPORTS ? "Import the game folder you copied to Files."
                                                 : "Choose the folder of your installed Red Alert 2.";
+#endif
             float size = 0.85f * em;
             std::vector<std::string> lines = wrap(Font::ui, size, note, cw - 0.9f * size);
             float nh = lines.size() * size * 1.35f;
@@ -930,7 +1044,15 @@ private:
             y += lines.size() * size * 1.3f + gap;
         }
 #if LAUNCHER_IMPORTS
+#ifdef __ANDROID__
+        // Import Mods beside it (lane A3): Android keeps other apps and a computer out of the app's Mods folder.
+        {
+            float iw = small_button("import", x, y, "Import Game Files\xE2\x80\xA6", !picking_, first_run);
+            if (!first_run) small_button("mods", x + iw + 0.5f * em, y, "Import Mods\xE2\x80\xA6", !picking_);
+        }
+#else
         small_button("import", x, y, "Import Game Files\xE2\x80\xA6", !picking_, first_run);
+#endif
 #else
         float bx = x;
         bx += small_button("change", bx, y, first_run ? "Choose Folder\xE2\x80\xA6" : "Change\xE2\x80\xA6", !picking_, first_run) + 0.5f * em;
@@ -972,6 +1094,8 @@ private:
         small_button("quit", x + cw - qw, fy, "Quit", true);
 #endif
 
+        draw_updates(ax + 2.4f * em, ay + ah - pad_b, px0 - (ax + 2.4f * em) - 2 * em);
+
         // The disclaimer, top left.
         float lsize = 0.78f * em;
         float lx = ax + 2.4f * em, lw = fminf(28 * lsize, px0 - lx - 2 * em);
@@ -981,6 +1105,60 @@ private:
             for (size_t i = 0; i < legal.size(); ++i)
                 text(Font::ui, lsize, lx, ay + 1.6f * em + i * lsize * 1.35f, legal[i], rgb(0xf2f2ee, 0.6f));
         }
+    }
+
+    // A box and its label: one button. Returns the row's height.
+    float tick_box(std::string const &id, float x, float y, float size, std::string const &label, bool ticked)
+    {
+        SDL_FRect row = {x, y, size * 1.6f + text_->width(Font::ui, size, label), size * 1.3f};
+        buttons_.push_back({id, row, true});
+        bool hot = hover_ == id;
+        SDL_FRect b = {x, y + 0.15f * size, size, size};
+        fill(b, ticked ? kRed : rgb(0x3a424d, hot ? 0.9f : 0.6f));
+        stroke({{b.x, b.y}, {b.x + b.w, b.y}, {b.x + b.w, b.y + b.h}, {b.x, b.y + b.h}}, true, 0.08f * size, ticked ? kRed : hot ? kFg : kEdge);
+        if (ticked)
+            stroke({{b.x + 0.22f * size, b.y + 0.52f * size}, {b.x + 0.42f * size, b.y + 0.72f * size}, {b.x + 0.8f * size, b.y + 0.28f * size}},
+                   false, 0.13f * size, kFg);
+        text(Font::ui, size, x + 1.6f * size, y, label, hot ? kFg : rgb(0xf2f2ee, 0.75f));
+        if (keyboard_ && focus_ == id) focus_ring(row);
+        return row.h;
+    }
+
+    // Bottom left, over the backdrop: "Check for updates", and above it a card when a newer version is out.
+    void draw_updates(float x, float bottom, float w)
+    {
+        float em = em_, size = 0.8f * em, line = size * 1.35f;
+        if (w < 14 * em) return;        // (no room beside the panel)
+        float y = bottom - size * 1.3f;
+        tick_box("updates", x, y, size, "Check for updates", updates_);
+        if (update_.phase == updater::Phase::idle) return;
+        w = fminf(w, 26 * em);
+        float pad = 0.9f * em, inner = w - 2 * pad, title = 1.05f * em;
+        std::string busy = update_.phase == updater::Phase::downloading ? "Downloading: " + std::to_string(update_.percent) + "%"
+                           : update_.phase == updater::Phase::ready ? "Installing. RA2 will start again\xE2\x80\xA6"
+                           : update_.phase == updater::Phase::confirming ? "Android will ask you to confirm the update." : "";
+        std::vector<std::string> lines = wrap(Font::ui, size, !busy.empty() ? busy : std::string("You have ") + updater::current_version() + ".", inner);
+        size_t first = lines.size();
+        if (busy.empty() && !update_.note.empty())
+            for (std::string const &l : wrap(Font::ui, size, update_.note, inner)) lines.push_back(l);
+        bool buttons = busy.empty(), bar = update_.phase == updater::Phase::downloading;
+        float h = 2 * pad + title * 1.35f + lines.size() * line + (buttons ? 0.6f * em + small_button_height() : bar ? 0.9f * em : 0);
+        SDL_FRect card = {x, y - 0.9f * em - h, w, h};
+        polygon({{card.x, card.y}, {card.x + w, card.y}, {card.x + w, card.y + h}, {card.x, card.y + h}}, rgb(0x14171c, 0.92f), rgb(0x0c0e11, 0.96f), card.y, card.y + h);
+        fill({card.x, card.y, 0.2f * em, h}, kRed);
+        float tx = x + pad, ty = card.y + pad;
+        text(Font::display, title, tx, ty, "RA2 " + update_.version + " IS AVAILABLE", kFg, 0.06f);
+        ty += title * 1.35f;
+        for (size_t i = 0; i < lines.size(); ++i, ty += line) text(Font::ui, size, tx, ty, lines[i], i < first ? kDim : kWarn);
+        if (bar) {
+            ty += 0.45f * em;
+            fill({tx, ty, inner, 0.3f * em}, kSteelHi);
+            fill({tx, ty, inner * update_.percent / 100.0f, 0.3f * em}, kRed);
+        }
+        if (!buttons) return;
+        ty += 0.6f * em;
+        if (update_.can_install) tx += small_button("update", tx, ty, "Update Now", true, true) + 0.5f * em;
+        small_button("whatsnew", tx, ty, update_.can_install ? "What's New" : "Open Download Page", true, !update_.can_install);
     }
 
     void dump()

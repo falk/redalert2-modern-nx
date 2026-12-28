@@ -81,6 +81,17 @@ void set_write_dir(const char *dir);
 // folder and the installation that exist, in reading order (FindFirstFileA lists them merged).
 void set_mod_dir(const char *dir);
 const char *mod_dir();
+// Map packs (Options > Enhancements > Mod settings): folders of loose map files, read layers after the mod's, in order.
+void set_pack_dirs(const std::vector<std::string> &dirs);
+// The mod's file renames (its mod.ini [Renames]; RULESMD.INI=RULESXX.INI,
+// EXPANDMD##.MIX=EXPANDXX##.MIX): a file name the game asks for that matches a pattern (any case;
+// '#' a digit, kept) is looked up by its replacement instead.
+void set_mod_renames(const std::vector<std::pair<std::string, std::string>> &renames);
+// The mod's archive choices (its mod.ini [Sources]): a file of that name inside a MIX is taken from the archive
+// named, when it is loaded and holds it (ra2port_mod_file_source; MixFileClass::Offset), else as usual.
+void set_mod_sources(const std::vector<std::pair<std::string, std::string>> &sources);
+// The mod's launcher skips the start-up movies and screen (mod.ini [Mod] SkipStartup; ra2port_mod_skip_startup).
+void set_mod_skip_startup(bool skip);
 std::vector<std::string> layer_dirs(const std::string &host_dir);
 const char *write_dir();
 char *host_path_write(const char *game_path, char *out, size_t n);
@@ -185,6 +196,14 @@ uint64_t last_checkpoint_saved_ns();
 // animations and the radar's small in-game movies do not count). The touch host shows
 // its Skip button meanwhile. RA2 plays no VQA movies on this path.
 bool movie_playing();
+// Scale movies (enhancement, not original): a Bink movie drawn as large as the game's picture holds,
+// keeping its shape and centred, instead of the original's 640x480 in the middle of it. Off by
+// default; the host sets it from its Enhancements page. Does nothing while a movie already fits.
+void set_movie_scale(bool on);
+bool movie_scale();
+// Where the last frame of the full movie playing now was drawn, in picture pixels: the host enlarges
+// this rectangle (see set_movie_scale). False when no full movie is playing or none has been drawn.
+bool movie_rect(int *x, int *y, int *w, int *h);
 void request_resume(const char *file);
 bool resume_pending();
 int resume_dialog_command(unsigned dialog);
@@ -197,6 +216,11 @@ int resume_dialog_command(unsigned dialog);
 // logos and the intro).
 void set_game_toggle(const char *label, void (*clicked)());
 void request_game_exit();
+// The main menu (the combined app's, with its game toggle) is the only dialog shown.
+bool main_menu_shown();
+// Presses a button of the main menu (its WM_COMMAND posted; the combined app's main menu, the one known by its game
+// toggle): tests (RA2_NATIVE_TEST_OPEN_MODS: Options). False without that menu.
+bool press_main_menu(long id);
 void set_skip_startup_movies(bool on);
 
 // File-system operations on the game's behalf (Scout1209 diagnostics): counted

@@ -73,8 +73,28 @@ set(ra2_launcher_sources "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/launcher.cpp"
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/launcher_fonts.c" PROPERTIES
   COMPILE_OPTIONS "--embed-dir=${ra2_launcher_assets}"
   OBJECT_DEPENDS "${ra2_launcher_assets}/Oxanium-Bold.ttf;${ra2_launcher_assets}/Oxanium-SemiBold.ttf;${ra2_launcher_assets}/IBMPlexSans-Regular.ttf;${ra2_launcher_assets}/IBMPlexMono-Regular.ttf")
+# Its updates (platform/sdl/updater.cpp): the system's own HTTPS and signature check, one file per system.
+list(APPEND ra2_launcher_sources "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/updater.cpp")
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/updater.cpp" PROPERTIES
+  COMPILE_DEFINITIONS "RA2_APP_VERSION=\"${PROJECT_VERSION}\"")
+set(ra2_launcher_libraries "")
+if(APPLE)
+  list(APPEND ra2_launcher_sources "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/update_apple.mm")
+  set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl/update_apple.mm" PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  set(ra2_launcher_libraries "-framework Foundation" "-framework Security")
+elseif(WIN32)
+  list(APPEND ra2_launcher_sources "${CMAKE_CURRENT_SOURCE_DIR}/platform/win/update_win.cpp" ${ra2_zlib_sources})
+  set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/platform/win/update_win.cpp" PROPERTIES
+    INCLUDE_DIRECTORIES "${ra2_zlib_include}")
+  set(ra2_launcher_libraries winhttp bcrypt)
+elseif(RA2_ANDROID)
+  list(APPEND ra2_launcher_sources "${CMAKE_CURRENT_SOURCE_DIR}/platform/android/update_android.cpp")
+else()
+  list(APPEND ra2_launcher_sources "${CMAKE_CURRENT_SOURCE_DIR}/platform/linux/update_linux.cpp")
+endif()
 function(ra2_thin_host_launcher target)
   target_sources(${target} PRIVATE ${ra2_launcher_sources})
+  target_link_libraries(${target} PRIVATE ${ra2_launcher_libraries})
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/port/include" "${CMAKE_CURRENT_SOURCE_DIR}/platform/sdl")
   # stb_truetype.h for launcher_text.cpp alone (a -isystem folder holding nothing else of ours).
   target_include_directories(${target} SYSTEM PRIVATE "${ra2_launcher_assets}")
@@ -178,6 +198,10 @@ target_link_options(ra2-engine PRIVATE ${ra2_engine_link_options} "LINKER:-alias
 set_property(TARGET ra2-engine APPEND PROPERTY LINK_DEPENDS "${ra2_engine_ra2_alias_list}")
 endif()
 set_target_properties(ra2-engine PROPERTIES PREFIX "" SUFFIX ".so")
+if(RA2_ANDROID)
+  # Android (lane A1): the app's libraries, which Android packages only by the lib*.so name.
+  set_target_properties(ra2-engine PROPERTIES PREFIX "lib")
+endif()
 add_dependencies(ra2-engine ra2-native)
 
 # Yuri's Revenge: yr-native's objects (weakened and their initialisers deferred by its PRE_LINK).
@@ -194,10 +218,22 @@ target_link_options(yr-engine PRIVATE ${ra2_engine_link_options} "LINKER:-alias_
 set_property(TARGET yr-engine APPEND PROPERTY LINK_DEPENDS "${RA2_NATIVE_YR_GEN}/alias_list.txt")
 endif()
 set_target_properties(yr-engine PROPERTIES PREFIX "" SUFFIX ".so")
+if(RA2_ANDROID)
+  set_target_properties(yr-engine PROPERTIES PREFIX "lib")
+endif()
 add_dependencies(yr-engine yr-native)
 
 # The thin host: the process, SDL, the window and the swap; the engines beside it.
+if(RA2_ANDROID)
+  # Android (lane A1): the thin host is the app's libmain.so, which SDL's activity loads and calls SDL_main in.
+  # The launcher imports the game files there, as on iOS (host_android.cpp: the folder picker, the app's folders).
+  add_library(ra2yr-native SHARED "${CMAKE_CURRENT_SOURCE_DIR}/yr/combined/one_game.cpp"
+              "${CMAKE_CURRENT_SOURCE_DIR}/platform/android/host_android.cpp")
+  set_target_properties(ra2yr-native PROPERTIES OUTPUT_NAME main)
+  target_link_libraries(ra2yr-native PRIVATE log android)
+else()
 add_executable(ra2yr-native "${CMAKE_CURRENT_SOURCE_DIR}/yr/combined/one_game.cpp")
+endif()
 target_link_libraries(ra2yr-native PRIVATE SDL3::SDL3)
 ra2_thin_host_launcher(ra2yr-native)
 if(ra2_yr_linux)
@@ -214,6 +250,13 @@ add_test(NAME one-game-launcher COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURR
          --binary $<TARGET_FILE:ra2yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --game-exe "${RA2_NATIVE_CENSUS_GAME_EXE}" --work "${CMAKE_CURRENT_BINARY_DIR}/one-game-launcher")
 set_tests_properties(one-game-launcher PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+# ctest one-game-launcher-update: the launcher's updates (platform/sdl/updater.cpp) on copies of this build's app, from a
+# folder that stands in for GitHub (yr/tests/launcher_update.py). Needs no game and no network.
+if(NOT RA2_ANDROID)
+  add_test(NAME one-game-launcher-update COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/launcher_update.py"
+           --binary $<TARGET_FILE:ra2yr-native> --work "${CMAKE_CURRENT_BINARY_DIR}/one-game-launcher-update")
+  set_tests_properties(one-game-launcher-update PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600)
+endif()
 # ctest one-game-toggle (lane Y5): start -> the RA2 main menu -> toggle -> the YR main menu (no
 # start-up movie) -> toggle -> the RA2 main menu, then a skirmish started in each game after a
 # swap; the selection kept in the settings; no game process left (yr/tests/one_game_toggle.py).
@@ -242,6 +285,13 @@ add_test(NAME one-game-toggle-slide COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_
          --binary $<TARGET_FILE:ra2yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/one-game-toggle-slide")
 set_tests_properties(one-game-toggle-slide PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 700)
+# ctest one-game-mod-restart (lane C16): the Mod settings page's in-process restart (iOS's; RA2_NATIVE_TEST_ENGINE_RESTART=1
+# here): a synthetic mod and a map pack (a .zip inside) added and chosen through the page's test hooks, Yuri's Revenge
+# ended at its main menu and started again in the same process with them (yr/tests/yr_mod_restart.py).
+add_test(NAME one-game-mod-restart COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tests/yr_mod_restart.py"
+         --binary $<TARGET_FILE:ra2yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/one-game-mod-restart")
+set_tests_properties(one-game-mod-restart PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400)
 
 endif()
 

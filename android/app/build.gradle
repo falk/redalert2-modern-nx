@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The app around the game (lane A1). Nothing native is built here: build.sh android builds libmain.so with CMake
+// (the same build as the other platforms') and passes its folder and the SDL source in:
+//   -Pra2.nativeLibs=<folder holding arm64-v8a/libmain.so and libc++_shared.so (the two-game app: and
+//                     libra2-engine.so, libyr-engine.so)>
+//   -Pra2.sdlSource=<the SDL 3.4.2 source>   (SDL's own Java classes, read from there: not copied into the repo)
+//   -Pra2.res=<generated resources: the launcher icon, made from packaging/icon/ra2-ios.png>
+//   -Pra2.versionName=<the project's version>   (versionCode follows it: 0.1.10 is 110, 1.2.3 is 10203)
+//   -Pra2.assets=<generated assets: licenses/, the licence and source notices>
+plugins {
+    id 'com.android.application'
+}
+
+def nativeLibs = project.findProperty('ra2.nativeLibs') ?: "${rootDir}/../build/android/apk-libs"
+def sdlSource = project.findProperty('ra2.sdlSource') ?: "${rootDir}/../toolchains/SDL3-3.4.2"
+def generatedAssets = project.findProperty('ra2.assets') ?: "${rootDir}/../build/android/apk-assets"
+def appVersion = project.findProperty('ra2.versionName') ?: '0.0.1'
+// Android refuses an update whose versionCode is lower than the installed app's, so it rises with the version.
+def versionParts = (appVersion.tokenize('.')*.toInteger() + [0, 0, 0]).take(3)
+if (versionParts[1] > 99 || versionParts[2] > 99) throw new GradleException("version ${appVersion}: no room in versionCode")
+def generatedRes = project.findProperty('ra2.res') ?: "${rootDir}/../build/android/apk-res"
+
+android {
+    namespace = 'io.github.ra2native'
+    compileSdk = 37
+    defaultConfig {
+        applicationId = project.findProperty('ra2.applicationId') ?: 'io.github.ra2native.RA2'
+        minSdk = 28
+        targetSdk = 37
+        versionCode = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+        versionName = appVersion
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets {
+        main {
+            java.srcDirs += "${sdlSource}/android-project/app/src/main/java"
+            jniLibs.srcDirs = [nativeLibs]
+            res.srcDirs += generatedRes
+            assets.srcDirs += generatedAssets
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled = false
+            // A local release build takes the debug key so it installs. packaging/make_release_android.sh signs the
+            // players' build again with the release key (never in Git).
+            signingConfig = signingConfigs.debug
+        }
+    }
+    packaging {
+        // The game's own symbols stay in the .so (crash reports name them): no stripping.
+        jniLibs {
+            keepDebugSymbols += ['**/libmain.so', '**/libra2-engine.so', '**/libyr-engine.so']
+            // Extracted at install (the native library folder): the two-game app copies an engine's file for each
+            // start (yr/combined/one_game.cpp), which it cannot read from inside the APK.
+            useLegacyPackaging = true
+        }
+    }
+    lint {
+        abortOnError = false
+    }
+}

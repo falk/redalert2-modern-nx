@@ -16,7 +16,10 @@ any game data, and runs the asset audits (header of the script). The player guid
 is `docs/PLAYING.md`. The Linux release is `make_release_linux.sh` (runs on Linux):
 `dist/RA2-linux-x64.tar.gz`, the combined `ra2yr-native` with its two engines and the bundled `libSDL3.so.0`, the
 desktop installer `install-desktop.sh`, an icon and the same notices, with the
-glibc floor and game-data checks the script's header lists.
+glibc floor and game-data checks the script's header lists. The Android release is
+`make_release_android.sh` (on the Mac, after `make_release.sh`, which empties `dist/`):
+`dist/RA2-android-arm64.apk`, signed with the release key named by
+`RA2_ANDROID_KEYSTORE` and `RA2_ANDROID_KEYSTORE_PASS`.
 
 ```
 cmake -S native -B build/native -G Ninja -DRA2_NATIVE_SUBSYSTEM=all -DRA2_NATIVE_LINK_CLOSURE=ON
@@ -29,6 +32,23 @@ menu) is `make_app.sh --one-game <build>/ra2yr-native`, from a build configured 
 `-DRA2_NATIVE_YR=ON -DRA2_NATIVE_COMBINED=ON`: `RA2YR.app` with the thin host and its two engines
 (`ra2-engine.so`, `yr-engine.so`) in `Contents/MacOS`. `native/build.sh mac` and
 `native/build.sh mac-one` run the whole sequence (native/README.md "Building the apps").
+
+## Updates
+
+The launcher installs a release's packages by itself (`platform/sdl/updater.hpp`). It goes by the release's
+`UPDATE.txt`: the version, and each package's size and SHA-256, signed with ECDSA P-256. After every package is in
+`dist/`, run
+
+    RA2_UPDATE_KEY=<the private key, PEM> packaging/make_update_manifest.sh
+
+and upload `dist/UPDATE.txt` with the packages. A release without it still shows as a notice, with its page only.
+
+- The private key is not in the repository and not on GitHub, so that somebody who can publish a release still cannot
+  make players' copies install it. Its public half is `kKey` in `platform/sdl/updater.cpp`; the script refuses another.
+- If the key is lost, players have to install one version by hand (one with a new `kKey`). If it leaks, the same, soon.
+- The packages keep their names and layout (`RA2.app`; a folder `RA2` with the program in it): installed copies look for
+  them there. A copy goes back to the old version when the new launcher does not show within 90 seconds.
+- A fork that publishes its own builds changes the three addresses and `kKey` there.
 
 ## How to launch
 

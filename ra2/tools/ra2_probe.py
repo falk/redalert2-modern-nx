@@ -27,7 +27,7 @@ import host_tools  # noqa: E402
 MINGW = os.environ.get('RA2_LLVM_MINGW', '')
 
 
-def flags(gen, windows=False, linux=False, switch=False):
+def flags(gen, windows=False, linux=False, android=False, switch=False):
     sdk = ROOT / 'yr/sdk'
     if switch:
         # Nintendo Switch (aarch64-none-elf / libnx / newlib): LP64 like Mac/Linux, compiled with
@@ -68,6 +68,10 @@ def flags(gen, windows=False, linux=False, switch=False):
         out.append('-fsigned-char')
         # The dialect's collisions with glibc (GNU inline, the 64-bit MS intrinsics, mm_malloc.h) are settled in one
         # forced include ahead of the prelude (lane L10), as platform/win/dialect_win.hpp does for Windows.
+        if android:
+            # Android (lane A1): the Linux build's flags on the NDK's aarch64 target (its toolchain file sets the triple).
+            # -fms-compatibility-version=19 keeps char16_t and char32_t keywords, which the NDK's libc++ names.
+            out.append('-fms-compatibility-version=19')
         return ['-include', str(ROOT / 'platform/linux/dialect_linux.hpp')] + out
     if windows:
         # The x86_64 Windows build (lane P13, as the YR units' there: yr/yr.cmake): yr_win_first.h and
@@ -103,13 +107,13 @@ def flags(gen, windows=False, linux=False, switch=False):
             '-idirafter', str(gen / 'mingw'), '-fno-zero-initialized-in-bss']
 
 
-def cmake_flags(gen, windows=False, linux=False, switch=False):
+def cmake_flags(gen, windows=False, linux=False, android=False, switch=False):
     """The units' flags as ra2/ra2.cmake reads them (';'-separated), every path in forward slashes (lane P48).
 
     ra2.cmake passes each two-word option (-include <path>, ...) as one SHELL: option, which CMake splits as a Unix
     shell would: on a Windows host pathlib's backslashes were taken as escapes and dropped, so clang was asked for
     C:ra2w...yrsdkyr_win_first.h (codex1's PC, ahtoi.cpp and audattr.cpp, the first units built)."""
-    return ';'.join(host_tools.slashed(f) for f in flags(gen, windows, linux, switch))
+    return ';'.join(host_tools.slashed(f) for f in flags(gen, windows, linux, android, switch))
 
 
 ERR = re.compile(r'^(.*?):(\d+):\d+: (?:fatal )?error: (.*)$', re.M)
@@ -121,9 +125,10 @@ def main():
     ap.add_argument('--asan', action='store_true', help='AddressSanitizer objects (OUT/obj[-nm]-asan), for diagnosing heap faults')
     ap.add_argument('--print-flags', action='store_true',
                     help="make the rewritten mingw headers if needed, print the units' compile flags (';'-separated, for CMake) and stop")
-    ap.add_argument('--target', choices=('apple', 'windows', 'linux', 'switch'), default='apple',
+    ap.add_argument('--target', choices=('apple', 'windows', 'linux', 'android', 'switch'), default='apple',
                     help="windows: the x86_64 Windows build's flags and headers (the macOS SDK's C headers named by --host-headers); "
-                         "linux: the x86_64 Linux build's (the Mac's headers and flags on the host's target; no --host-headers)")
+                         "linux: the x86_64 Linux build's (the Mac's headers and flags on the host's target; no --host-headers); "
+                         "android: the Linux build's on the NDK's arm64 target, with -fsigned-char")
     ap.add_argument('--host-headers', default='', help='the Windows build: <macOS SDK>/usr/include (yr_sdk.py --host-headers)')
     ap.add_argument('--obj', action='store_true', help='compile to OUT/obj/*.o instead of -fsyntax-only')
     ap.add_argument('-j', type=int, default=6)
@@ -149,13 +154,13 @@ def main():
         subprocess.run([sys.executable, '-B', str(ROOT / 'yr/tools/yr_sdk.py'), '--mingw', str(mingw[0]),
                         '--out', str(gen / 'mingw-i686')], check=True, stdout=sys.stderr)
     if a.print_flags:
-        print(cmake_flags(gen, a.target == 'windows', a.target == 'linux', a.target == 'switch'), end='')
+        print(cmake_flags(gen, a.target == 'windows', a.target in ('linux', 'android'), a.target == 'android', a.target == 'switch'), end='')
         return
     only = set(x for x in a.only.split(',') if x)
     units = sorted(u for u in (gen / 'units').glob('*.cpp') if not only or u.stem in only or u.name in only)
     # The Linux/Switch build's units compile with their own flags; the Mac's otherwise, as before.
     base = ['clang++'] + (['--target=aarch64-none-elf'] if a.target == 'switch' else []) + \
-           flags(gen, linux=a.target == 'linux', switch=a.target == 'switch') + \
+           flags(gen, linux=a.target in ('linux', 'android'), android=a.target == 'android', switch=a.target == 'switch') + \
            (['-DRA2_NON_MATCHING'] if a.non_matching else [])
     objdir = gen / ('obj-nm' if a.non_matching else 'obj')
     if a.asan:

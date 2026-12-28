@@ -8,8 +8,8 @@
 #
 # The Exec line must name the program by an absolute path, because the tarball can be unpacked anywhere: a bare
 # `ra2yr-native` is not on PATH and would not start (lane HOST-012). Run this script again if the folder moves.
-# A desktop launch is already app mode on Linux (no terminal on stdin), so the program asks for the game folder the
-# first time and remembers it, as the Mac and Windows apps do.
+# RA2_NATIVE_LAUNCHER=1: a start from the menu shows the launcher (both games, the game folder, updates), as the Mac and
+# Windows apps do, unless "Start directly next time" is ticked there.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 data=${XDG_DATA_HOME:-${HOME:-}/.local/share}
@@ -47,7 +47,7 @@ cat > "$desktop" <<EOF
 Type=Application
 Name=RA2
 Comment=Red Alert 2 and Yuri's Revenge, natively
-Exec="$exec_path"
+Exec=env RA2_NATIVE_LAUNCHER=1 "$exec_path"
 Terminal=false
 Categories=Game;StrategyGame;
 Icon=ra2
