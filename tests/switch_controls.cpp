@@ -9,11 +9,16 @@
 #include <cstring>
 #include <vector>
 #include <random>
+#include <string>
+#include <utility>
+#include <unistd.h>
 #include "../platform/switch/production_wheel.hpp"
 #include "../platform/switch/graphics.hpp"
 #include "../platform/switch/map_view.hpp"
+#include "../port/src/menu_nav.hpp"
 
 #include "../platform/switch/construction.hpp"
+#include "../platform/sdl/touch.cpp"
 
 ra2switch::Commands available_commands{{true, true, true, true, true, true, true, true}};
 extern "C" void ra2_switch_commands(ra2switch::Commands *out)
@@ -110,10 +115,23 @@ bool trace = false, dialog = false, movie = false;
 struct Event {
     unsigned msg, key;
     int x, y;
-    bool shift, ctrl;
+    bool shift, ctrl, alt;
     int recalled_group;
 };
 std::vector<Event> logbook;
+bool undispatched = false;
+// The engine's attack-move mode. It counts when a click is handled, and ends with it.
+bool attack_mode = false;
+bool dispatched_attack = false; // the mode when the last clicks were handled
+extern "C" void ra2_switch_attack_mode(bool on) { attack_mode = on; }
+void dispatch_clicks()
+{
+    if (undispatched)
+        dispatched_attack = std::exchange(attack_mode, false);
+    undispatched = false;
+}
+int workers_left = 0;
+extern "C" void ra2_switch_leave_workers() { ++workers_left; }
 bool keys[256]{};
 int scrolls = 0, pans = 0, army = 0, clear_selection = 0;
 int menu_pumps = 0;
@@ -133,10 +151,13 @@ void set_key_state(int key, bool down)
 }
 void post_message(HWND, unsigned msg, WPARAM key, LPARAM pos)
 {
-    logbook.push_back({msg, key, int(pos & 65535), int(pos >> 16), keys[16], keys[17], recalled});
+    logbook.push_back({msg, key, int(pos & 65535), int(pos >> 16), keys[16], keys[17], keys[18], recalled});
+    if (msg == 0x201 || msg == 0x202 || msg == 0x204 || msg == 0x205)
+        undispatched = true;
     if (trace && msg != 0x200)
-        printf("  %6llu ms  %03x key/flags=%u  (%d,%d)%s%s\n", (unsigned long long)(clock_ns / 1000000), msg,
-               key, logbook.back().x, logbook.back().y, keys[16] ? " shift" : "", keys[17] ? " ctrl" : "");
+        printf("  %6llu ms  %03x key/flags=%u  (%d,%d)%s%s%s\n", (unsigned long long)(clock_ns / 1000000), msg,
+               key, logbook.back().x, logbook.back().y, keys[16] ? " shift" : "", keys[17] ? " ctrl" : "",
+               keys[18] ? " alt" : "");
 }
 } // namespace ra2port
 int ra2port_menu_shown()
@@ -176,9 +197,24 @@ int ra2_switch_sidebar(int tab, int index, int reveal, int *x, int *y)
     *y = 249 + 50 * (slot / 2);
     return 1;
 }
+// The engine clamps the camera to the map on each axis separately.
+int test_view_x = 0, test_view_y = 0, test_view_limit = 1 << 30;
+bool test_view_locked = false;
 void ra2_native_scroll_map(int, int, int dx, int dy)
 {
     pans += abs(dx) + abs(dy);
+    if (test_view_locked)
+        return;
+    test_view_x = std::clamp(test_view_x + dx, -test_view_limit, test_view_limit);
+    test_view_y = std::clamp(test_view_y + dy, -test_view_limit, test_view_limit);
+}
+extern "C" int ra2_switch_view(int *x, int *y)
+{
+    if (test_view_locked)
+        return 0;
+    *x = test_view_x;
+    *y = test_view_y;
+    return 1;
 }
 double test_zoom = 1.0;
 double ra2_native_zoom() { return test_zoom; }
@@ -195,28 +231,218 @@ void ra2_switch_deselect_all()
 {
     ++clear_selection;
 }
-int ra2_switch_cycle_base()
+// Two structures of a base far from the starting view, and the building in hand
+// on a free site beside the first of them.
+int test_bases = 0, base_jumps = 0, test_site_x = -1, test_site_y = -1;
+bool test_base_shown = true;
+extern "C" int ra2_switch_cycle_base()
 {
-    return 0;
+    if (!test_bases)
+        return 0;
+    test_view_x = 5000 + 900 * (base_jumps++ % test_bases);
+    test_view_y = 5000;
+    return test_site_x >= 0 ? 2 : 1;
+}
+extern "C" bool ra2_switch_site(int *x, int *y)
+{
+    *x = test_site_x;
+    *y = test_site_y;
+    return test_site_x >= 0;
+}
+extern "C" bool ra2_switch_base_shown() { return test_base_shown; }
+extern "C" bool ra2_switch_next_cell(int direction, int *x, int *y)
+{
+    *x += direction == 0 ? -30 : direction == 2 ? 30 : 0;
+    *y += direction == 1 ? -15 : direction == 3 ? 15 : 0;
+    return true;
+}
+int kept_view_x = 0, kept_view_y = 0, views_returned = 0;
+extern "C" void ra2_switch_keep_view()
+{
+    kept_view_x = test_view_x;
+    kept_view_y = test_view_y;
+}
+extern "C" void ra2_switch_return_view()
+{
+    ++views_returned;
+    test_view_x = kept_view_x;
+    test_view_y = kept_view_y;
+}
+int types_selected = 0;
+extern "C" int ra2_switch_select_type()
+{
+    ++types_selected;
+    return 14;
 }
 int test_enemy_x = -1, test_enemy_y = -1;
-int ra2_switch_nearest_object(int, int, int, int *, int *)
+bool test_radar_online = true;
+int test_radar_x = 1126, test_radar_y = 49, test_radar_w = 140, test_radar_h = 108;
+int radar_jumps = 0, last_radar_x = -1, last_radar_y = -1;
+extern "C" int ra2_switch_radar_rect(int *x, int *y, int *w, int *h)
 {
-    return 0;
+    if (!test_radar_online)
+        return 0;
+    if (x) *x = test_radar_x;
+    if (y) *y = test_radar_y;
+    if (w) *w = test_radar_w;
+    if (h) *h = test_radar_h;
+    return 1;
 }
-int ra2_switch_nearest_enemy(int cx, int cy, int radius_px, int *ox, int *oy)
+extern "C" int ra2_switch_radar_jump(int sx, int sy)
 {
-    if (test_enemy_x < 0)
+    if (!test_radar_online)
         return 0;
-    int dx = test_enemy_x - cx, dy = test_enemy_y - cy;
-    if (dx * dx + dy * dy >= radius_px * radius_px)
+    ++radar_jumps;
+    last_radar_x = sx;
+    last_radar_y = sy;
+    return 1;
+}
+// Two of the player's units and an enemy, in game pixels: fixed on the screen,
+// or on the ground with test_units_on_map. Orders onto an own unit are off
+// unless it is a transport.
+int test_own_x = -1, test_own_y = -1, test_friend_x = -1, test_friend_y = -1;
+int g_test_selected = 0;
+bool test_own_transport = false, test_units_on_map = false, test_enemy_hidden = false;
+struct TestUnit {
+    const int &x, &y;
+    bool own;
+} test_units[] = {{test_own_x, test_own_y, true}, {test_friend_x, test_friend_y, true}, {test_enemy_x, test_enemy_y, false}};
+bool test_unit_at(const TestUnit &unit, int *x, int *y)
+{
+    if (unit.x < 0 || (!unit.own && test_enemy_hidden))
+        return false;
+    *x = unit.x - (test_units_on_map ? test_view_x : 0);
+    *y = unit.y - (test_units_on_map ? test_view_y : 0);
+    return true;
+}
+bool test_group_member = false; // the first unit is one of the selected ones
+extern "C" const void *ra2_switch_snap(int cx, int cy, int own_radius, int enemy_radius, bool members,
+                                       const void *keep, const void *skip, int *x, int *y)
+{
+    const void *best = nullptr;
+    double best_score = 1;
+    for (const TestUnit &unit : test_units) {
+        int ux, uy;
+        const int radius = unit.own ? own_radius : enemy_radius;
+        if (test_group_member && !members && &unit == test_units && &unit != keep)
+            continue;
+        if (test_view_locked || &unit == skip || radius <= 0 || !test_unit_at(unit, &ux, &uy))
+            continue;
+        double score = std::hypot(ux - cx, uy - cy) / radius;
+        score *= score * (&unit == keep ? .5 : 1);
+        if (score >= best_score || std::hypot(ux - cx, uy - cy) >= radius)
+            continue;
+        best = &unit;
+        best_score = score;
+        *x = ux;
+        *y = uy;
+    }
+    return best;
+}
+extern "C" bool ra2_switch_follow(const void *target, int *x, int *y)
+{
+    for (const TestUnit &unit : test_units)
+        if (&unit == target)
+            return !test_view_locked && test_unit_at(unit, x, y);
+    return false;
+}
+// The engine's own box corner, and the box asked for after one that scrolled.
+int test_corner_x = 0, test_corner_y = 0, boxes_added = 0, test_box[4]{};
+bool test_box_add = false;
+extern "C" void ra2_switch_box_corner(int x, int y)
+{
+    test_corner_x = x;
+    test_corner_y = y;
+}
+extern "C" int ra2_switch_select_box(int x0, int y0, int x1, int y1, bool add)
+{
+    ++boxes_added;
+    int box[] = {x0, y0, x1, y1};
+    std::copy(box, box + 4, test_box);
+    test_box_add = add;
+    return 1;
+}
+int centered = 0;
+extern "C" bool ra2_switch_center_selection()
+{
+    centered += g_test_selected > 0;
+    return g_test_selected > 0;
+}
+bool test_alert = false;
+extern "C" bool ra2_switch_alert() { return test_alert; }
+extern "C" bool ra2_switch_item(int tab, int index, char *name, int size, int *cost)
+{
+    snprintf(name, size, "%s %d", tab < 2 ? "POWER PLANT" : "GRIZZLY TANK", index);
+    *cost = 100 * (index + 1);
+    return true;
+}
+
+extern "C" bool ra2_switch_tap_action(int x, int y, ra2switch::TapAction *out)
+{
+    *out = {};
+    if (test_view_locked)
+        return false;
+    auto hits = [&](const TestUnit &unit) {
+        int ux, uy;
+        return test_unit_at(unit, &ux, &uy) && std::hypot(ux - x, uy - y) < 8;
+    };
+    const bool own = hits(test_units[0]) || hits(test_units[1]);
+    out->object = own || hits(test_units[2]);
+    out->member = test_group_member && g_test_selected > 1 && hits(test_units[0]);
+    out->order = g_test_selected > 0 && (!own || test_own_transport || out->member);
+    return true;
+}
+
+// The dialog's controls, for the D-pad. The games' own lists and sliders are checked by tests/menu_dpad.py.
+std::vector<::ra2port::menu_nav::Box> test_controls;
+int menu_jumps = 0, menu_repeats = 0, last_jump = -1;
+extern "C" int ra2port_menu_jump(int direction, int repeat, int *x, int *y)
+{
+    using namespace ::ra2port::menu_nav;
+    if (test_controls.empty())
         return 0;
-    if (ox) *ox = test_enemy_x;
-    if (oy) *oy = test_enemy_y;
+    ++menu_jumps;
+    menu_repeats += repeat;
+    last_jump = direction;
+    int current = -1;
+    for (int i = 0; i < int(test_controls.size()); ++i)
+        if (test_controls[i].contains(*x, *y))
+            current = i;
+    const Box from = current < 0 ? Box{*x, *y, *x + 1, *y + 1} : test_controls[current];
+    const bool vertical = direction & 1;
+    int to = next(test_controls, from, vertical ? *x : *y, Direction(direction), current);
+    if (to < 0 && !repeat)
+        to = wrap(test_controls, from, Direction(direction), current);
+    if (to < 0 && current < 0)
+        to = nearest(test_controls, *x, *y);
+    if (to >= 0) {
+        *x = (test_controls[to].x0 + test_controls[to].x1) / 2;
+        *y = (test_controls[to].y0 + test_controls[to].y1) / 2;
+    }
     return 1;
 }
 
 #include "../platform/switch/controls.inc"
+
+int kept_units = 0;
+extern "C" void ra2_switch_keep_selection() { kept_units = g_hud_sel_count; }
+extern "C" int ra2_switch_return_selection()
+{
+    if (g_hud_sel_count)
+        return 0;
+    g_test_selected = g_hud_sel_count = kept_units;
+    return std::exchange(kept_units, 0);
+}
+
+bool test_text_focused = false;
+int test_focus_x = -1, test_focus_y = -1;
+int keyboard_opens = 0;
+bool switch_text_input_active() { return test_text_focused; }
+bool switch_focus_at(int x, int y)
+{
+    return test_text_focused && abs(x - test_focus_x) <= 40 && abs(y - test_focus_y) <= 15;
+}
+void switch_open_keyboard() { ++keyboard_opens; }
 
 #define CHECK(expr)                                                                                          \
     do {                                                                                                     \
@@ -228,20 +454,44 @@ int ra2_switch_nearest_enemy(int cx, int cy, int radius_px, int *ox, int *oy)
         }                                                                                                    \
     } while (0)
 
-void tick(u64 buttons = 0, int rx = 0, int ry = 0, int lx = 0, int ly = 0)
+// The game handles the queued clicks, then draws the frame.
+void run_frame()
+{
+    dispatch_clicks();
+    finish_control_frame();
+}
+// Whether the last click was, or is about to be, handled as an attack-move.
+bool attacks() { return undispatched ? attack_mode : dispatched_attack; }
+
+TouchPoint test_second_touch{};
+void tick(u64 buttons = 0, int rx = 0, int ry = 0, int lx = 0, int ly = 0, TouchPoint touch = {})
 {
     static u64 frame_deadline = clock_ns + 16666666;
     clock_ns += step_ms * 1000000ull;
     if (clock_ns >= frame_deadline && battlefield_active()) {
-        finish_control_frame();
+        run_frame();
         update_construction();
         frame_deadline = clock_ns + 16666666;
     }
     u64 change = held ^ buttons;
     held = buttons;
-    poll_controls(change & held, change & ~held, held, {lx, -ly}, {rx, -ry});
+    poll_controls(change & held, change & ~held, held, {lx, -ly}, {rx, -ry}, touch, test_second_touch);
     CHECK(g_cursor_x >= 0 && g_cursor_y >= 0 && g_cursor_x < g_game_w && g_cursor_y < g_game_h);
     CHECK(keys[1] == g_lbutton_down && keys[2] == g_rbutton_down);
+}
+
+// The command wheel: L held, then R. Afterwards R alone keeps it open.
+void open_commands()
+{
+    tick(HidNpadButton_L);
+    tick(HidNpadButton_L | HidNpadButton_R);
+    tick(HidNpadButton_R);
+}
+void touch_tick(TouchPoint first, TouchPoint second, u64 buttons)
+{
+    test_second_touch = second;
+    tick(buttons, 0, 0, 0, 0, first);
+    test_second_touch = {};
 }
 void wait_ms(int ms, u64 buttons = 0)
 {
@@ -288,7 +538,7 @@ void aim(int x, int y)
 {
     for (int i = 0; i < 2000; ++i) {
         auto axis = [](float d) {
-            return std::abs(d) < 1.9f ? 0 : int(std::copysign(std::abs(d) > 24 ? 32767 : 12000, d));
+            return std::abs(d) < 1.9f ? 0 : int(std::copysign(std::abs(d) > 24 ? 32767 : std::abs(d) > 8 ? 12000 : 9000, d));
         };
         int dx = axis(x - g_cursor_x), dy = axis(y - g_cursor_y);
         if (!dx && !dy)
@@ -307,15 +557,10 @@ void play()
         CHECK(abs(last(kWM_LBUTTONUP).x - p.first) <= 2);
     }
     CHECK(count(kWM_LBUTTONDOWN) == 3 && count(kWM_LBUTTONUP) == 3);
-    CHECK(g_center_reticle);
     g_game_w = 1280;
     g_game_h = 720;
     g_in_play = true;
     tick();
-    // Switch to free-cursor mode for coordinate-aiming tests below (center-reticle is tested in analog_controls).
-    tap(HidNpadButton_StickR);
-    tap(HidNpadButton_StickR);
-    CHECK(!g_center_reticle);
     stage("Select construction vehicle, deploy");
     aim(565, 364);
     tap(ZR);
@@ -414,11 +659,11 @@ void play()
     CHECK(pans > 0);
     aim(885, 412);
     tap(ZL);
-    CHECK(count(kWM_RBUTTONUP) == 1 && !last(kWM_RBUTTONDOWN).ctrl);
+    CHECK(count(kWM_RBUTTONUP) == 1 && !attacks());
     tick(L);
     tap(ZL, L);
     tick();
-    CHECK(count(kWM_RBUTTONUP) == 2 && last(kWM_RBUTTONDOWN).ctrl && last(kWM_RBUTTONDOWN).shift);
+    CHECK(count(kWM_RBUTTONUP) == 2 && attacks());
     stage("Pause during drag, navigate dialog and resume with buttons held");
     tick(ZR);
     tick(ZR | Plus);
@@ -439,9 +684,9 @@ void play()
     dialog = false;
     tick(A | Down);
     tick();
-    CHECK(g_cursor_x == oldx && g_game_w == 1280);
+    CHECK(std::abs(g_cursor_x - oldx) < 1 && g_game_w == 1280);
     clean();
-    stage("Cancel placement without issuing an order, ignore Y with no ready building");
+    stage("Cancel placement without issuing an order, Y with no ready building goes to the base");
     g_hud_placing = 1;
     wait_ms(350, B);
     tick();
@@ -449,16 +694,18 @@ void play()
     g_hud_placing = 0;
     tap(Y);
     CHECK(!wheel.layer && !g_hud_placing && !count(kWM_LBUTTONDOWN) && !count(kWM_KEYDOWN));
-    CHECK(notice && !strcmp(notice, "NO BUILDING READY"));
+    CHECK(notice && !strcmp(notice, "NO BASE"));
     stage("Group buttons and hold-to-open command wheel");
-    wait_ms(400, Right);
-    tick();
+    tap(L | Right);
     CHECK(assigned == 2 && recalled == 0);
-    tap(Right);
+    tick(Right);
     CHECK(recalled == 2);
-    tick(Minus);
+    wait_ms(400, Right);
+    CHECK(assigned == 2 && recalled == 2);
+    tick();
+    open_commands();
     CHECK(wheel.layer == Wheel::Commands);
-    tap(ZR, Minus);
+    tap(ZR, R);
     CHECK(!wheel.layer && army == 1 && last_army_scope == 0);
     CHECK(notice && !strcmp(notice, "SCREEN  6 SELECTED"));
     tap(B);
@@ -629,11 +876,12 @@ void ergonomics()
     for (int ms = 0; ms < 220; ms += step_ms)
         grip(ZR, 32767, 24576, -24000, 0);
     grip(0);
-    // A 4:3 deflection beyond the circular rim still travels at 650 px/s.
-    int dx = last(kWM_LBUTTONUP).x - last(kWM_LBUTTONDOWN).x;
-    int dy = last(kWM_LBUTTONUP).y - last(kWM_LBUTTONDOWN).y;
-    float travel = 0.65f * ((220 + step_ms - 1) / step_ms * step_ms);
-    CHECK(pans > prior && std::abs(dx - travel * .8f) < 1.1f && std::abs(dy - travel * .6f) < 1.1f);
+    // A 4:3 deflection beyond the circular rim keeps its angle. It starts at
+    // 900 px/s and speeds up while the stick stays at full tilt.
+    float travel = std::hypot(g_cursor_x - 420, g_cursor_y - 310), ms_held = (220 + step_ms - 1) / step_ms * step_ms;
+    CHECK(pans > prior && travel > .9f * ms_held && travel < 1.05f * ms_held);
+    CHECK(std::abs((g_cursor_x - 420) - travel * .8f) < 1.1f && std::abs((g_cursor_y - 310) - travel * .6f) < 1.1f);
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && count(kWM_LBUTTONUP) == 1);
     // L + ZL issues instant attack-move with zero hold delay; L + ZR adds to selection.
     grip(L);
     CHECK(l_modifier_held && !count(kWM_RBUTTONDOWN));
@@ -642,16 +890,17 @@ void ergonomics()
     int destination = int(g_cursor_x);
     grip(L | ZL);
     grip(0);
-    CHECK(last(kWM_RBUTTONUP).x == destination && last(kWM_RBUTTONUP).ctrl && last(kWM_RBUTTONUP).shift);
+    CHECK(last(kWM_RBUTTONUP).x == destination && attacks());
     clean();
     // L + ZR additive drag holds Shift until ZR is released, even if L is released early.
     grip(L | ZR);
-    CHECK(keys[kVK_SHIFT] && selecting);
-    grip(ZR, 16000, 0);
+    CHECK(!selecting && !g_lbutton_down);
+    for (int ms = 0; ms < 220; ms += step_ms)
+        grip(ZR, 16000, 0);
     CHECK(keys[kVK_SHIFT] && selecting);
     grip(0);
     CHECK(keys[kVK_SHIFT] && !selecting && last(kWM_LBUTTONUP).shift);
-    finish_control_frame();
+    run_frame();
     CHECK(!keys[kVK_SHIFT]);
     clean();
     // X deploys, L + X issues attack-move, L + B stops and L + Y jumps to base.
@@ -660,11 +909,14 @@ void ergonomics()
     CHECK(!count(kWM_RBUTTONDOWN) && last(kWM_KEYDOWN).key == 'D');
     grip(L);
     grip(L | X);
-    CHECK(count(kWM_RBUTTONDOWN) == 1 && last(kWM_RBUTTONUP).ctrl && last(kWM_RBUTTONUP).shift);
+    CHECK(count(kWM_RBUTTONDOWN) == 1 && attacks());
     grip(L | B);
     CHECK(last(kWM_KEYDOWN).key == 'S');
+    test_bases = 1;
+    base_jumps = 0;
     grip(L | Y);
-    CHECK(last(kWM_KEYDOWN).key == 'H');
+    CHECK(base_jumps == 1 && last(kWM_KEYDOWN).key == 'S');
+    test_bases = test_view_x = test_view_y = 0;
     grip(0);
     clean();
     // Confirm with ZR while still deflecting the right stick, then release R.
@@ -698,11 +950,13 @@ void ergonomics()
     // Edge-scroll when dragging a selection box into the screen border.
     move_pointer(4, 300);
     prior = pans;
+    logbook.clear();
     grip(ZR);
-    for (int ms = 0; ms < 120; ms += step_ms)
+    for (int ms = 0; ms < 300; ms += step_ms)
         grip(ZR, -32767, 0);
+    CHECK(selecting);
     grip(0);
-    CHECK(pans > prior);
+    CHECK(pans > prior && count(kWM_LBUTTONUP) == 1);
     // Raw polar directions must select every tile, even on an asymmetric page.
     for (int n = 1; n <= 8; ++n) {
         totals[3] = n;
@@ -731,9 +985,10 @@ void army_shortcut()
 
     // Plain A clicks and drags a selection box, matching ZR.
     tick(A);
-    CHECK(selecting && g_lbutton_down && army == before);
-    tick(A, 20000, 0);
-    CHECK(selecting && g_cursor_x > 516);
+    CHECK(press.button == A && !g_lbutton_down && army == before);
+    for (int ms = 0; ms < 220; ms += step_ms)
+        tick(A, 20000, 0);
+    CHECK(selecting && g_lbutton_down && g_cursor_x > 516 && last(kWM_LBUTTONDOWN).x == 516);
     tick();
     CHECK(!selecting && !g_lbutton_down && count(kWM_LBUTTONDOWN) == 1 && count(kWM_LBUTTONUP) == 1);
 
@@ -785,8 +1040,8 @@ void army_shortcut()
     CHECK(notice && !strcmp(notice, "NO UNITS IN VIEW") && !wheel.layer);
     available_commands.enabled[ra2switch::Screen] = true;
     before = army;
-    tick(Minus);
-    tick(Minus | A);
+    open_commands();
+    tick(R | A);
     wait_ms(90, A);
     tick();
     CHECK(!wheel.layer && army == before + 1 && last_army_scope == 0);
@@ -807,69 +1062,28 @@ void analog_controls()
     constexpr float rad = 3.14159265f / 180.f;
     for (float radius : {0.19f, 0.25f, 0.50f, 0.92f, 1.f}) {
         int raw = int(std::lround(32767 * radius));
-        float speed = stick_motion({raw, 0}).x;
+        for (bool cursor : {true, false}) {
+        float speed = stick_motion({raw, 0}, cursor).x;
         CHECK(radius <= .20f ? speed == 0 : speed > 0);
         if (radius >= .92f)
             CHECK(std::abs(speed - 1.f) < .001f);
         for (int i = 0; i < 360; ++i) {
             float x = std::cos(i * rad), y = std::sin(i * rad);
-            auto v = stick_motion({int(std::lround(raw * x)), int(std::lround(-raw * y))});
+            auto v = stick_motion({int(std::lround(raw * x)), int(std::lround(-raw * y))}, cursor);
             CHECK(std::abs(v.x - speed * x) < .0001f && std::abs(v.y - speed * y) < .0001f);
+        }
         }
     }
 
-    // Enemy target snap on ZL attack orders within 32 screen pixels.
-    g_hud_sel_count = 3;
-    move_pointer(500, 300);
-    test_enemy_x = 520;
-    test_enemy_y = 310;
-    int sx, sy;
-    for (u64 button : {HidNpadButton_StickR, L, Minus}) {
-        tick(button);
-        CHECK(!assisted_target(sx, sy));
-        tick();
-    }
-    g_hud_placing = 1;
-    tick();
-    CHECK(!assisted_target(sx, sy));
-    g_hud_placing = 0;
-    tick();
-    CHECK(assisted_target(sx, sy) && sx == 520 && sy == 310);
-    logbook.clear();
-    tap(ZL);
-    CHECK(last(kWM_RBUTTONUP).x == sx && last(kWM_RBUTTONUP).y == sy);
-    CHECK(last(kWM_MOUSEMOVE).x == 500 && last(kWM_MOUSEMOVE).y == 300);
-    // A precise ground order bypasses the nearby enemy without toggling modes.
-    for (int i = 0; i < 2; ++i) {
-        tap(HidNpadButton_StickR | ZL);
-        CHECK(last(kWM_RBUTTONUP).x == 500 && last(kWM_RBUTTONUP).y == 300 && !g_center_reticle);
-    }
-    // Distant enemy (> 32 screen px) does not hijack a ground move order.
-    move_pointer(400, 300);
-    tick();
-    CHECK(!assisted_target(sx, sy));
-    logbook.clear();
-    tap(ZL);
-    CHECK(last(kWM_RBUTTONUP).x == 400 && last(kWM_RBUTTONUP).y == 300);
-    test_enemy_x = test_enemy_y = -1;
-    g_hud_sel_count = 0;
-
-    // Two quick fine adjustments must not be interpreted as a double click.
+    // Fine adjustments: a steady 290 px/s with the stick clicked.
     constexpr u64 R3 = HidNpadButton_StickR;
     move_pointer(420, 310);
     for (int i = 0; i < 2; ++i) {
         tick(R3);
         tick(R3, 23170, 23170);
         tick();
-        CHECK(!g_center_reticle);
     }
     CHECK(std::abs(std::hypot(g_cursor_x - 420, g_cursor_y - 310) - .58f * step_ms) < .001f);
-    tap(R3);
-    tap(R3);
-    CHECK(g_center_reticle);
-    tap(R3);
-    tap(R3);
-    CHECK(!g_center_reticle);
 
     int before = pans;
     for (int i = 0; i < 5; ++i)
@@ -890,17 +1104,19 @@ void analog_controls()
 
     // Carry a pan into the wheel. The right thumb takes over. Releasing
     // it must not select the old pan direction, even on a confirm frame.
-    tick(Minus, 0, 0, -32767);
-    tick(Minus, 32767, 0, -32767);
+    tick(L, 0, 0, -32767);
+    tick(L | R, 0, 0, -32767);
+    tick(R, 0, 0, -32767);
+    tick(R, 32767, 0, -32767);
     CHECK(wheel.slot == 2);
-    tick(Minus, 0, 0, -32767);
+    tick(R, 0, 0, -32767);
     CHECK(wheel.slot == 2);
-    tick(Minus, 0, 0, 0, 32767);
+    tick(R, 0, 0, 0, 32767);
     CHECK(wheel.slot == 4);
-    tick(Minus);
+    tick(R);
 
     auto steer = [&](int angle, int radius = 30000, u64 buttons = 0) {
-        tick(Minus | buttons, int(radius * std::sin(angle * rad)), int(-radius * std::cos(angle * rad)));
+        tick(R | buttons, int(radius * std::sin(angle * rad)), int(-radius * std::cos(angle * rad)));
     };
     for (int angle : {21, 23, 22, 24, 21, -24}) {
         steer(angle);
@@ -917,77 +1133,646 @@ void analog_controls()
     CHECK(wheel.slot == 2);
     steer(23);
     CHECK(wheel.slot == 1);
-    tick(Minus, 0, 32767, -32767);
-    tick(Minus | ZR, 0, 0, -32767);
+    tick(R, 0, 32767, -32767);
+    tick(R | ZR, 0, 0, -32767);
     CHECK(!wheel.layer && last(kWM_KEYDOWN).key == 'L');
     clean();
     puts("PASS circular stick response, precision clicks, menu priority and stable wheel directions");
 }
 
-void centered_selection()
+
+void push(int ms, int rx, int ry, u64 buttons = 0)
 {
-    stage("Centered reticle, steady taps and deliberate drags");
-    constexpr u64 R3 = HidNpadButton_StickR;
-    tap(R3);
-    tap(R3);
-    CHECK(g_center_reticle && !strcmp(battlefield_prompt(clock_ns, -1), "CENTER RETICLE"));
-    g_hud_sel_count = 2;
-    test_enemy_x = int(tactical_center_x()) + 15;
-    test_enemy_y = int(tactical_center_y());
+    for (int t = 0; t < ms; t += step_ms)
+        tick(buttons, rx, ry);
+}
+bool cursor_at(int x, int y) { return int(g_cursor_x) == x && int(g_cursor_y) == y; }
+void no_units()
+{
+    test_own_x = test_own_y = test_friend_x = test_friend_y = test_enemy_x = test_enemy_y = -1;
+    g_test_selected = g_hud_sel_count = 0;
+    test_own_transport = test_units_on_map = test_enemy_hidden = test_group_member = false;
+}
+
+// There is one cursor, the game's. It jumps onto a unit close by where the
+// player can see it, and a click lands exactly where it is drawn.
+void native_cursor()
+{
+    stage("The cursor jumps onto units in sight and acts where it is drawn");
+    no_units();
+    test_own_x = 500;
+    test_own_y = 300;
+    // Moving gently past a soldier: 30 px is close enough.
+    move_pointer(420, 285);
+    for (int ms = 0; ms < 1500 && !cursor_lock.target; ms += step_ms)
+        tick(0, 14000);
+    CHECK(cursor_lock.target == &test_units[0] && cursor_at(500, 300));
+    CHECK(last(kWM_MOUSEMOVE).x == 500 && last(kWM_MOUSEMOVE).y == 300);
     tick();
-    CHECK(int(g_cursor_x) == test_enemy_x);
-    tick(R3 | ZL);
-    CHECK(g_cursor_x == tactical_center_x() && last(kWM_RBUTTONUP).x == int(tactical_center_x()));
+    wait_ms(300);
+    CHECK(cursor_at(500, 300));
+    logbook.clear();
+    tap(A);
+    CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONDOWN).x == 500 && last(kWM_LBUTTONUP).y == 300);
+    clean();
+    // It stays on the unit as the unit walks and the map scrolls.
+    test_own_x = 520;
+    wait_ms(40);
+    CHECK(cursor_at(520, 300));
+    // Leaving takes no extra push: the cursor goes with the stick at once,
+    // and does not jump back.
+    float before = g_cursor_x;
+    tick(0, 14000);
+    CHECK(!cursor_lock.target && g_cursor_x > before && g_cursor_x < before + 12);
     tick();
-    CHECK(int(g_cursor_x) == test_enemy_x);
-    // The default reticle also drops its hover snap while aiming Force Fire.
-    tick(Minus);
-    tick(Minus, 32767);
-    tap(ZR, Minus);
+    wait_ms(300);
+    CHECK(!cursor_lock.target && g_cursor_x < before + 12);
+    // From there a click is on the ground, not on the soldier left behind.
+    logbook.clear();
+    push(60, 14000, 0);
     tick();
-    CHECK(force_fire_target && g_cursor_x == tactical_center_x());
-    tap(B);
-    test_enemy_x = test_enemy_y = -1;
-    g_hud_sel_count = 0;
-    for (u64 select : {u64(A), u64(ZR), u64(L | ZR)}) {
-        for (int ms = 0; ms < 300; ms += step_ms)
-            tick(0, 32767, 0);
-        tick(select, 32767, 0);
-        auto press = last(kWM_LBUTTONDOWN);
-        CHECK(press.x > tactical_center_x() + 120);
-        for (int ms = 0; ms < 64; ms += step_ms)
-            tick(select, 31000, 3000);
-        tick(0, 32767, 0);
-        CHECK(last(kWM_LBUTTONUP).x == press.x && last(kWM_LBUTTONUP).y == press.y);
-        CHECK(keys[kVK_SHIFT] == bool(select & L));
+    before = g_cursor_x;
+    tap(A);
+    CHECK(last(kWM_LBUTTONDOWN).x == int(before));
+    clean();
+
+    // At full tilt it flies over units. Letting go near one lands on it.
+    move_pointer(300, 300);
+    test_own_x = 600;
+    while (g_cursor_x < 570) {
+        tick(0, 32767);
+        CHECK(!cursor_lock.target);
+    }
+    tick();
+    wait_ms(40);
+    CHECK(cursor_at(600, 300));
+    // A press on the way past means the unit it is passing.
+    move_pointer(300, 300);
+    while (g_cursor_x < 575)
+        tick(0, 32767);
+    logbook.clear();
+    tick(A, 32767);
+    push(60, 32767, 0, A);
+    tick(0, 32767);
+    tick();
+    CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONDOWN).x == 600 && last(kWM_LBUTTONUP).x == 600);
+    clean();
+    // Too far away it means the ground, and it never snaps later on its own.
+    move_pointer(550, 300);
+    wait_ms(500);
+    CHECK(cursor_at(550, 300));
+    tap(A);
+    CHECK(last(kWM_LBUTTONDOWN).x == 550);
+    clean();
+
+    // Two soldiers side by side: a small push hops to the next one.
+    test_own_x = 500;
+    test_friend_x = 524;
+    test_friend_y = 300;
+    move_pointer(480, 300);
+    push(60, 9000, 0);
+    tick();
+    wait_ms(60);
+    CHECK(cursor_lock.target == &test_units[0]);
+    for (int ms = 0; ms < 1000 && cursor_lock.target != &test_units[1]; ms += step_ms)
+        tick(0, 14000);
+    CHECK(cursor_lock.target == &test_units[1] && cursor_at(524, 300));
+    tick();
+    wait_ms(200);
+    CHECK(cursor_at(524, 300));
+    // The unit dies: the cursor stays where it was.
+    test_friend_x = test_friend_y = -1;
+    wait_ms(60);
+    CHECK(!cursor_lock.target && cursor_at(524, 300));
+
+    stage("Orders: enemies attract the cursor, own units leave room for a move");
+    no_units();
+    g_hud_sel_count = g_test_selected = 3;
+    test_enemy_x = 520;
+    test_enemy_y = 310;
+    auto approach = [](int x, int y, u64 buttons = 0) {
+        move_pointer(x - 20, y);
+        while (g_cursor_x < x - 6)
+            tick(buttons, 14000);
+        tick(buttons);
+        wait_ms(200, buttons);
+    };
+    approach(500, 300);
+    CHECK(cursor_lock.target == &test_units[2] && cursor_at(520, 310));
+    for (u64 order : {u64(ZL), u64(A)}) {
+        logbook.clear();
+        tap(order);
+        CHECK(count(kWM_RBUTTONUP) == 1 && !count(kWM_LBUTTONDOWN));
+        CHECK(last(kWM_RBUTTONUP).x == 520 && last(kWM_RBUTTONUP).y == 310 && !last(kWM_RBUTTONUP).ctrl);
         clean();
     }
-    for (bool recenter : {false, true}) {
-        tick(ZR, 32767, 0);
-        auto press = last(kWM_LBUTTONDOWN);
-        if (recenter)
-            tick(ZR);
-        for (int ms = 0; ms < 120; ms += step_ms)
-            tick(ZR, recenter ? 32767 : 0, recenter ? 0 : 32767);
-        tick();
-        auto release = last(kWM_LBUTTONUP);
-        CHECK(recenter ? release.x > press.x + 60 : release.y > press.y + 60);
-    }
-    tap(R3);
-    tap(R3);
-    CHECK(!g_center_reticle && !strcmp(battlefield_prompt(clock_ns, -1), "FREE CURSOR"));
+    // ZR selects whatever is there and never orders.
+    logbook.clear();
+    tap(ZR);
+    CHECK(count(kWM_LBUTTONUP) == 1 && !count(kWM_RBUTTONDOWN));
     clean();
-    puts("PASS centered taps with a held stick, drag handoff and precise orders");
+    // An enemy that hides lets go of the cursor.
+    test_enemy_hidden = true;
+    wait_ms(60);
+    CHECK(!cursor_lock.target);
+    test_enemy_hidden = false;
+    // The precise cursor, an attack-move and Force Move take the exact spot.
+    move_pointer(480, 300);
+    push(200, 14000, 0, HidNpadButton_StickR);
+    tick();
+    CHECK(!cursor_lock.target || std::abs(g_cursor_x - 520) < 1);
+    move_pointer(480, 300);
+    push(60, 14000, 0, HidNpadButton_StickR);
+    int x = int(g_cursor_x);
+    tap(HidNpadButton_StickR | ZL, HidNpadButton_StickR);
+    CHECK(last(kWM_RBUTTONUP).x == x && last(kWM_RBUTTONUP).y == 300);
+    clean();
+    approach(500, 300, L);
+    CHECK(!cursor_lock.target);
+    x = int(g_cursor_x);
+    tap(L | ZL);
+    CHECK(last(kWM_RBUTTONUP).x == x && attacks());
+    clean();
+    // While placing something, or drawing a box, it follows the stick alone.
+    g_hud_placing = 1;
+    approach(500, 300);
+    CHECK(!cursor_lock.target && g_cursor_y == 300);
+    g_hud_placing = 0;
+    tick();
+    // With units selected there is room to move close to a friend: 20 px.
+    test_enemy_x = test_enemy_y = -1;
+    test_own_x = 500;
+    test_own_y = 300;
+    approach(475, 300);
+    CHECK(!cursor_lock.target);
+    logbook.clear();
+    tap(A);
+    CHECK(count(kWM_RBUTTONUP) == 1 && last(kWM_RBUTTONUP).x == int(g_cursor_x));
+    clean();
+    // A on a soldier selects him, and enters a transport.
+    approach(495, 300);
+    CHECK(cursor_at(500, 300));
+    logbook.clear();
+    tap(A);
+    CHECK(count(kWM_LBUTTONUP) == 1 && !count(kWM_RBUTTONDOWN));
+    clean();
+    test_own_transport = true;
+    tap(A);
+    CHECK(count(kWM_RBUTTONUP) == 1 && last(kWM_RBUTTONUP).x == 500);
+    clean();
+    tap(ZR);
+    CHECK(count(kWM_LBUTTONUP) == 2 && count(kWM_RBUTTONUP) == 1);
+    clean();
+
+    stage("Panning carries the cursor's unit away; letting go finds the next");
+    no_units();
+    test_units_on_map = true;
+    test_own_x = test_view_x + 700;
+    test_own_y = test_view_y + 300;
+    move_pointer(600, 300);
+    for (int ms = 0; ms < 2000 && test_own_x - test_view_x > 620; ms += step_ms) {
+        tick(0, 0, 0, 14000);
+        CHECK(!cursor_lock.target);
+    }
+    tick();
+    wait_ms(60);
+    CHECK(cursor_lock.target == &test_units[0] && cursor_at(test_own_x - test_view_x, 300));
+    // The camera follows something else: the cursor stays on its unit.
+    test_view_x -= 40;
+    wait_ms(40);
+    CHECK(cursor_at(test_own_x - test_view_x, 300));
+    // Out of sight it lets go.
+    test_view_x -= 2000;
+    wait_ms(40);
+    CHECK(!cursor_lock.target && tactical_rect().contains(int(g_cursor_x), int(g_cursor_y)));
+    test_view_x = test_view_y = 0;
+    no_units();
+    clean();
+    puts("PASS one native cursor: jumps, hops, follows, lets go and clicks where it is");
+}
+
+void boxes()
+{
+    stage("Taps stay taps, boxes are drawn from where they started");
+    no_units();
+    // A quick press while the cursor races along is a tap where it began.
+    move_pointer(300, 300);
+    push(200, 32767, 0);
+    int x = int(g_cursor_x);
+    logbook.clear();
+    tick(ZR, 32767);
+    const int first = int(g_cursor_x);
+    push(90, 32767, 0, ZR);
+    tick(0, 32767);
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && last(kWM_LBUTTONDOWN).x == last(kWM_LBUTTONUP).x);
+    CHECK(last(kWM_LBUTTONDOWN).x >= x && last(kWM_LBUTTONDOWN).x <= first);
+    tick();
+    clean();
+    // A long press with a shaking thumb too.
+    move_pointer(500, 300);
+    logbook.clear();
+    tick(ZR);
+    push(24, 9000, 0, ZR);
+    wait_ms(600, ZR);
+    CHECK(!count(kWM_LBUTTONDOWN) && !selecting);
+    tick();
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && last(kWM_LBUTTONUP).x == 500);
+    clean();
+    // The game draws no box within 4 of its own pixels. At 3x zoom that is 12
+    // on the screen, so the box waits for enough travel.
+    map_view.full = {0, 0, 1112, 688};
+    map_view.crop(0, 0, 1112 / 3., 688 / 3.);
+    move_pointer(500, 300);
+    logbook.clear();
+    tick(ZR);
+    push(600, 9000, 0, ZR);
+    CHECK(selecting && last(kWM_MOUSEMOVE).x - last(kWM_LBUTTONDOWN).x > 4);
+    tick();
+    clean();
+    map_view = {};
+
+    // The map scrolls under the box. Its first corner stays on the ground,
+    // and the units scrolled out of sight are added when it ends.
+    test_view_x = test_view_y = 0;
+    boxes_added = 0;
+    move_pointer(1000, 300);
+    logbook.clear();
+    tick(ZR);
+    push(500, 32767, 9000, ZR);
+    CHECK(selecting && test_view_x > 100);
+    wait_ms(20, ZR);
+    CHECK(std::abs(test_corner_x - (1000 - test_view_x)) <= 1 && std::abs(test_corner_y - (300 - test_view_y)) <= 1);
+    CHECK(!boxes_added);
+    const int end_x = int(g_cursor_x), end_y = int(g_cursor_y);
+    tick();
+    CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONUP).x == end_x);
+    wait_ms(40);
+    CHECK(boxes_added == 1 && !test_box_add);
+    CHECK(std::abs(test_box[0] - (1000 - test_view_x)) <= 1 && std::abs(test_box[1] - (300 - test_view_y)) <= 1);
+    CHECK(std::abs(test_box[2] - end_x) <= 1 && std::abs(test_box[3] - end_y) <= 1);
+    clean();
+    // The map stick works during a box, and L adds to the selection.
+    move_pointer(600, 300);
+    tick(L | ZR);
+    for (int ms = 0; ms < 400; ms += step_ms)
+        tick(ZR, 9000, 0, 0, 32767);
+    CHECK(selecting && keys[kVK_SHIFT]);
+    tick();
+    wait_ms(40);
+    CHECK(boxes_added == 2 && test_box_add);
+    clean();
+    // Without scrolling the game's own box is enough.
+    move_pointer(600, 300);
+    tick(ZR);
+    push(250, 20000, 9000, ZR);
+    tick();
+    clean();
+    CHECK(boxes_added == 2);
+    // A box starts beside the unit the cursor sat on, and never leaves the map.
+    test_own_x = 800;
+    test_own_y = 300;
+    move_pointer(790, 300);
+    push(40, 9000, 0);
+    tick();
+    wait_ms(60);
+    CHECK(cursor_at(800, 300));
+    logbook.clear();
+    tick(A);
+    push(700, 32767, 0, A);
+    CHECK(selecting && int(g_cursor_x) == 1111 && last(kWM_LBUTTONDOWN).y == 300);
+    // Another button during a box waits for it.
+    push(40, 0, 0, A | ZL);
+    CHECK(selecting && !count(kWM_RBUTTONDOWN));
+    tick();
+    CHECK(!selecting && last(kWM_LBUTTONUP).x == 1111);
+    clean();
+    // The press is dropped by a menu, and finished by a wheel.
+    no_units();
+    move_pointer(500, 300);
+    logbook.clear();
+    tick(ZR);
+    tick(ZR | Plus);
+    dialog = true;
+    tick();
+    dialog = false;
+    tick();
+    CHECK(!count(kWM_LBUTTONDOWN));
+    tick(ZR);
+    tick(ZR | R);
+    CHECK(wheel.layer && count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONUP).x == 500);
+    tick();
+    clean();
+    test_view_x = test_view_y = 0;
+    puts("PASS taps on the move, box corners pinned to the map and scrolled boxes");
+}
+
+void stick_layout()
+{
+    stage("Default layout: the left stick moves the cursor, the right one the map");
+    no_units();
+    graphics.controls[0] = 0;
+    move_pointer(500, 300);
+    int before = pans;
+    for (int ms = 0; ms < 100; ms += step_ms)
+        tick(0, 0, 0, 32767);
+    CHECK(g_cursor_x > 550 && pans == before);
+    float x = g_cursor_x;
+    for (int ms = 0; ms < 100; ms += step_ms)
+        tick(0, 32767, 0);
+    CHECK(g_cursor_x == x && pans > before);
+    tick();
+    // The clicks go with their stick: precise cursor left, faster map right.
+    tick(HidNpadButton_StickL);
+    CHECK(precision_held);
+    x = g_cursor_x;
+    tick(HidNpadButton_StickL, 0, 0, 32767);
+    CHECK(std::abs(g_cursor_x - x - .29f * step_ms) < .01f);
+    tick();
+    before = pans;
+    for (int i = 0; i < 5; ++i)
+        tick(HidNpadButton_StickR, 32767);
+    CHECK(std::abs(pans - before - 5 * 1.8f * step_ms) < 3);
+    tick();
+    // A short click on the map stick jumps to the last alert. Scrolling with
+    // it, holding it or clicking the other stick does not.
+    logbook.clear();
+    tick(HidNpadButton_StickR);
+    wait_ms(400, HidNpadButton_StickR);
+    tick();
+    tap(HidNpadButton_StickL);
+    CHECK(!count(kWM_KEYDOWN));
+    tap(HidNpadButton_StickR);
+    CHECK(count(kWM_KEYDOWN) == 1 && last(kWM_KEYDOWN).key == kVK_SPACE);
+    // Force Move on the map stick's click.
+    g_hud_sel_count = g_test_selected = 2;
+    tick(HidNpadButton_StickR);
+    tap(HidNpadButton_StickR | ZL, HidNpadButton_StickR);
+    tick();
+    CHECK(last(kWM_RBUTTONUP).alt && count(kWM_KEYDOWN) == 2 && last(kWM_KEYDOWN).key == kVK_MENU);
+    clean();
+    // Not while it speeds up the map, where a plain order is meant.
+    logbook.clear();
+    tick(HidNpadButton_StickR, 32767);
+    tick(HidNpadButton_StickR | ZL, 32767);
+    CHECK(count(kWM_RBUTTONUP) == 1 && !last(kWM_RBUTTONUP).alt);
+    tick();
+    clean();
+    // Both clicks, in either order, change the graphics.
+    for (auto first : {HidNpadButton_StickL, HidNpadButton_StickR}) {
+        const auto current = graphics.current;
+        tick(first);
+        tick(HidNpadButton_StickL | HidNpadButton_StickR);
+        CHECK(graphics.current != current);
+        tick();
+    }
+    CHECK(!count(kWM_KEYDOWN) || last(kWM_KEYDOWN).key != kVK_SPACE);
+    // Menus and the wheel take either stick, whatever the setting.
+    open_commands();
+    tick(R, 0, 0, 32767);
+    CHECK(wheel.slot == 2);
+    tick(R, 0, 32767);
+    CHECK(wheel.slot == 4);
+    tick(R);
+    tick();
+    CHECK(!wheel.layer);
+
+    // Y: to the building that is ready, or else to the selected units.
+    logbook.clear();
+    centered = 0;
+    construction = {};
+    factories[0] = {Phase::Ready, 1};
+    requested_site = -1;
+    tap(Y);
+    CHECK(requested_site == 0 && !centered && g_hud_placing);
+    g_hud_placing = 0;
+    factories[0] = {};
+    wait_ms(60);
+    tap(Y);
+    CHECK(centered == 1 && !g_hud_placing && !count(kWM_KEYDOWN));
+    no_units();
+    tap(Y);
+    CHECK(centered == 1 && !strcmp(notice, "NO BASE"));
+    requested_site = -1;
+    // The sidebar: L takes the cursor over the border, a click works with it.
+    active_tab = 0;
+    factories[0] = {Phase::Building, 1};
+    move_pointer(1000, 249);
+    for (int ms = 0; ms < 1000 && g_cursor_x < 1215; ms += step_ms)
+        tick(L, 0, 0, 32767);
+    tick(L);
+    CHECK(g_cursor_x >= 1215 && g_cursor_x < 1270);
+    move_pointer(1225, 249);
+    tap(L | A, L);
+    CHECK(construction.lines[0].size == 1);
+    tick();
+    construction = {};
+    factories[0] = {};
+    move_pointer(640, 360);
+    clean();
+    graphics.controls[0] = 1;
+    puts("PASS default sticks, their clicks, Y and the way into the sidebar");
+}
+
+void help_line()
+{
+    stage("The help line names what the buttons do now");
+    no_units();
+    wait_ms(1400);
+    auto line = [](int ready = -1) {
+        const char *text = battlefield_prompt(clock_ns, ready);
+        return std::string(text ? text : "");
+    };
+    CHECK(line() == "A SELECT  R BUILD  MINUS RADAR  L MORE");
+    test_alert = true;
+    CHECK(line() == "A SELECT  R BUILD  MINUS RADAR  L MORE  L3 ALERT");
+    graphics.controls[0] = 0;
+    CHECK(line() == "A SELECT  R BUILD  MINUS RADAR  L MORE  R3 ALERT");
+    graphics.controls[0] = 1;
+    test_alert = false;
+    g_hud_sel_count = 12;
+    g_hud_mobile = g_hud_deploys = true;
+    CHECK(line() == "12 SELECTED  A ORDER  X DEPLOY  B CLEAR");
+    g_hud_mobile = g_hud_deploys = false;
+    CHECK(line() == "12 SELECTED  B CLEAR");
+    g_hud_rally = true;
+    CHECK(line() == "12 SELECTED  ZL RALLY POINT  B CLEAR");
+    g_hud_rally = false;
+    CHECK(line(0) == "Y PLACE STRUCTURE" && line(1) == "Y PLACE DEFENSE");
+    tick(L);
+    CHECK(line() == "ZR ADD  X ATTACK  A SCREEN  Y BASE  R COMMANDS");
+    g_hud_sel_count = 0;
+    CHECK(line() == "A SCREEN  Y BASE  R COMMANDS");
+    tick();
+    move_pointer(400, 300);
+    tick(ZR);
+    push(250, 20000, 0, ZR);
+    CHECK(line() == "RELEASE TO SELECT");
+    tick();
+    // Off in the settings, or while a mission has the controls. The prompts
+    // that need an answer stay.
+    for (bool locked : {false, true}) {
+        test_view_locked = locked;
+        graphics.controls[2] = locked;
+        CHECK(line().empty() && line(0) == "Y PLACE STRUCTURE");
+        g_hud_placing = ra2switch::TargetSell;
+        CHECK(line() == "A/ZR SELL  Y BASE  B/ZL CANCEL");
+        g_hud_placing = 0;
+    }
+    test_view_locked = false;
+    graphics.controls[2] = 1;
+    // Every line fits the display, with the largest numbers in it.
+    g_hud_sel_count = 9999;
+    g_hud_mobile = g_hud_deploys = test_alert = true;
+    CHECK(line().size() < 64);
+    test_alert = g_hud_mobile = g_hud_deploys = false;
+    no_units();
+    clean();
+    puts("PASS help line for every state");
+}
+
+// First Allied mission: the units wait near the bottom right corner of the
+// map, where the camera cannot bring them to the middle of the screen.
+void map_edges()
+{
+    stage("Reach every part of the view at the edges of the map");
+    constexpr u64 R3 = HidNpadButton_StickR;
+    const auto rect = tactical_rect();
+    test_view_x = test_view_y = 0;
+    test_view_limit = 200;
+    // Never rest on the outermost pixel: the engine would keep scrolling.
+    auto inside = [] {
+        auto move = last(kWM_MOUSEMOVE);
+        return move.x >= 1 && move.y >= 1 && move.x <= g_game_w - 2 && move.y <= g_game_h - 2;
+    };
+    for (auto way : {std::pair{-32767, -32767}, std::pair{32767, 32767}}) {
+        for (int ms = 0; ms < 3000; ms += step_ms)
+            tick(0, way.first, way.second);
+        CHECK(inside());
+        tick();
+    }
+    test_view_x = test_view_y = 0;
+    // Push past the edge of the map to scroll. Precision and the map stick keep
+    // their own meaning.
+    move_pointer(1102, 360);
+    int before = pans;
+    tick(0, 32767, 0);
+    CHECK(g_cursor_x < 1110 ? pans == before : pans > before);
+    for (int ms = 0; ms < 100; ms += step_ms)
+        tick(0, 32767, 0);
+    CHECK(test_view_x > 0 && test_view_y == 0);
+    before = pans;
+    tick(R3, 32767, 0);
+    tick(0, 0, 32767);
+    CHECK(pans == before);
+    tick();
+    move_pointer(640, 360);
+    before = pans;
+    tick(0, 32767, 32767);
+    CHECK(pans == before);
+    tick();
+
+    // The border of the map view scrolls too. The cursor stays on the map: the
+    // sidebar is only a target with L held, or once the cursor is there.
+    test_view_x = test_view_y = 0;
+    move_pointer(1090, 360);
+    for (int ms = 0; ms < 300; ms += step_ms)
+        tick(0, 32767, 0);
+    CHECK(int(g_cursor_x) == 1111 && test_view_x > 0);
+    for (int ms = 0; ms < 100; ms += step_ms)
+        tick(L, 32767, 0);
+    CHECK(g_cursor_x > 1150);
+    for (int ms = 0; ms < 60; ms += step_ms)
+        tick(0, 14000, 0);
+    CHECK(g_cursor_x > 1150);
+    tick();
+    // At the rim of the screen the arrow stays in sight and the map stands still.
+    before = pans;
+    for (int ms = 0; ms < 1200; ms += step_ms)
+        tick(L, 32767, 32767);
+    CHECK(pans == before && int(g_cursor_x) == 1280 - 27 && int(g_cursor_y) == 720 - 17);
+    tick();
+    move_pointer(1160, 360);
+    // The last corner of the map, where the camera cannot follow.
+    for (int side : {1, -1}) {
+        for (int ms = 0; ms < 2500; ms += step_ms)
+            tick(0, 0, 0, side * 32767, side * 32767);
+        CHECK(test_view_x == side * 200 && test_view_y == side * 200);
+        move_pointer(640, 360);
+        for (int ms = 0; ms < 1200; ms += step_ms)
+            tick(0, side * 32767, side * 32767);
+        const float corner_x = side > 0 ? rect.x + rect.w - 1 : 1, corner_y = side > 0 ? rect.y + rect.h - 1 : 1;
+        CHECK(std::abs(g_cursor_x - corner_x) < 2 && std::abs(g_cursor_y - corner_y) < 2 && inside());
+        tick();
+        logbook.clear();
+        tap(ZR);
+        CHECK(std::abs(last(kWM_LBUTTONDOWN).x - corner_x) < 2 && std::abs(last(kWM_LBUTTONUP).y - corner_y) < 2);
+        clean();
+    }
+    // A locked mission intro neither moves the camera nor takes a click.
+    test_view_x = test_view_y = 0;
+    test_view_locked = true;
+    move_pointer(640, 360);
+    logbook.clear();
+    tap(ZR);
+    for (int ms = 0; ms < 300; ms += step_ms)
+        tick(0, 0, 0, 32767, 32767);
+    CHECK(test_view_x == 0 && !count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    test_view_locked = false;
+    test_view_limit = 1 << 30;
+    clean();
+    puts("PASS edge scrolling, map corners and the way to the sidebar");
 }
 
 void placement_safety()
 {
     stage("Placement cancellation, pause and off-map clicks");
     g_hud_placing = ra2switch::TargetSell;
-    CHECK(!strcmp(battlefield_prompt(clock_ns, -1), "A/ZR SELL  B/ZL CANCEL"));
+    CHECK(!strcmp(battlefield_prompt(clock_ns, -1), "A/ZR SELL  Y BASE  B/ZL CANCEL"));
     g_hud_placing = ra2switch::TargetRepair;
-    CHECK(!strcmp(battlefield_prompt(clock_ns, -1), "A/ZR REPAIR  B/ZL CANCEL"));
+    CHECK(!strcmp(battlefield_prompt(clock_ns, -1), "A/ZR REPAIR  Y BASE  B/ZL CANCEL"));
+    g_hud_placing = ra2switch::TargetSuperweapon;
+    CHECK(!strcmp(battlefield_prompt(clock_ns, -1), "A/ZR TARGET  MINUS RADAR  B/ZL CANCEL"));
+    g_hud_placing = ra2switch::TargetPower;
+    CHECK(!strcmp(battlefield_prompt(clock_ns, -1), "A/ZR POWER  B/ZL CANCEL"));
+    g_hud_placing = ra2switch::TargetWaypoint;
+    CHECK(!strcmp(battlefield_prompt(clock_ns, -1), "A/ZR WAYPOINT  B/ZL CANCEL"));
     g_hud_placing = 0;
+    // Wheel-initiated targeting modes recenter an off-map free cursor onto the map.
+    for (int slot : {int(ra2switch::Repair), int(ra2switch::Sell)}) {
+        move_pointer(1225, 249);
+        open_commands();
+        for (int j = 0; j < slot; ++j)
+            tap(Right, R);
+        tap(ZR, R);
+        tick();
+        CHECK(tactical_rect().contains(g_cursor_x, g_cursor_y));
+        clean();
+    }
+    move_pointer(1225, 249);
+    last_tab = 0;
+    factories[0] = {Phase::Ready, 1};
+    tick(R);
+    wait_ms(40, R);
+    tap(Right, R);
+    CHECK(wheel.tab == 0 && wheel.slot == 1 && wheel.ready);
+    tap(ZR, R);
+    tick();
+    run_frame();
+    CHECK(!wheel.layer && tactical_rect().contains(g_cursor_x, g_cursor_y));
+    CHECK(tactical_rect().contains(last(kWM_MOUSEMOVE).x, last(kWM_MOUSEMOVE).y));
+    factories[0] = {};
+    clean();
+    // Long status prompts must stay clipped within hud_width.
+    {
+        std::vector<uint16_t> src(1280 * 720, 0x1234);
+        std::vector<uint16_t> hud_buf(ra2switch::hud_width * 68 + 64, 0xbeef);
+        Wheel banner;
+        banner.prompt = "A VERY LONG STATUS BANNER THAT WOULD OTHERWISE EXCEED THE 512 PIXEL HUD ROW WIDTH";
+        CHECK(ra2switch::draw_hud(banner, hud_buf.data(), 1280, 720, src.data(), 1280) == 68);
+        for (int i = 0; i < 64; ++i)
+            CHECK(hud_buf[ra2switch::hud_width * 68 + i] == 0xbeef);
+    }
+    logbook.clear();
     move_pointer(420, 300);
     factories[0] = {Phase::Ready, 1};
     placement_blocked = true;
@@ -1026,6 +1811,242 @@ void placement_safety()
     puts("PASS failed placement, cancel during confirm and off-map placement safety");
 }
 
+// Production goes on while the player fights elsewhere. Placing must not cost
+// the view or the units, and never needs a hunt for the base.
+void base_trips()
+{
+    stage("Y takes a building home onto a free site, and leads back");
+    no_units();
+    construction = {};
+    wait_ms(1400);
+    test_bases = 2;
+    auto front = [] {
+        test_view_x = 300;
+        test_view_y = 200;
+        test_base_shown = false;
+        base_jumps = views_returned = 0;
+        g_test_selected = g_hud_sel_count = 7;
+        factories[0] = {Phase::Ready, 1};
+        wait_ms(60);
+        logbook.clear();
+    };
+    // The game clears the selection when it takes the building in hand.
+    auto pick_up = [] {
+        tick(Y);
+        CHECK(g_hud_placing && requested_site == 0);
+        requested_site = -1;
+        g_test_selected = g_hud_sel_count = 0;
+        tick();
+        wait_ms(60);
+    };
+    auto placed = [] {
+        tap(A);
+        CHECK(last(kWM_LBUTTONUP).x == int(g_cursor_x));
+        factories[0] = {};
+        g_hud_placing = 0;
+        tick();
+        wait_ms(60);
+    };
+    auto prompt = [] { return std::string(battlefield_prompt(clock_ns, -1)); };
+
+    // Y, A, Y: home, placed on the suggested site, back in the fight.
+    front();
+    test_site_x = 700;
+    test_site_y = 260;
+    pick_up();
+    CHECK(base_jumps == 1 && test_view_x == 5000 && cursor_at(700, 260));
+    CHECK(prompt() == "A/ZR PLACE  Y BASE  DPAD MOVE  B CANCEL");
+    placed();
+    CHECK(test_view_x == 5000 && !g_hud_sel_count && !views_returned);
+    CHECK(prompt() == "Y GO BACK  A SELECT  R BUILD  L MORE");
+    tap(Y);
+    CHECK(test_view_x == 300 && test_view_y == 200 && views_returned == 1 && g_hud_sel_count == 7);
+    clean();
+    centered = 0;
+    tap(Y);
+    CHECK(views_returned == 1 && centered == 1); // Only once, then it centers on the units again
+
+    // B puts everything back at once.
+    front();
+    pick_up();
+    CHECK(test_view_x == 5000);
+    tap(B);
+    CHECK(count(kWM_RBUTTONUP) == 1);
+    g_hud_placing = 0;
+    tick();
+    CHECK(test_view_x == 300 && g_hud_sel_count == 7);
+    clean();
+
+    // Two buildings in a row still lead back to the fight.
+    front();
+    pick_up();
+    test_base_shown = true;
+    placed();
+    factories[0] = {Phase::Ready, 2};
+    wait_ms(60);
+    pick_up();
+    CHECK(base_jumps == 1 && test_view_x == 5000);
+    placed();
+    tap(Y);
+    CHECK(test_view_x == 300 && g_hud_sel_count == 7);
+    clean();
+
+    // Picking new units ends the trip, and so does time.
+    for (bool late : {false, true}) {
+        front();
+        pick_up();
+        placed();
+        if (late)
+            wait_ms(20100);
+        else
+            g_test_selected = g_hud_sel_count = 2;
+        views_returned = centered = 0;
+        tap(Y);
+        CHECK(!views_returned && centered == !late && base_jumps == 1 + late);
+        clean();
+    }
+
+    // With the base in view nothing moves and the units stay selected. A second
+    // tap on the site is not an order for them.
+    front();
+    test_base_shown = true;
+    move_pointer(500, 300);
+    pick_up();
+    CHECK(!base_jumps && test_view_x == 300 && cursor_at(500, 300));
+    placed();
+    CHECK(g_hud_sel_count == 7);
+    logbook.clear();
+    tap(A);
+    wait_ms(60);
+    CHECK(!count(kWM_RBUTTONDOWN));
+    wait_ms(400);
+    tap(A);
+    CHECK(count(kWM_RBUTTONDOWN) == 1);
+    clean();
+
+    // Y steps through the bases with the building in hand, with or without L.
+    // The first jump decides where the way back leads.
+    front();
+    pick_up();
+    tap(Y);
+    CHECK(base_jumps == 2 && test_view_x == 5900 && g_hud_placing && !count(kWM_LBUTTONDOWN));
+    tap(L | Y);
+    CHECK(base_jumps == 3 && test_view_x == 5000);
+    tick(A);
+    tick(A | Y); // Y instead of letting go: no building on the old site
+    tick(A);
+    tick();
+    CHECK(!count(kWM_LBUTTONDOWN));
+    // Moving the cursor at once beats the suggestion. It is not pulled back.
+    test_site_x = 200;
+    tick(Y);
+    push(60, 32767, 0);
+    const float moved = g_cursor_x;
+    wait_ms(60);
+    CHECK(g_cursor_x == moved && moved > 230);
+    placed();
+    tap(Y);
+    CHECK(test_view_x == 300);
+    clean();
+
+    // No free site: the cursor waits in the middle of the view.
+    front();
+    test_site_x = test_site_y = -1;
+    move_pointer(1225, 249);
+    pick_up();
+    CHECK(cursor_at(int(tactical_center_x()), int(tactical_center_y())));
+
+    // The D-pad moves the building by a square, repeats, and scrolls at the edge.
+    recalled = 0;
+    const int x = int(g_cursor_x), y = int(g_cursor_y);
+    tap(Right);
+    CHECK(cursor_at(x + 30, y));
+    tap(Down);
+    CHECK(cursor_at(x + 30, y + 15));
+    for (int ms = 0; ms < 700; ms += step_ms)
+        tick(HidNpadButton_Left);
+    tick();
+    CHECK(g_cursor_x <= x - 60 && g_cursor_x >= x - 120);
+    move_pointer(int(pointer_area(true).x) + 5, y);
+    const int scrolled = test_view_x;
+    tap(HidNpadButton_Left);
+    CHECK(cursor_at(int(pointer_area(true).x) + 5, y) && std::abs(test_view_x - scrolled + 30) <= 1);
+    CHECK(!recalled && !count(kWM_LBUTTONDOWN));
+
+    // The large radar works with a building in hand. A goes there and places nothing.
+    move_pointer(400, 300);
+    tap(Minus);
+    CHECK(radar.active() && g_hud_placing && prompt() == "RADAR  A GO THERE  B CLOSE");
+    radar_jumps = 0;
+    tap(A);
+    CHECK(!radar.active() && radar_jumps == 1 && cursor_at(400, 300));
+    wait_ms(60);
+    CHECK(!count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    for (u64 close : {B, ZL, Minus}) {
+        tap(Minus);
+        tap(close);
+        CHECK(!radar.active() && !count(kWM_RBUTTONDOWN)); // Still in hand
+    }
+    tap(B);
+    CHECK(count(kWM_RBUTTONUP) == 1);
+    g_hud_placing = 0;
+    tick();
+    clean();
+
+    // From the wheel, and with nothing else to do Y is the way home.
+    front();
+    last_tab = 0;
+    test_site_x = 700;
+    test_site_y = 260;
+    tick(R);
+    wait_ms(40, R);
+    tap(Right, R);
+    CHECK(wheel.ready);
+    tap(ZR, R);
+    CHECK(kept_units == 7);
+    g_test_selected = g_hud_sel_count = 0;
+    g_hud_placing = ra2switch::TargetPlacement;
+    wait_ms(60);
+    CHECK(base_jumps == 1 && cursor_at(700, 260));
+    placed();
+    tap(Y);
+    CHECK(test_view_x == 300 && g_hud_sel_count == 7);
+    g_test_selected = g_hud_sel_count = 0;
+    wait_ms(60);
+    base_jumps = 0;
+    move_pointer(420, 310);
+    tap(Y);
+    CHECK(base_jumps == 1 && test_view_x == 5000 && cursor_at(420, 310) && !count(kWM_KEYDOWN));
+
+    // The third quick tap on a unit takes its type from the whole map.
+    test_view_x = test_view_y = 0;
+    test_own_x = 420;
+    test_own_y = 310;
+    wait_ms(600);
+    logbook.clear();
+    types_selected = 0;
+    for (int i = 0; i < 3; ++i) {
+        tap(A);
+        wait_ms(80);
+    }
+    CHECK(count(kWM_LBUTTONDOWN) == 2 && types_selected == 1 && !strcmp(notice, "ALL OF THIS TYPE  14"));
+    wait_ms(600);
+    tap(A);
+    wait_ms(80);
+    CHECK(count(kWM_LBUTTONDOWN) == 3 && types_selected == 1);
+    test_bases = 0;
+    test_base_shown = true;
+    test_site_x = test_site_y = -1;
+    test_view_x = test_view_y = 0;
+    factories[0] = {};
+    construction = {};
+    trip = {};
+    wait_ms(1300);
+    no_units();
+    clean();
+    puts("PASS base trips, one-square steps, radar while placing and selecting a type");
+}
+
 void input_conflicts()
 {
     stage("Deselect, stop and interrupted holds");
@@ -1045,9 +2066,8 @@ void input_conflicts()
     stage("A new gesture never inherits a queued order's modifiers");
     move_pointer(450, 330);
     tap(L | X);
-    tick(ZR);
+    tap(ZR);
     CHECK(!last(kWM_LBUTTONDOWN).ctrl && !last(kWM_LBUTTONDOWN).shift);
-    tick();
     tap(L | ZR);
     CHECK(keys[kVK_SHIFT]);
     logbook.clear();
@@ -1066,9 +2086,11 @@ void input_conflicts()
             CHECK(keys[kVK_SHIFT] == bool(selection & L) && !keys[kVK_CONTROL]);
             if ((selection | order) & L)
                 CHECK(!count(kWM_RBUTTONDOWN));
-            finish_control_frame();
+            run_frame();
             CHECK(count(kWM_RBUTTONUP) == 1);
-            CHECK(last(kWM_RBUTTONUP).shift == bool(order & L) && last(kWM_RBUTTONUP).ctrl == bool(order & L));
+            CHECK(!last(kWM_RBUTTONUP).shift && !last(kWM_RBUTTONUP).ctrl && !dispatched_attack);
+            run_frame();
+            CHECK(dispatched_attack == bool(order & L));
             clean();
         }
     tick(L | ZR);
@@ -1089,26 +2111,96 @@ void input_conflicts()
     CHECK(!selecting && !l_modifier_held);
     clean();
 
-    stage("Group recall precedes an order pressed as the D-pad is released");
+    stage("A group is recalled at once, before an order pressed with or after it");
     for (u64 order : {u64(ZL), u64(L | ZL), u64(L | X)}) {
+        const bool attack = order & L;
+        for (bool overlap : {false, true}) {
+            recalled = assigned = 0;
+            logbook.clear();
+            tick(Right);
+            CHECK(recalled == 2);
+            tick(order | (overlap ? Right : 0));
+            CHECK(count(kWM_RBUTTONDOWN) == 1 && last(kWM_RBUTTONDOWN).recalled_group == 2);
+            CHECK(attacks() == attack);
+            wait_ms(400, Right);
+            CHECK(!assigned);
+            clean();
+        }
+        // Behind a click of the same frame the group waits its turn, and so
+        // does the order given to it.
         recalled = 0;
         logbook.clear();
-        wait_ms(90, Right);
-        CHECK(!recalled);
-        tick(order);
+        tick(ZR);
+        tick(Right);
+        CHECK(!recalled && group_pending == 1 && count(kWM_LBUTTONUP) == 1);
+        tick((order & ~L) | Right | (order & L));
+        run_frame();
+        CHECK(recalled == 2 && group_pending < 0);
         CHECK(count(kWM_RBUTTONDOWN) == 1 && last(kWM_RBUTTONDOWN).recalled_group == 2);
-        CHECK(last(kWM_RBUTTONUP).ctrl == bool(order & L) && last(kWM_RBUTTONUP).shift == bool(order & L));
-        clean();
-
-        // A missing group must not redirect this order to the previous selection.
-        empty_group = 3;
-        logbook.clear();
-        wait_ms(90, Down);
-        tap(order);
-        CHECK(!count(kWM_RBUTTONDOWN) && recalled == 2 && notice && !strcmp(notice, "GROUP EMPTY"));
-        empty_group = 0;
         clean();
     }
+    // A missing group must not send the units still selected.
+    empty_group = 3;
+    recalled = 0;
+    logbook.clear();
+    tick(Down | ZL);
+    CHECK(!count(kWM_RBUTTONDOWN) && !recalled && !strcmp(notice, "GROUP EMPTY  L+DPAD SAVES"));
+    tick();
+    tick(ZR);
+    tick(Down);
+    tick(Down | ZL);
+    run_frame();
+    empty_group = 0;
+    clean();
+
+    stage("Instant L + D-pad group save and non-clobbering modifiers");
+    assigned = 0;
+    g_hud_sel_count = 0;
+    tap(L | Right);
+    CHECK(!assigned && notice && !strcmp(notice, "SELECT UNITS FIRST"));
+    g_hud_sel_count = 3;
+    tap(L | Right);
+    CHECK(assigned == 2 && notice && !strcmp(notice, "GROUP 2 SAVED"));
+    g_hud_sel_count = 0;
+    clean();
+    // Wheels, the D-pad, L+A and plain Y in the same frame must not turn a queued
+    // attack-move into a plain order before the game handles it.
+    auto poll_same_frame = [&](u64 buttons) {
+        clock_ns += 1000000ull;
+        u64 change = held ^ buttons;
+        held = buttons;
+        poll_controls(change & held, change & ~held, held, {}, {});
+    };
+    for (u64 followup : {u64(R), u64(Minus), u64(Right), u64(L | A), u64(Y)}) {
+        logbook.clear();
+        move_pointer(450, 330);
+        poll_same_frame(L | ZL);
+        CHECK(attack_mode);
+        poll_same_frame(followup);
+        CHECK(attack_mode && undispatched);
+        run_frame();
+        CHECK(dispatched_attack);
+        tick();
+        if (radar.active())
+            tap(Minus);
+        clean();
+        CHECK(!attack_mode && !keys[kVK_CONTROL] && !keys[kVK_SHIFT]);
+    }
+    // Consecutive X (+5) production taps in the same frame keep Shift held for both clicks.
+    tick(R);
+    wait_ms(40, R);
+    tap(L, R);
+    wait_ms(40, R);
+    tap(L, R);
+    wait_ms(40, R);
+    CHECK(wheel.layer == Wheel::Items && wheel.tab == 2);
+    logbook.clear();
+    poll_same_frame(R | X);
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && last(kWM_LBUTTONDOWN).shift && keys[kVK_SHIFT]);
+    poll_same_frame(R);
+    poll_same_frame(R | X);
+    CHECK(count(kWM_LBUTTONDOWN) == 2 && last(kWM_LBUTTONDOWN).shift && keys[kVK_SHIFT]);
+    clean();
 
     stage("Confirm with either stick and keep the map pointer steady until release");
     for (bool left : {false, true}) {
@@ -1176,9 +2268,12 @@ void building_lines()
     CHECK(base.size == 1 && !selecting);
     tap(ZL);
     CHECK(!base.size);
+    // L brings the cursor here, so it does not change what a click does.
     wait_ms(80, L | A);
     tick();
-    CHECK(!base.size && !selecting && last_army_scope == 0);
+    CHECK(base.size == 1 && !selecting);
+    tap(ZL);
+    CHECK(!base.size);
     wait_ms(80, ZR);
     tick();
     CHECK(base.size == 1 && !selecting);
@@ -1264,13 +2359,14 @@ void building_lines()
 
 void held_wheels()
 {
-    for (u64 button : {R, Minus}) {
+    for (bool commands : {false, true}) {
+        const u64 button = R;
+        auto open = [&] { commands ? open_commands() : tick(R); };
         stage("Both wheels open on press and close on release at any duration");
-        auto layer = button == Minus ? Wheel::Commands : Wheel::Items;
-        const char *hint = button == Minus ? "RELEASE MINUS" : "RELEASE R";
+        auto layer = commands ? Wheel::Commands : Wheel::Items;
         for (int duration : {0, 100, 290, 310, 700}) {
-            tick(button);
-            CHECK(wheel.layer == layer && wheel_button == button && !strcmp(wheel.release_hint, hint));
+            open();
+            CHECK(wheel.layer == layer && wheel_button == button && !strcmp(wheel.release_hint, "RELEASE R"));
             wait_ms(duration, button);
             CHECK(wheel.layer == layer);
             tick();
@@ -1280,7 +2376,7 @@ void held_wheels()
         // Releasing on the confirm frame must not order, drag or select the army.
         for (u64 confirm : {A, ZR}) {
             int calls = army;
-            tick(button);
+            open();
             wait_ms(50, button);
             int before = pans;
             float px = g_cursor_x;
@@ -1292,16 +2388,16 @@ void held_wheels()
 
             // Explicit confirmation while held fires once per press.
             // Production stays open while held; Commands closes on execute.
-            tick(button);
+            open();
             wait_ms(50, button);
             wait_ms(80, button | confirm);
             wait_ms(80, button);
-            CHECK((button == Minus) ? !wheel.layer : wheel.layer == Wheel::Items);
+            CHECK(commands ? !wheel.layer : wheel.layer == Wheel::Items);
             tick();
             CHECK(!wheel.layer && !wheel_button);
-            CHECK(army == calls + (button == Minus));
-            CHECK(count(kWM_LBUTTONDOWN) == (button != Minus));
-            CHECK(count(kWM_LBUTTONUP) == (button != Minus));
+            CHECK(army == calls + commands);
+            CHECK(count(kWM_LBUTTONDOWN) == !commands);
+            CHECK(count(kWM_LBUTTONUP) == !commands);
             clean();
             logbook.clear();
         }
@@ -1316,24 +2412,29 @@ void held_wheels()
     tick();
     CHECK(!wheel.layer);
 
-    tick(R);
-    tick(R | Minus);
-    tick(Minus);
-    CHECK(wheel.layer == Wheel::Commands && wheel_button == Minus);
-    tick(Minus | R);
-    tick(R);
-    CHECK(wheel.layer == Wheel::Items && wheel_button == R);
-    tick();
-    CHECK(!wheel.layer);
+    // L pressed after R still cycles the build tabs; L held first opens the
+    // commands. Minus goes from either wheel straight to the large radar.
+    for (bool commands : {false, true}) {
+        commands ? open_commands() : tick(R);
+        CHECK(wheel.layer == (commands ? Wheel::Commands : Wheel::Items));
+        tick(R | Minus);
+        CHECK(!wheel.layer && !wheel_button && radar.active());
+        tick(R);
+        CHECK(!wheel.layer && radar.active());
+        tick();
+        tap(Minus);
+        CHECK(!wheel.layer && !radar.active());
+        clean();
+    }
 
     // A pending sidebar refresh cannot turn an aborted gesture into an order.
     tick(R);
     wheel_refresh = true;
-    wheel_input(A, {}, {}, clock_ns);
+    wheel_input(A, {}, {}, clock_ns, false);
     CHECK(pending_production.action);
     tick();
     CHECK(!wheel.layer && !pending_production.action);
-    finish_control_frame();
+    run_frame();
     tick(R);
     wait_ms(40, R);
     tick();
@@ -1352,17 +2453,17 @@ void command_wheel()
         logbook.clear();
         int before = army;
         bool slow = g_slowmo;
-        tick(Minus);
+        open_commands();
         CHECK(wheel.layer == Wheel::Commands && wheel.size() == 8);
         for (int j = 0; j < i; ++j)
-            tap(Right, Minus);
+            tap(Right, R);
         CHECK(wheel.slot == i);
         auto c = wheel.center(i);
         CHECK(compute_radial_slice(c.x - wheel.x, c.y - wheel.y, 8) == i);
         // Lose the target after opening. Both confirmation buttons must be inert.
         available_commands.enabled[i] = false;
-        tap(ZR, Minus);
-        tap(A, Minus);
+        tap(ZR, R);
+        tap(A, R);
         CHECK(wheel.layer == Wheel::Commands && wheel.slot == i && !wheel.commands.enabled[i]);
         CHECK(!count(kWM_KEYDOWN) && army == before && g_slowmo == slow);
         dst = src;
@@ -1377,7 +2478,7 @@ void command_wheel()
             for (int x = c.x - 42; x <= c.x + 42; ++x)
                 label_changed |= dst[y * 1280 + x] != disabled[y * 1280 + x];
         CHECK(label_changed);
-        tap(i % 2 ? A : ZR, Minus);
+        tap(i % 2 ? A : ZR, R);
         CHECK(!wheel.layer);
         CHECK(army == before + (i < 2));
         CHECK(g_slowmo == (slow != (i == ra2switch::Slow)));
@@ -1389,13 +2490,207 @@ void command_wheel()
         }
         clean();
     }
-    tick(Minus);
-    tap(HidNpadButton_Left, Minus);
-    tap(ZR, Minus);
+    open_commands();
+    tap(HidNpadButton_Left, R);
+    tap(ZR, R);
     tick();
     CHECK(!g_slowmo);
     g_hud_sel_count = 0;
     puts("PASS all eight fixed commands, disabled labels and revalidation");
+}
+
+// Orders to a large group: attack-move, its own units in the way, boxes and the large radar.
+void combat()
+{
+    stage("L turns every order into an attack-move and shows its cursor");
+    no_units();
+    clean();
+    g_hud_sel_count = g_test_selected = 6;
+    g_hud_mobile = true;
+    move_pointer(450, 330);
+    tick(L);
+    CHECK(attack_mode);
+    wait_ms(100, L);
+    CHECK(attack_mode);
+    tick();
+    CHECK(!attack_mode);
+    // Not over the sidebar, whose clicks are plain.
+    move_pointer(g_game_w - 80, 300);
+    wait_ms(60, L);
+    CHECK(!attack_mode);
+    move_pointer(450, 330);
+    for (u64 order : {u64(ZL), u64(X)}) {
+        // L can be let go at once, and the click still counts as ordered.
+        logbook.clear();
+        tick(L);
+        tick(L | order);
+        tick();
+        run_frame();
+        CHECK(count(kWM_RBUTTONUP) == 1 && dispatched_attack && !attack_mode);
+        CHECK(!last(kWM_RBUTTONUP).ctrl && !last(kWM_RBUTTONUP).shift);
+        clean();
+        // One order after the other while L stays down.
+        tick(L);
+        for (int i = 0; i < 3; ++i) {
+            dispatched_attack = false;
+            tick(L | order);
+            tick(L);
+            run_frame();
+            CHECK(dispatched_attack && attack_mode);
+        }
+        clean();
+    }
+    // L pressed behind a plain order must not turn that into an attack-move.
+    dispatched_attack = true;
+    tick(ZL);
+    tick(L);
+    run_frame();
+    CHECK(!dispatched_attack && attack_mode);
+    clean();
+    // Adding to the selection is no order.
+    dispatched_attack = true;
+    wait_ms(60, L);
+    logbook.clear();
+    tick(L | ZR);
+    tick(L);
+    run_frame();
+    CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONUP).shift && !dispatched_attack && attack_mode);
+    clean();
+    // Neither are menus, wheels and targeting.
+    tick(L);
+    dialog = true;
+    tick(L);
+    CHECK(!attack_mode);
+    dialog = false;
+    clean();
+    g_hud_placing = ra2switch::TargetSuperweapon;
+    tick(L);
+    tick(L);
+    CHECK(!attack_mode);
+    g_hud_placing = 0;
+    tick();
+    clean();
+    tick(L);
+    tick(L | R);
+    CHECK(wheel.layer && !attack_mode);
+    tap(B);
+    clean();
+
+    stage("The units of a selected group are not in the way of its orders");
+    test_group_member = true;
+    test_own_x = 520;
+    test_own_y = 310;
+    auto approach = [](u64 buttons = 0) {
+        move_pointer(490, 304);
+        while (g_cursor_x < 508)
+            tick(buttons, 14000);
+        tick(buttons);
+        wait_ms(200, buttons);
+    };
+    approach();
+    CHECK(!cursor_lock.target && int(g_cursor_y) == 304);
+    // With L the cursor finds them, to take one out of the group.
+    approach(L);
+    CHECK(cursor_lock.target == &test_units[0] && cursor_at(520, 310));
+    clean();
+    // A friend beside them is still easy to pick.
+    test_friend_x = 516;
+    test_friend_y = 304;
+    approach();
+    CHECK(cursor_lock.target == &test_units[1]);
+    test_friend_x = test_friend_y = -1;
+    clean();
+    // On one of them A sends the group there, and ZR picks that unit out.
+    move_pointer(520, 310);
+    wait_ms(600);
+    logbook.clear();
+    tap(A);
+    clean();
+    CHECK(count(kWM_RBUTTONUP) == 1 && !count(kWM_LBUTTONDOWN) && last(kWM_RBUTTONUP).x == 520 && !dispatched_attack);
+    logbook.clear();
+    tap(ZR);
+    clean();
+    CHECK(count(kWM_LBUTTONUP) == 1 && !count(kWM_RBUTTONDOWN));
+    // Alone it is one selected unit, and tapping it again selects its type.
+    wait_ms(600);
+    g_hud_sel_count = g_test_selected = 0;
+    const int types = types_selected;
+    logbook.clear();
+    tap(A);
+    g_hud_sel_count = g_test_selected = 1;
+    wait_ms(60);
+    tap(A);
+    g_hud_sel_count = g_test_selected = 6;
+    wait_ms(60);
+    tap(A);
+    clean();
+    CHECK(count(kWM_LBUTTONUP) == 2 && !count(kWM_RBUTTONDOWN) && types_selected == types + 1);
+    // A single unit, or a group elsewhere, is selected with A as before.
+    wait_ms(600);
+    test_group_member = false;
+    logbook.clear();
+    tap(A);
+    clean();
+    CHECK(count(kWM_LBUTTONUP) == 1 && !count(kWM_RBUTTONDOWN));
+
+    stage("A box around fighters leaves the harvesters out, an added one does not");
+    no_units();
+    g_hud_sel_count = g_test_selected = 6;
+    auto box = [](u64 buttons) {
+        move_pointer(400, 300);
+        tick(buttons & L);
+        for (int ms = 0; ms < 300; ms += step_ms)
+            tick(buttons, 24000, 8000);
+        tick(buttons & L);
+        clean();
+    };
+    workers_left = 0;
+    for (u64 button : {u64(A), u64(ZR)}) {
+        const int before = workers_left;
+        box(button);
+        CHECK(workers_left == before + 1);
+        box(button | L);
+        CHECK(workers_left == before + 1);
+        tap(button);
+        clean();
+        CHECK(workers_left == before + 1);
+    }
+
+    stage("The large radar moves the group, attacks or only looks");
+    test_radar_online = true;
+    struct {
+        u64 button;
+        bool mobile, order, attack;
+    } const cases[] = {{ZL, true, true, false}, {X, true, true, true}, {L | ZL, true, true, true},
+                       {L | X, true, true, true}, {ZL, false, true, false}, {X, false, false, false}};
+    for (auto &c : cases) {
+        g_hud_mobile = c.mobile;
+        move_pointer(450, 330);
+        tap(Minus);
+        CHECK(radar.active());
+        wait_ms(60, c.button & L);
+        CHECK(!attack_mode);
+        dispatched_attack = !c.attack;
+        logbook.clear();
+        const int jumps = radar_jumps;
+        tick(c.button);
+        tick();
+        run_frame();
+        CHECK(count(kWM_RBUTTONUP) == c.order && radar_jumps == jumps && !count(kWM_LBUTTONDOWN) && !count(kWM_KEYDOWN));
+        CHECK(radar.active() == !c.order);
+        if (c.order) {
+            CHECK(dispatched_attack == c.attack);
+            CHECK(last(kWM_RBUTTONUP).x >= test_radar_x && last(kWM_RBUTTONUP).x < test_radar_x + test_radar_w);
+        } else {
+            tap(B);
+        }
+        clean();
+    }
+    g_hud_mobile = false;
+    no_units();
+    move_pointer(450, 330);
+    clean();
+    puts("PASS combat: attack-move cursor, orders through a group, harvesters left out, radar attack");
 }
 
 void force_fire()
@@ -1407,16 +2702,15 @@ void force_fire()
     test_enemy_y = 310;
     auto arm = [] {
         logbook.clear();
-        tick(Minus);
-        tick(Minus, 32767);
+        open_commands();
+        tick(R, 32767);
         CHECK(wheel.slot == ra2switch::ForceFire);
-        tick(Minus | ZR, 32767);
+        tick(R | ZR, 32767);
         wait_ms(60, ZR);
         tick();
         CHECK(!wheel.layer && force_fire_target && !count(kWM_LBUTTONDOWN));
         CHECK(!strcmp(battlefield_prompt(clock_ns, -1), "A/ZR FORCE FIRE  B/ZL CANCEL"));
-        int sx, sy;
-        CHECK(!assisted_target(sx, sy));
+        CHECK(int(g_cursor_x) == 500 && int(g_cursor_y) == 300 && !cursor_lock.target);
     };
     for (u64 cancel : {B, ZL, Plus}) {
         arm();
@@ -1442,7 +2736,7 @@ void force_fire()
         auto shot = last(kWM_LBUTTONUP);
         CHECK(shot.x == 500 && shot.y == 300 && shot.ctrl && !shot.shift && keys[kVK_CONTROL]);
         if (confirm == A) {
-            finish_control_frame();
+            run_frame();
             CHECK(!keys[kVK_CONTROL]);
         }
         tick(ZL);
@@ -1501,7 +2795,7 @@ void stress()
         wait_ms(85);
         CHECK(!wheel.layer);
         clean();
-        CHECK(!selecting && !stop_held && !select_shift && !l_modifier_held && group_held < 0 &&
+        CHECK(!selecting && !stop_held && !select_shift && !l_modifier_held && group_pending < 0 && !press.button &&
               !placement_cancel && !placement_pressed);
         logbook.clear();
     }
@@ -1634,7 +2928,9 @@ void production()
             for (int i = 0; i < 4; i++) {
                 auto c = wheel.center(i);
                 CHECK(compute_radial_slice(c.x - wheel.x, c.y - wheel.y, wheel.size()) == i);
-                CHECK(c.x > 41 && c.y > 34 && c.x + 41 < 1112 && c.y + 34 < 688);
+                const float sx = wheel.x + (c.x - wheel.x) * wheel.scale, sy = wheel.y + (c.y - wheel.y) * wheel.scale;
+                const float hx = 41 * wheel.scale, hy = 34 * wheel.scale;
+                CHECK(sx > hx && sy > hy && sx + hx < 1112 && sy + hy < 688);
             }
             ra2switch::draw_wheel(wheel, dst.data(), 1280, 720, src.data(), 1280);
             tick(R | ZR, 0, 32767);
@@ -1660,17 +2956,17 @@ void capacity()
     wait_ms(40, R);
     logbook.clear();
     wheel_refresh = true;
-    wheel_input(A, {}, {}, clock_ns);
+    wheel_input(A, {}, {}, clock_ns, false);
     CHECK(count(kWM_LBUTTONDOWN) == 0);
-    finish_control_frame();
+    run_frame();
     wait_ms(40, R);
     CHECK(count(kWM_LBUTTONDOWN) == 1 && wheel.layer == Wheel::Items);
     tick();
     tick(R);
     wheel_refresh = true;
-    wheel_input(A, {}, {}, clock_ns);
-    wheel_input(Right, {}, {}, clock_ns);
-    finish_control_frame();
+    wheel_input(A, {}, {}, clock_ns, false);
+    wheel_input(Right, {}, {}, clock_ns, false);
+    run_frame();
     wait_ms(40, R);
     CHECK(count(kWM_LBUTTONDOWN) == 1);
     tick(R | HidNpadButton_StickR, 0, 0, 32767);
@@ -1789,7 +3085,48 @@ void graphics_and_aim()
     tap(HidNpadButton_StickL | Y);
     zoom_request.apply();
     CHECK(std::abs(test_zoom - 2.0 / 1.15) < .00001);
+    // The default layout has the map stick on the right, so it zooms with the D-pad.
+    test_zoom = 1;
     graphics = {};
+    CHECK(graphics.cursor_on_left() && graphics.cursor_scale() == 1.5f && graphics.button_help());
+    recalled = 0;
+    for (auto key : {HidNpadButton_Up, HidNpadButton_Down}) {
+        tap(HidNpadButton_StickR | key);
+        zoom_request.apply();
+        CHECK(test_zoom == (key == HidNpadButton_Up ? 2.0 : 1.0));
+    }
+    CHECK(!recalled);
+    // The three rows for the controls: cancel, accept, save and load, old files.
+    using G = ra2switch::Graphics;
+    {
+        G saved;
+        CHECK(!G::valid(G::controls_row, 2) && G::valid(G::controls_row + 1, 2) && !G::valid(G::controls_row + 3, 0));
+        saved.begin();
+        saved.set_value(G::controls_row, 1);
+        saved.begin();
+        CHECK(saved.value(G::controls_row) == 0);
+        char dir[] = "/tmp/switch-controls-XXXXXX";
+        CHECK(mkdtemp(dir));
+        saved.load(dir);
+        for (int row = 0; row < 3; ++row)
+            saved.set_value(G::controls_row + row, row == 1 ? 2 : 1 - G{}.controls[row]);
+        CHECK(saved.accept());
+        G read;
+        read.load(dir);
+        CHECK(read.controls == saved.controls && !read.cursor_on_left() && read.cursor_scale() == 2.f && !read.button_help());
+        const std::string path = std::string(dir) + "/switch-graphics.cfg";
+        for (const char *text : {"v4 1 2 0 1 0 1 1 2 1\n", "v5 1 2 0 1 0 1 1 2 1 0 3 1\n", "v5 1 2 0 1 0 1 1 2 1 0\n"}) {
+            FILE *f = fopen(path.c_str(), "w");
+            fputs(text, f);
+            fclose(f);
+            G old;
+            old.load(dir);
+            CHECK(old.controls == G{}.controls && (old.zoom.level == 1) == (text[1] == '4'));
+        }
+        remove(path.c_str());
+        rmdir(dir);
+    }
+    graphics.controls[0] = graphics.pending_controls[0] = 1;
     test_zoom = 1;
     map_view.full = {0, 0, 1112, 688};
     map_view.crop(.4, .6, 556, 344);
@@ -1814,25 +3151,32 @@ void graphics_and_aim()
     test_enemy_x = 400;
     test_enemy_y = 348;
     move_pointer(800, 685);
-    int sx, sy;
-    tick();
-    CHECK(!assisted_target(sx, sy));
+    auto nudge = [] {
+        tick(0, 7000);
+        tick(0, -7000);
+        wait_ms(60);
+    };
+    nudge();
+    CHECK(!cursor_lock.target && std::abs(g_cursor_x - 800) < 2 && std::abs(g_cursor_y - 685) < 2);
     tap(ZL);
     CHECK(last(kWM_RBUTTONUP).x == 400 && last(kWM_RBUTTONUP).y == 342);
+    // On an enemy inside it, the cursor and the click both land on its spot.
     test_enemy_y = 337;
-    tick();
-    CHECK(assisted_target(sx, sy) && tactical_rect().contains(sx, sy));
+    nudge();
+    CHECK(cursor_lock.target && tactical_rect().contains(int(g_cursor_x), int(g_cursor_y)));
+    int sx = int(g_cursor_x), sy = int(g_cursor_y);
     map_view.to_game(sx, sy);
     CHECK(sx == test_enemy_x && sy == test_enemy_y);
     tap(ZL);
     CHECK(last(kWM_RBUTTONUP).x == 400 && last(kWM_RBUTTONUP).y == 337);
-    CHECK(last(kWM_MOUSEMOVE).x == 400 && last(kWM_MOUSEMOVE).y == 342);
     test_enemy_x = test_enemy_y = -1;
     g_hud_sel_count = 0;
+    move_pointer(800, 685);
     int before = pans;
     tick(ZR);
-    for (int ms = 0; ms < 120; ms += step_ms)
+    for (int ms = 0; ms < 300; ms += step_ms)
         tick(ZR, 0, 32767);
+    CHECK(selecting);
     tick();
     CHECK(pans > before && g_cursor_y == 687);
     CHECK(last(kWM_LBUTTONUP).x == 400 && last(kWM_LBUTTONUP).y == 343);
@@ -1862,7 +3206,7 @@ void graphics_and_aim()
     }
     map_view = {};
     clean();
-    puts("PASS two presets, zoomed clicks, UI boundaries and reticle alignment");
+    puts("PASS two presets, control settings, zoomed clicks and UI boundaries");
 }
 
 void wheel_pixels()
@@ -2027,7 +3371,7 @@ void wheel_pixels()
 
 void movie_cursor()
 {
-    stage("Cursor hidden while playing video");
+    stage("Cursor still while playing video");
     g_in_play = false;
     g_dialog_w = g_dialog_h = 0;
     g_dialog_screen = 0;
@@ -2037,29 +3381,741 @@ void movie_cursor()
     g_game_h = 600;
     g_cursor_x = 400.0f;
     g_cursor_y = 300.0f;
-    g_show_cursor_overlay = false;
     tick(0, 32767, 0);
-    CHECK(g_show_cursor_overlay && cursor_overlay_visible());
+    CHECK(g_cursor_x > 400);
 
     float x_before = g_cursor_x, y_before = g_cursor_y;
     movie = true;
-    CHECK(!cursor_overlay_visible());
     tick(0, 32767, 32767);
-    CHECK(!cursor_overlay_visible());
     CHECK(g_cursor_x == x_before && g_cursor_y == y_before);
 
-    // Mid-mission cutscene hides both cursor overlay and battlefield mode.
+    // A cutscene in the middle of a mission stops the battlefield too.
     g_in_play = true;
-    CHECK(!battlefield_active() && !cursor_overlay_visible());
+    CHECK(!battlefield_active());
     tick(0, 32767, 0);
-    CHECK(!cursor_overlay_visible() && g_cursor_x == x_before);
-
-    // Restores when video finishes.
+    CHECK(g_cursor_x == x_before);
     movie = false;
-    CHECK(battlefield_active() && cursor_overlay_visible());
+    CHECK(battlefield_active());
     g_game_w = 1280;
     g_game_h = 720;
-    puts("PASS cursor hidden while playing video");
+    puts("PASS cursor still while playing video");
+}
+
+void touch_and_full_radar()
+{
+    stage("Direct sidebar radar touch and the large radar on Minus");
+    g_in_play = true;
+    dialog = false;
+    movie = false;
+    g_hud_placing = 0;
+    test_radar_online = true;
+    radar_jumps = 0;
+    last_radar_x = last_radar_y = -1;
+    move_pointer(450, 330);
+    clean();
+
+    // Fingers count once the buttons have rested for a moment.
+    auto rest = [] { wait_ms(300); };
+    rest();
+    // Direct touch & drag on the sidebar radar jumps without moving the map cursor.
+    tick(0, 0, 0, 0, 0, {true, 1140, 70});
+    CHECK(radar_jumps == 1 && last_radar_x == 1140 && last_radar_y == 70 && !radar.active());
+    CHECK(int(g_cursor_x) == 450 && int(g_cursor_y) == 330);
+    tick(0, 0, 0, 0, 0, {true, 1210, 120});
+    CHECK(radar_jumps == 2 && last_radar_x == 1210 && last_radar_y == 120);
+    tick(0, 0, 0, 0, 0, {});
+
+    // Touching the battlefield is not a radar jump (see map_touch_gestures).
+    tick(0, 0, 0, 0, 0, {true, 300, 300});
+    CHECK(radar_jumps == 2);
+    wait_ms(200);
+    move_pointer(450, 330);
+
+    // Offline radar refuses Minus and shows feedback.
+    test_radar_online = false;
+    CHECK(!strstr(battlefield_prompt(clock_ns, -1), "MINUS"));
+    tap(Minus);
+    CHECK(!radar.active() && !wheel.layer && notice && !strcmp(notice, "RADAR OFFLINE"));
+    test_radar_online = true;
+    clean();
+
+    // Minus opens the 5x expanded radar (700x540 centered in 1112x688) on the press.
+    logbook.clear();
+    tick(Minus);
+    CHECK(radar.active());
+    tick();
+    CHECK(radar.active() && !wheel.layer && radar.dw == 700 && radar.dh == 540);
+    for (bool mobile : {true, false}) {
+        g_hud_mobile = mobile;
+        CHECK(!strcmp(battlefield_prompt(clock_ns, -1),
+                      mobile ? "RADAR  A GO THERE  ZL MOVE  X ATTACK  B CLOSE" : "RADAR  A GO THERE  B CLOSE"));
+    }
+
+    // Touch & drag inside the expanded radar maps back to exact sidebar radar pixels, and release closes.
+    rest();
+    int before_jumps = radar_jumps;
+    int tx0 = radar.dx + 100, ty0 = radar.dy + 50; // 100/5=20, 50/5=10 -> (1146, 59)
+    tick(0, 0, 0, 0, 0, {true, tx0, ty0});
+    CHECK(radar.active() && radar_jumps == before_jumps + 1);
+    CHECK(last_radar_x == test_radar_x + 20 && last_radar_y == test_radar_y + 10);
+    int tx1 = radar.dx + 600, ty1 = radar.dy + 400; // 600/5=120, 400/5=80 -> (1246, 129)
+    tick(0, 0, 0, 0, 0, {true, tx1, ty1});
+    CHECK(radar.active() && radar_jumps == before_jumps + 2);
+    CHECK(last_radar_x == test_radar_x + 120 && last_radar_y == test_radar_y + 80);
+    tick(0, 0, 0, 0, 0, {});
+    CHECK(!radar.active());
+    CHECK(int(g_cursor_x) == 450 && int(g_cursor_y) == 330);
+
+    // Touching outside the expanded radar dismisses it without jumping.
+    tap(Minus);
+    rest();
+    CHECK(radar.active());
+    before_jumps = radar_jumps;
+    tick(0, 0, 0, 0, 0, {true, 20, 20});
+    CHECK(!radar.active() && radar_jumps == before_jumps);
+    tick(0, 0, 0, 0, 0, {});
+
+    // Controller fallback (docked): stick aims inside radar, A/ZR jumps and closes, ZL orders and closes.
+    tap(Minus);
+    CHECK(radar.active());
+    for (int ms = 0; ms < 160; ms += step_ms)
+        tick(0, 32767, 0);
+    before_jumps = radar_jumps;
+    tap(A);
+    CHECK(!radar.active() && radar_jumps == before_jumps + 1 && last_radar_x > test_radar_x + test_radar_w / 2);
+
+    tap(Minus);
+    logbook.clear();
+    tap(ZL);
+    CHECK(!radar.active() && count(kWM_RBUTTONUP) == 1);
+    CHECK(last(kWM_RBUTTONUP).x >= test_radar_x && last(kWM_RBUTTONUP).x < test_radar_x + test_radar_w);
+    CHECK(last(kWM_RBUTTONUP).y >= test_radar_y && last(kWM_RBUTTONUP).y < test_radar_y + test_radar_h);
+
+    // Going offline while open closes automatically.
+    tap(Minus);
+    CHECK(radar.active());
+    test_radar_online = false;
+    tick();
+    CHECK(!radar.active());
+    test_radar_online = true;
+    clean();
+
+    // It fires nothing on the map, closes on a second press and with B, and the
+    // command it replaces stays off Minus.
+    logbook.clear();
+    tap(Minus);
+    CHECK(radar.active());
+    tap(Minus);
+    CHECK(!radar.active() && !wheel.layer);
+    tap(Minus);
+    tap(B);
+    CHECK(!radar.active() && !wheel.layer);
+    CHECK(!count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN) && !count(kWM_KEYDOWN));
+    // It also opens while something is being targeted. ZL gives no order then.
+    g_hud_placing = ra2switch::TargetSuperweapon;
+    tap(Minus);
+    CHECK(radar.active() && !wheel.layer);
+    tap(ZL);
+    CHECK(!radar.active() && !count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    g_hud_placing = 0;
+    tick();
+    // A box being drawn is finished first.
+    tick(A);
+    for (int ms = 0; ms < 200; ms += step_ms)
+        tick(A, 32767);
+    CHECK(selecting);
+    tick(A | Minus);
+    CHECK(!selecting && count(kWM_LBUTTONUP) == 1 && radar.active());
+    tick();
+    tap(Minus);
+    clean();
+
+    // Closing the large radar with Minus must not leak a simultaneous button to the map.
+    tap(Minus);
+    CHECK(radar.active());
+    logbook.clear();
+    tick(Minus | ZL);
+    CHECK(!radar.active() && !count(kWM_RBUTTONDOWN));
+    clean();
+
+    // Direct sidebar touch outside the radar queues buildings or clicks cameos without moving map cursor.
+    move_pointer(450, 330);
+    active_tab = 0;
+    factories[0] = {Phase::Building, 1};
+    construction = {};
+    rest();
+    logbook.clear();
+    // Buttons act when the finger lifts, if it stayed where it was.
+    for (bool slides : {true, false}) {
+        tick(0, 0, 0, 0, 0, {true, 1225, 249});
+        CHECK(!construction.lines[0].size);
+        tick(0, 0, 0, 0, 0, {true, 1225, slides ? 300 : 255});
+        tick(0, 0, 0, 0, 0, {true, 1225, 249});
+        tick(0, 0, 0, 0, 0, {});
+        CHECK(construction.lines[0].size == !slides && int(g_cursor_x) == 450 && int(g_cursor_y) == 330);
+    }
+    construction = {};
+    factories[0] = {};
+    CHECK(!count(kWM_LBUTTONDOWN));
+    tick(0, 0, 0, 0, 0, {true, 1180, 200});
+    CHECK(!count(kWM_LBUTTONDOWN));
+    tick(0, 0, 0, 0, 0, {});
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && last(kWM_LBUTTONDOWN).x == 1180 && last(kWM_LBUTTONDOWN).y == 200);
+    run_frame();
+    CHECK(int(g_cursor_x) == 450 && int(g_cursor_y) == 330);
+    CHECK(last(kWM_MOUSEMOVE).x == 450 && last(kWM_MOUSEMOVE).y == 330);
+    clean();
+
+    // Force Move (L3 + ZL): sends Alt + right-click without enemy snap and does not trigger last alert on L3 release.
+    g_hud_sel_count = 2;
+    move_pointer(500, 300);
+    test_enemy_x = 515;
+    test_enemy_y = 305;
+    logbook.clear();
+    tick(HidNpadButton_StickL);
+    tick(HidNpadButton_StickL | ZL);
+    CHECK(count(kWM_RBUTTONUP) == 1 && last(kWM_RBUTTONUP).alt && !last(kWM_RBUTTONUP).ctrl && !last(kWM_RBUTTONUP).shift);
+    CHECK(last(kWM_RBUTTONUP).x == 500 && last(kWM_RBUTTONUP).y == 300);
+    tick();
+    CHECK(!count(kWM_KEYDOWN) || last(kWM_KEYDOWN).key != kVK_SPACE);
+    clean();
+    CHECK(!keys[kVK_MENU]);
+    test_enemy_x = test_enemy_y = -1;
+    g_hud_sel_count = 0;
+
+    // Menu touch clicks/drags controls, and focused text fields open swkbd on tap or X (Y = Backspace).
+    dialog = true;
+    g_game_w = 800;
+    g_game_h = 600;
+    logbook.clear();
+    tick(0, 0, 0, 0, 0, {true, 320, 240});
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && last(kWM_LBUTTONDOWN).x == 320 && last(kWM_LBUTTONDOWN).y == 240);
+    tick(0, 0, 0, 0, 0, {true, 360, 240});
+    CHECK(last(kWM_MOUSEMOVE).x == 360 && last(kWM_MOUSEMOVE).y == 240);
+    wait_ms(60, 0);
+    CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONUP).x == 360 && last(kWM_LBUTTONUP).y == 240);
+    test_text_focused = true;
+    test_focus_x = 400;
+    test_focus_y = 200;
+    keyboard_opens = 0;
+    tick(0, 0, 0, 0, 0, {true, 405, 198});
+    CHECK(keyboard_opens == 1);
+    wait_ms(200);
+    tap(X);
+    CHECK(keyboard_opens == 2);
+    wait_ms(200);
+    // Whatever closed the keyboard must not reach the dialog, even when the
+    // console briefly reports nothing. Fresh presses work after it is let go.
+    for (u64 button : {u64(Plus), u64(B), u64(A), u64(Minus)})
+        for (bool gap : {false, true}) {
+            tap(X);
+            logbook.clear();
+            if (gap)
+                tick();
+            wait_ms(400, button);
+            tick();
+            CHECK(!count(kWM_KEYDOWN) && !count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+            tap(button);
+            CHECK(count(kWM_KEYDOWN) + count(kWM_LBUTTONDOWN) + count(kWM_RBUTTONDOWN) == 1);
+            clean();
+        }
+    // The same for a finger on the keyboard's OK button.
+    tap(X);
+    logbook.clear();
+    for (int ms = 0; ms < 400; ms += step_ms)
+        tick(0, 0, 0, 0, 0, {true, 600, 500});
+    tick();
+    CHECK(!count(kWM_LBUTTONDOWN));
+    tick(0, 0, 0, 0, 0, {true, 600, 500});
+    CHECK(count(kWM_LBUTTONDOWN) == 1);
+    clean();
+    // Opening it while A, a direction or Plus is held leaves nothing pressed.
+    tick(A | Down | Plus);
+    tick(A | Down | Plus | X);
+    clean();
+    wait_ms(200);
+    logbook.clear();
+    tap(Y);
+    CHECK(count(kWM_CHAR) == 1 && last(kWM_CHAR).key == kVK_BACK);
+    // Keyboard text replaces the whole field wherever the caret was, accents included.
+    for (size_t start : {size_t(0), size_t(3), size_t(6)}) {
+        std::string field = "J\xF6rg 1";
+        size_t caret = start;
+        logbook.clear();
+        replace_text(int(field.size()), "M\u00fcller \u00c9\u00df");
+        for (const Event &e : logbook) { // As the games' NewEdit window procedure
+            if (e.msg == kWM_KEYDOWN && e.key == kVK_END)
+                caret = field.size();
+            else if (e.msg == kWM_KEYDOWN && e.key == kVK_BACK && caret)
+                field.erase(--caret, 1);
+            else if (e.msg == kWM_CHAR && e.key > 31)
+                field.insert(caret++, 1, char(e.key));
+        }
+        CHECK(field == "M\xFCller \xC9\xDF");
+    }
+    char utf8[32];
+    text_to_utf8("J\xF6rg \xFF", utf8);
+    CHECK(!strcmp(utf8, "J\u00f6rg \u00ff") && text_supported(utf8) && text_supported(""));
+    for (const char *bad : {"\u0141", "\u20ac", "\u65e5", "\U0001F600", "a\xC3", "\xC2\x80", "a\nb"})
+        CHECK(!text_supported(bad));
+    test_text_focused = false;
+    // A movie that starts under a finger releases the click, so the next tap works.
+    tick(0, 0, 0, 0, 0, {true, 320, 240});
+    movie = true;
+    tick(0, 0, 0, 0, 0, {true, 320, 240});
+    clean();
+    movie = false;
+    tick();
+    logbook.clear();
+    tick(0, 0, 0, 0, 0, {true, 320, 240});
+    CHECK(count(kWM_LBUTTONDOWN) == 1);
+    clean();
+    dialog = false;
+    g_game_w = 1280;
+    g_game_h = 720;
+    clean();
+    // A finger still down when its sidebar button opens or closes a dialog is not a second tap.
+    rest();
+    tick(0, 0, 0, 0, 0, {true, 1180, 200});
+    logbook.clear();
+    for (bool open : {true, false}) {
+        dialog = open;
+        for (int i = 0; i < 5; ++i)
+            tick(0, 0, 0, 0, 0, {true, 1180, 200});
+        CHECK(!count(kWM_LBUTTONDOWN));
+    }
+    tick();
+    CHECK(!count(kWM_LBUTTONDOWN));
+    clean();
+    puts("PASS direct sidebar/menu touch, swkbd, Force Move and the large radar on Minus");
+}
+
+void menu_dpad()
+{
+    stage("D-pad in menus: from button to button, held, wrapped, clicked");
+    using namespace ::ra2port::menu_nav;
+    const Direction Left = Direction::Left, Up = Direction::Up, Right = Direction::Right, Down = Direction::Down;
+    g_in_play = false;
+    dialog = movie = false;
+    g_game_w = 800;
+    g_game_h = 600;
+    tick();
+    // The main menu: a column of buttons at the right, the last one at the bottom.
+    test_controls = {{644, 199, 800, 241}, {644, 241, 800, 283}, {644, 283, 800, 325}, {644, 493, 800, 535}};
+    g_cursor_x = 400.0f;
+    g_cursor_y = 210.0f;
+    auto at = [&](int i) { return test_controls[i].contains(int(g_cursor_x), int(g_cursor_y)); };
+    tap(HidNpadButton_Right);
+    CHECK(at(0) && !count(kWM_KEYDOWN));
+    clean();
+    CHECK(last(kWM_MOUSEMOVE).x == 722 && last(kWM_MOUSEMOVE).y == 220); // the game lights the button up
+    tap(HidNpadButton_Down);
+    CHECK(at(1));
+    tap(HidNpadButton_Down);
+    tap(HidNpadButton_Down);
+    CHECK(at(3));
+    tap(HidNpadButton_Down);
+    CHECK(at(0)); // around to the top
+    tap(HidNpadButton_Up);
+    CHECK(at(3));
+    tap(HidNpadButton_Left);
+    CHECK(at(3)); // nothing there
+    logbook.clear();
+    tap(A);
+    clean();
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && last(kWM_LBUTTONDOWN).x == 722 && last(kWM_LBUTTONDOWN).y == 514);
+
+    // Held, it goes on after a moment and stops at the last one.
+    g_cursor_y = 210.0f;
+    menu_repeats = 0;
+    tick(HidNpadButton_Down);
+    CHECK(at(1));
+    wait_ms(300, HidNpadButton_Down);
+    CHECK(at(1) && !menu_repeats);
+    wait_ms(600, HidNpadButton_Down);
+    CHECK(at(3) && menu_repeats >= 3 && menu_repeats <= 8);
+    const int slow = menu_repeats;
+    wait_ms(1200, HidNpadButton_Down);
+    CHECK(at(3) && menu_repeats - slow > 12); // a long list goes by faster
+    tick();
+    menu_repeats = 0;
+    wait_ms(500);
+    CHECK(!menu_repeats && !count(kWM_KEYDOWN));
+
+    // A new press takes over from a held one, and letting go of the old one does not stop it.
+    tick(HidNpadButton_Down);
+    tick(HidNpadButton_Down | HidNpadButton_Up);
+    CHECK(last_jump == Up);
+    wait_ms(600, HidNpadButton_Up);
+    CHECK(last_jump == Up && menu_repeats > 0);
+    tick();
+
+    // Not while the click button is held (a slider being dragged), and a tap right after a click is not lost.
+    g_cursor_x = 700.0f;
+    g_cursor_y = 210.0f;
+    tick(A);
+    menu_jumps = 0;
+    tick(A | HidNpadButton_Down);
+    wait_ms(600, A | HidNpadButton_Down);
+    CHECK(!menu_jumps && at(0) && g_lbutton_down);
+    tick(HidNpadButton_Down);
+    tick();
+    tap(A);
+    logbook.clear();
+    tick(HidNpadButton_Down);
+    CHECK(at(1) && menu_jumps == 1);
+    if (count(kWM_LBUTTONUP))
+        CHECK(last(kWM_LBUTTONUP).y == 210); // the click ends where it was made
+    tick();
+    clean();
+
+    // The sticks take over from where it is, and a new screen forgets the held button.
+    tick(HidNpadButton_Down);
+    tick(HidNpadButton_Down, 0, 0, -32767, 0);
+    CHECK(g_cursor_x < 722);
+    g_in_play = true;
+    g_game_w = 1280;
+    g_game_h = 720;
+    tick(HidNpadButton_Down);
+    menu_jumps = 0;
+    dialog = true;
+    wait_ms(700, HidNpadButton_Down);
+    CHECK(!menu_jumps);
+    tick();
+    tap(HidNpadButton_Up);
+    CHECK(menu_jumps == 1);
+    dialog = false;
+    tick();
+    clean();
+
+    // A screen without controls, and a video, get the arrow keys.
+    g_in_play = false;
+    g_game_w = 800;
+    g_game_h = 600;
+    tick();
+    for (bool video : {false, true}) {
+        movie = video;
+        if (!video)
+            test_controls.clear();
+        logbook.clear();
+        tick(HidNpadButton_Left);
+        CHECK(last(kWM_KEYDOWN).key == 0x25 && !count(kWM_KEYUP));
+        tick();
+        CHECK(last(kWM_KEYUP).key == 0x25);
+        test_controls = {{644, 199, 800, 241}};
+    }
+    movie = false;
+    test_controls.clear();
+    g_in_play = true;
+    g_game_w = 1280;
+    g_game_h = 720;
+    tick();
+    clean();
+
+    // Two columns: rows line up across, a wide slider leads to the nearer checkbox, everything is within reach.
+    const std::vector<Box> page = {{40, 60, 440, 80}, {40, 100, 220, 120}, {250, 101, 440, 121}, {40, 140, 440, 160},
+                                   {40, 200, 440, 400}, {644, 199, 800, 224}, {644, 224, 800, 249}, {644, 502, 800, 527}};
+    CHECK(next(page, page[0], 60, Down, 0) == 1 && next(page, page[0], 400, Down, 0) == 2);
+    CHECK(next(page, page[1], 110, Right, 1) == 2 && next(page, page[2], 111, Left, 2) == 1);
+    CHECK(next(page, page[1], 110, Down, 1) == 3 && next(page, page[3], 300, Up, 3) == 2);
+    CHECK(next(page, page[6], 722, Down, 6) == 7 && next(page, page[7], 722, Up, 7) == 6);
+    CHECK(next(page, page[5], 211, Left, 5) == 4 && next(page, page[4], 240, Right, 4) == 6);
+    CHECK(next(page, page[4], 240, Down, 4) == 7 && next(page, page[0], 240, Up, 0) == -1);
+    for (int start = 0; start < int(page.size()); ++start) {
+        std::vector<int> seen = {start};
+        for (size_t i = 0; i < seen.size(); ++i)
+            for (Direction d : {Left, Up, Right, Down}) {
+                const Box &b = page[seen[i]];
+                const int to = next(page, b, d == Up || d == Down ? (b.x0 + b.x1) / 2 : (b.y0 + b.y1) / 2, d, seen[i]);
+                if (to >= 0 && std::find(seen.begin(), seen.end(), to) == seen.end())
+                    seen.push_back(to);
+            }
+        CHECK(seen.size() == page.size());
+    }
+    puts("PASS D-pad between a menu's buttons, repeat, wrap, arrow keys without controls");
+}
+
+void map_touch_gestures()
+{
+    stage("Touch the battlefield: select, order, pan, box and cancel");
+    const TouchPoint none{};
+    auto poll = [](TouchPoint a = {}, TouchPoint b = {}, u64 buttons = 0) { touch_tick(a, b, buttons); };
+    auto hold = [&](int ms, TouchPoint a = {}, TouchPoint b = {}, u64 buttons = 0) {
+        for (int t = 0; t < ms; t += step_ms)
+            poll(a, b, buttons);
+    };
+    auto finger = [](int x, int y, uint32_t id = 7) { return TouchPoint{true, x, y, id}; };
+    auto touch_at = [&](int x, int y, u64 buttons = 0) {
+        hold(60, finger(x, y), none, buttons);
+        hold(140, none, none, buttons);
+    };
+    auto select = [](int count) { g_hud_sel_count = g_test_selected = count; };
+    move_pointer(640, 360);
+    select(0);
+    wait_ms(500);
+
+    // Nothing selected: a near miss still finds the soldier, bottom right corner included.
+    for (auto at : {std::pair{400, 300}, std::pair{1095, 670}}) {
+        test_own_x = at.first;
+        test_own_y = at.second;
+        logbook.clear();
+        touch_at(at.first - 15, at.second - 15);
+        CHECK(count(kWM_LBUTTONDOWN) == 1 && count(kWM_LBUTTONUP) == 1 && !count(kWM_RBUTTONDOWN));
+        CHECK(last(kWM_LBUTTONDOWN).x == at.first && last(kWM_LBUTTONUP).y == at.second);
+        CHECK(int(g_cursor_x) == at.first && int(g_cursor_y) == at.second);
+    }
+    // A tap only selects. Orders take L, so a stray finger sends nobody away.
+    select(3);
+    test_own_x = 400;
+    test_own_y = 300;
+    test_enemy_x = 800;
+    test_enemy_y = 200;
+    logbook.clear();
+    move_pointer(640, 360);
+    touch_at(600, 500);
+    touch_at(815, 215);
+    CHECK(!count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN) && int(g_cursor_x) == 640);
+    touch_at(402, 301);
+    CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONUP).x == 400 && !last(kWM_LBUTTONUP).shift);
+    touch_at(600, 500, L);
+    CHECK(count(kWM_RBUTTONUP) == 1 && last(kWM_RBUTTONUP).x == 600 && last(kWM_RBUTTONUP).y == 500);
+    CHECK(!last(kWM_RBUTTONUP).ctrl && !last(kWM_RBUTTONUP).shift);
+    touch_at(815, 215, L);
+    CHECK(count(kWM_RBUTTONUP) == 2 && last(kWM_RBUTTONUP).x == 800 && last(kWM_RBUTTONUP).y == 200);
+    // L and one of the player's own: add it, or enter it.
+    touch_at(402, 301, L);
+    CHECK(count(kWM_RBUTTONUP) == 2 && count(kWM_LBUTTONUP) == 2 && last(kWM_LBUTTONUP).shift);
+    clean();
+    wait_ms(500);
+    test_own_transport = true;
+    touch_at(402, 301, L);
+    CHECK(count(kWM_RBUTTONUP) == 3 && count(kWM_LBUTTONUP) == 2);
+    test_own_transport = false;
+    clean();
+    wait_ms(500);
+    // There is room to move close to a friend.
+    touch_at(424, 300, L);
+    CHECK(count(kWM_RBUTTONUP) == 4 && last(kWM_RBUTTONUP).x == 424);
+    // A tap in the very corner must not leave the map scrolling.
+    test_view_locked = false;
+    touch_at(0, 0, L);
+    CHECK(int(g_cursor_x) == 1 && int(g_cursor_y) == 1 && last(kWM_MOUSEMOVE).x == 1);
+    // A long press that never moves was going to be a box. It does nothing.
+    logbook.clear();
+    hold(600, finger(400, 300));
+    hold(140);
+    CHECK(!count(kWM_RBUTTONDOWN) && !count(kWM_LBUTTONDOWN));
+    // A quick second tap on the same unit is a double click, even a little off.
+    logbook.clear();
+    hold(50, finger(400, 300));
+    hold(66);
+    hold(50, finger(406, 306));
+    hold(140);
+    CHECK(count(kWM_LBUTTONUP) == 2 && !count(kWM_RBUTTONDOWN));
+    CHECK(last(kWM_LBUTTONUP).x == 400 && last(kWM_LBUTTONUP).y == 300);
+
+    // Swipe: the map follows the finger, with no click and no cursor jump.
+    logbook.clear();
+    int view_x = test_view_x, view_y = test_view_y;
+    for (int i = 0; i <= 20; ++i)
+        poll(finger(700 - 10 * i, 400 + 5 * i));
+    hold(200);
+    CHECK(std::abs(test_view_x - view_x - 200) <= 1 && std::abs(test_view_y - view_y + 100) <= 1);
+    CHECK(!count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    // A swipe may end over the sidebar without pressing it.
+    for (int i = 0; i <= 20; ++i)
+        poll(finger(1000 + 10 * i, 250));
+    hold(200);
+    CHECK(!count(kWM_LBUTTONDOWN));
+
+    // Hold, then drag: a box that stays on the map.
+    logbook.clear();
+    hold(450, finger(300, 200));
+    CHECK(!count(kWM_LBUTTONDOWN) && notice && !strcmp(notice, "DRAG TO SELECT"));
+    for (int i = 0; i <= 20; ++i)
+        poll(finger(300 + 45 * i, 200 + 10 * i));
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && last(kWM_LBUTTONDOWN).x == 300 && g_lbutton_down);
+    poll(finger(1200, 400));
+    CHECK(g_lbutton_down && !count(kWM_RBUTTONDOWN));
+    hold(200);
+    CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONUP).x == 1111 && last(kWM_LBUTTONUP).y == 400);
+    clean();
+
+    // Two-finger tap, whichever finger lifts first, or a hair apart.
+    for (int order : {0, 1, 2}) {
+        int before = clear_selection;
+        logbook.clear();
+        auto a = finger(500, 300, 1), b = finger(640, 330, 2);
+        hold(40, a);
+        if (order == 2)
+            hold(33);
+        hold(60, order == 2 ? b : a, order == 2 ? none : b);
+        if (order < 2)
+            hold(33, order ? a : b);
+        hold(200);
+        CHECK(clear_selection == before + 1 && !count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    }
+
+    // Placing a building: the finger moves the site, a button builds it. Two
+    // fingers cancel.
+    g_hud_placing = ra2switch::TargetPlacement;
+    logbook.clear();
+    poll(finger(500, 350));
+    CHECK(int(g_cursor_x) == 500 && int(g_cursor_y) == 350);
+    hold(200);
+    hold(450, finger(500, 350));
+    for (int i = 0; i <= 10; ++i)
+        poll(finger(500 + 10 * i, 350));
+    CHECK(int(g_cursor_x) == 600);
+    hold(200);
+    CHECK(!count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    tap(A);
+    CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONUP).x == 600 && last(kWM_LBUTTONUP).y == 350);
+    wait_ms(300);
+    logbook.clear();
+    hold(60, finger(500, 300, 1), finger(640, 330, 2));
+    hold(200);
+    CHECK(count(kWM_RBUTTONUP) == 1 && !count(kWM_LBUTTONDOWN));
+    // Pausing halfway places nothing.
+    logbook.clear();
+    hold(450, finger(500, 350));
+    poll(finger(560, 350));
+    dialog = true;
+    hold(60, finger(560, 350));
+    dialog = false;
+    hold(300, finger(560, 350));
+    hold(200);
+    CHECK(!count(kWM_LBUTTONUP));
+    g_hud_placing = 0;
+    clean();
+
+    // Force Fire takes the exact spot, on a button.
+    select(3);
+    force_fire_target = true;
+    logbook.clear();
+    touch_at(810, 210);
+    CHECK(force_fire_target && !count(kWM_LBUTTONDOWN));
+    tap(ZR);
+    CHECK(last(kWM_LBUTTONUP).ctrl && last(kWM_LBUTTONUP).x == 810 && !force_fire_target);
+    clean();
+
+    // The command bar still clicks. A mission intro ignores the finger.
+    wait_ms(300);
+    logbook.clear();
+    touch_at(120, 705);
+    clean();
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONDOWN).x == 120);
+    clean();
+    test_view_locked = true;
+    logbook.clear();
+    touch_at(600, 500);
+    CHECK(!count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    test_view_locked = false;
+
+    // A box in progress ends cleanly when the wheel, a stick box or a menu takes over.
+    for (int way : {0, 1}) {
+        wait_ms(300);
+        hold(450, finger(300, 200));
+        poll(finger(400, 300));
+        CHECK(g_lbutton_down);
+        if (way)
+            dialog = true;
+        hold(60, finger(420, 320), none, way ? 0 : R);
+        CHECK(way || !g_lbutton_down);
+        dialog = false;
+        hold(100, finger(420, 320));
+        clean();
+    }
+    // Double-tap the sidebar radar for the big one, then tap where to go.
+    wait_ms(500);
+    int jumps = radar_jumps;
+    hold(50, finger(1180, 100));
+    hold(80);
+    CHECK(radar_jumps > jumps && !radar.active());
+    jumps = radar_jumps;
+    hold(50, finger(1182, 102));
+    CHECK(radar.active() && radar_jumps == jumps);
+    hold(200);
+    CHECK(radar.active());
+    logbook.clear();
+    hold(50, finger(radar.dx + 100, radar.dy + 50));
+    hold(300);
+    CHECK(!radar.active() && radar_jumps > jumps && last_radar_x == test_radar_x + 20);
+    CHECK(!count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    // Two slow taps are two jumps.
+    hold(50, finger(1180, 100));
+    hold(500);
+    hold(50, finger(1180, 100));
+    hold(60);
+    CHECK(!radar.active());
+    // Closing it by touching outside does not order units there.
+    wait_ms(500);
+    hold(50, finger(1180, 100));
+    hold(80);
+    hold(50, finger(1180, 100));
+    hold(50);
+    CHECK(radar.active());
+    logbook.clear();
+    hold(100, finger(20, 20));
+    hold(300);
+    CHECK(!radar.active() && !count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN));
+    test_own_x = test_own_y = test_enemy_x = test_enemy_y = -1;
+    select(0);
+    clean();
+    puts("PASS battlefield touch gestures and double-tap radar");
+}
+
+void touch_beside_buttons()
+{
+    stage("A thumb on the screen while playing with the buttons does nothing");
+    no_units();
+    test_own_x = 600;
+    test_own_y = 400;
+    const TouchPoint thumb{true, 600, 400, 3};
+    struct Use {
+        u64 buttons;
+        int stick;
+    };
+    for (Use use : {Use{ZL, 0}, Use{Down, 0}, Use{0, 20000}, Use{HidNpadButton_StickL, 0}}) {
+        wait_ms(400);
+        move_pointer(300, 200);
+        // The finger lands while a button or stick is in use, or just after.
+        for (int delay : {0, 100}) {
+            tick(use.buttons, 0, 0, use.stick);
+            tick();
+            wait_ms(delay);
+            logbook.clear();
+            for (int ms = 0; ms < 700; ms += step_ms)
+                touch_tick(thumb, {}, 0);
+            wait_ms(200);
+            CHECK(!count(kWM_LBUTTONDOWN) && !count(kWM_RBUTTONDOWN) && int(g_cursor_x) == 300);
+        }
+        // Or was there before: it is dropped, sidebar buttons included.
+        for (TouchPoint point : {thumb, TouchPoint{true, 1180, 200, 4}}) {
+            wait_ms(400);
+            touch_tick(point, {}, 0);
+            touch_tick(point, {}, use.buttons ? use.buttons : u64(ZL));
+            tick();
+            logbook.clear();
+            wait_ms(200);
+            CHECK(!count(kWM_LBUTTONDOWN) && !g_lbutton_down);
+        }
+    }
+    // Half a second after the last button touch works again. L counts as part
+    // of a touch, not as playing with the buttons.
+    for (u64 modifier : {u64(0), u64(L)}) {
+        wait_ms(500);
+        logbook.clear();
+        for (int ms = 0; ms < 60; ms += step_ms)
+            touch_tick(thumb, {}, modifier);
+        wait_ms(200, modifier);
+        CHECK(count(kWM_LBUTTONUP) == 1 && last(kWM_LBUTTONUP).x == 600);
+        tick();
+        clean();
+    }
+    no_units();
+    clean();
+    puts("PASS touch stays out of the way of the buttons");
 }
 
 } // namespace
@@ -2071,6 +4127,8 @@ int main(int argc, char **argv)
         else
             step_ms = atoi(argv[i]);
     CHECK(step_ms >= 1 && step_ms <= 33);
+    // The tests below put the cursor on the right stick. stick_layout() has the default.
+    graphics.controls[0] = graphics.pending_controls[0] = 1;
     play();
     stage("Simulated match with event-driven feedback");
     Match{}.run();
@@ -2078,19 +4136,29 @@ int main(int argc, char **argv)
     ergonomics();
     army_shortcut();
     analog_controls();
-    centered_selection();
+    native_cursor();
+    boxes();
+    stick_layout();
+    help_line();
+    map_edges();
     placement_safety();
+    base_trips();
     input_conflicts();
     building_lines();
     trace = false;
     held_wheels();
     command_wheel();
     force_fire();
+    combat();
     interruptions();
     stress();
     graphics_and_aim();
     wheel_pixels();
     movie_cursor();
+    menu_dpad();
+    touch_and_full_radar();
+    map_touch_gestures();
+    touch_beside_buttons();
     capacity();
     printf("PASS simulated skirmish at %d ms per poll\n", step_ms);
 }

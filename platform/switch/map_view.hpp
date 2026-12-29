@@ -56,4 +56,44 @@ struct MapView {
         y = int(full.y + (y + .5f - shown.y) * full.h / shown.h);
     }
 };
+
+// Expanded full-radar overlay geometry: maps screen touches and cursor clicks
+// directly onto the live sidebar radar rectangle.
+struct RadarOverlay {
+    bool open = false;
+    int sx = 0, sy = 0, sw = 0, sh = 0;
+    int dx = 0, dy = 0, dw = 0, dh = 0;
+
+    bool active() const { return open && sw > 0 && sh > 0 && dw > 0 && dh > 0; }
+    bool contains(int x, int y) const
+    {
+        return active() && x >= dx && y >= dy && x < dx + dw && y < dy + dh;
+    }
+    void fit(int rx, int ry, int rw, int rh, MapView::Rect area)
+    {
+        sx = rx;
+        sy = ry;
+        sw = rw;
+        sh = rh;
+        if (rw <= 0 || rh <= 0 || area.w < rw || area.h < rh) {
+            dw = dh = 0;
+            return;
+        }
+        int avail_w = std::max(rw, int(area.w) - 48);
+        int avail_h = std::max(rh, int(area.h) - 110);
+        int scale = std::clamp(std::min(avail_w / rw, avail_h / rh), 1, 6);
+        dw = rw * scale;
+        dh = rh * scale;
+        dx = int(area.x) + (int(area.w) - dw) / 2;
+        dy = int(area.y) + 56 + (int(area.h) - 56 - dh) / 2;
+    }
+    bool to_source(int x, int y, int &ox, int &oy) const
+    {
+        if (!contains(x, y))
+            return false;
+        ox = sx + std::clamp((x - dx) * sw / dw, 0, sw - 1);
+        oy = sy + std::clamp((y - dy) * sh / dh, 0, sh - 1);
+        return true;
+    }
+};
 }

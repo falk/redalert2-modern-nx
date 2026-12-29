@@ -394,6 +394,17 @@ add_test(NAME ra2-native-pause-screen COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tes
          --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/tests/pause-screen")
 set_tests_properties(ra2-native-pause-screen PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 600 LABELS ra2-quick)
+# ctest ra2-native-mission-options: the Enhancements page from the pause menu's Game Controls (on the Switch; here
+# behind RA2_NATIVE_MISSION_ENHANCEMENTS), opened, cancelled, changed and accepted in a skirmish that then goes on.
+add_test(NAME ra2-native-mission-options COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/mission_options.py" --game ra2
+         --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/tests/mission-options")
+set_tests_properties(ra2-native-mission-options PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 180 LABELS ra2-quick)
+# ctest ra2-native-menu-dpad: the menus walked with the D-pad alone, as on the Switch (tests/menu_dpad.py).
+add_test(NAME ra2-native-menu-dpad COMMAND "${RB_PYTHON3}" -B "${RB_ROOT}/tests/menu_dpad.py" --game ra2
+         --binary $<TARGET_FILE:ra2-native> --data-dir "${RB_DATA_DIR}" --game-exe "${RB_GAME_EXE}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/tests/menu-dpad")
+set_tests_properties(ra2-native-menu-dpad PROPERTIES SKIP_RETURN_CODE 77 RUN_SERIAL TRUE TIMEOUT 180 LABELS ra2-quick)
 # Lane P6: the campaign route over the user's two later Allied saves (ALL02S, ALL03U), each played on to its scripted
 # triggers (label ra2-campaign, about 2 to 3 minutes each).
 foreach(rb_save ALL02S.sav ALL03U.sav)

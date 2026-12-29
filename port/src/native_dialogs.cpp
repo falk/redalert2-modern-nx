@@ -10,9 +10,14 @@
 //     styles (its dropdowns and column buttons as the original templates have them) and answered under 0xD5 while the page is being created (ra2port_native_page)
 //     so the game's dialog code (0x005FF610, the owner-draw handler 0x005FFB00) draws and
 //     drives it as the Options dialog: backdrop, title box, hint line, button column.
+//   - 3003, the Options page of the pause menu, gets the same ENHANCEMENTS button under
+//     Sound and Keyboard, and in a mission the Enhancements page is answered under 3003,
+//     so it has the look of the in-mission pages. On the Switch only (its settings apply
+//     at once); RA2_NATIVE_MISSION_ENHANCEMENTS=1 shows it on other hosts, for tests.
 // Nothing here is copied into the repository: the 0xD5 bytes come from the user's
 // game.exe when the game asks for them (AGENTS.md "Native phase").
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include <string>
 #include <vector>
@@ -39,6 +44,17 @@ struct Builder {
         text(title);
         u16(0);                                     // no creation data
     }
+    // The same control as a DLGITEMTEMPLATE, for the original's older templates.
+    void old_item(uint16_t id, uint16_t atom, uint32_t style, int x, int y, int cx, int cy, const char *title)
+    {
+        align4();
+        u32(style); u32(0);
+        u16((uint16_t)x); u16((uint16_t)y); u16((uint16_t)cx); u16((uint16_t)cy);
+        u16(id);
+        u16(0xFFFF); u16(atom);
+        text(title);
+        u16(0);
+    }
 };
 
 constexpr uint32_t kButton = 0x5000000B;           // WS_CHILD|WS_VISIBLE|BS_OWNERDRAW (the Options buttons)
@@ -63,9 +79,36 @@ std::vector<unsigned char> options_dialog()
     return out.b;
 }
 
-// The Enhancements page. It is created under the Options dialog's resource id (0xD5,
-// while ra2port_native_page is set), so the game's dialog code gives it the Options
-// look: the backdrop and frame, the title box (control 0x694), the animated box in the
+// The pause menu's Options page (3003, a DLGTEMPLATE) with the ENHANCEMENTS button in the
+// free slot under Sound and Keyboard.
+constexpr uintptr_t kMissionOptions = 3003;
+bool mission_button()
+{
+#ifdef __SWITCH__
+    return true;
+#else
+    static const char *on = getenv("RA2_NATIVE_MISSION_ENHANCEMENTS");
+    return on && *on == '1';
+#endif
+}
+std::vector<unsigned char> mission_options_dialog()
+{
+    size_t size = 0;
+    const unsigned char *d = (const unsigned char *)original_resource_image(5, kMissionOptions, &size);
+    if (!d || size < 18 || (d[2] == 0xFF && d[3] == 0xFF)) return {};
+    Builder out;
+    out.b.assign(d, d + size);
+    uint16_t count = (uint16_t)(d[8] | d[9] << 8);
+    out.old_item(0x7F80, 0x80, kButton, 318, 176, 108, 23, "");
+    ++count;
+    out.b[8] = count & 0xFF;
+    out.b[9] = count >> 8;
+    return out.b;
+}
+
+// The Enhancements page. It is created under the Options dialog's resource id (0xD5, or
+// 3003 in a mission, while ra2port_native_page is set), so the game's dialog code gives it
+// the Options look: the backdrop and frame, the title box (control 0x694), the animated box in the
 // button column (0x71C) and the hint line along the bottom (0x695). Its controls are the
 // game's own kinds, in the styles the original templates give them: one row per setting,
 // its name and a dropdown of its values (the style of the Options dialog's resolution
@@ -77,7 +120,7 @@ std::vector<unsigned char> options_dialog()
 // 0x005E6860 and 0x005E72C0 list them for the column (native fixups). Texts are set by
 // the page's procedure (link/native_enhancements.cpp); the template's are empty.
 int page_rows = 11;     // the rows the page asks for (ra2port_native_page_rows)
-std::vector<unsigned char> enhancements_dialog()
+std::vector<unsigned char> enhancements_dialog(bool mission)
 {
     Builder out;
     out.u16(1); out.u16(0xFFFF);                    // DLGTEMPLATEEX
@@ -110,7 +153,8 @@ std::vector<unsigned char> enhancements_dialog()
     item(0x7F01, 0x80, kButton, 317, 176, 108, 23, "");               // Enhanced
     item(0x7F03, 0x80, kButton, 318, 257, 108, 23, "");               // Cancel
     item(0x695, 0x82, kLabel, 10, 282, 303, 12, "");                   // the hint line
-    item(0x71C, 0x82, 0x50000007, 339, 29, 61, 33, "");               // the animated box (as 0xD5)
+    if (!mission)                                                      // the radar panel has its place in a mission
+        item(0x71C, 0x82, 0x50000007, 339, 29, 61, 33, "");           // the animated box (as 0xD5)
     out.b[count_at] = n & 0xFF;
     out.b[count_at + 1] = n >> 8;
     return out.b;
@@ -124,16 +168,21 @@ bool page_open = false;
 const void *resource(uintptr_t type, uintptr_t name, size_t *size)
 {
     if (type != 5) return nullptr;
-    static std::vector<unsigned char> options, page;
+    static std::vector<unsigned char> options, mission, page;
     std::vector<unsigned char> *t = nullptr;
+    static uintptr_t page_name = 0;
     static int page_built_rows = 0;
-    if (name == 0xD5 && page_open) {
-        if (page.empty() || page_built_rows != page_rows) page = enhancements_dialog();
+    if (page_open && (name == 0xD5 || name == kMissionOptions)) {
+        if (page_name != name || page_built_rows != page_rows) page = enhancements_dialog(name == kMissionOptions);
+        page_name = name;
         page_built_rows = page_rows;
         t = &page;
     } else if (name == 0xD5) {
         if (options.empty()) options = options_dialog();
         t = &options;
+    } else if (name == kMissionOptions && mission_button()) {
+        if (mission.empty()) mission = mission_options_dialog();
+        t = &mission;
     }
     if (!t || t->empty()) return nullptr;
     if (size) *size = t->size();
@@ -143,7 +192,7 @@ const void *resource(uintptr_t type, uintptr_t name, size_t *size)
 }  // namespace native_dialogs
 }  // namespace ra2port
 
-// The Enhancements page asks for its template under 0xD5 while this is set
+// The Enhancements page asks for its template under 0xD5 or 3003 while this is set
 // (link/native_enhancements.cpp, around its dialog creation).
 extern "C" void ra2port_native_page(int on) { ra2port::native_dialogs::page_open = on != 0; }
 // The rows the Enhancements page shows (its glue, before the page is created): the template holds

@@ -2,65 +2,101 @@
 
 [Install on Switch](../README.md#install-on-switch) · [Battlefield](#battlefield) · [Production](#production) · [Graphics](#graphics) · [HD artwork](#hd-artwork)
 
-Pan with the **left stick** and aim with the **right stick**. Keep both thumbs on the sticks by using **ZR** to select and **ZL** to give orders. Use **X** to deploy units and **Y** to place buildings. In menus, either stick moves the pointer and **A** or **ZR** clicks.
+Move the cursor with the **left stick** and the map with the **right stick**. **A** does what the cursor shows: it selects your units, and with units selected it moves, attacks or enters. **ZR** only selects and **ZL** only orders, so both thumbs can stay on the sticks. **B** clears the selection, **X** deploys and **Y** places a finished building. The line at the top of the map names the buttons that work at that moment.
 
-**L3** and **R3** mean pressing the left and right sticks. Double-click **R3** with the stick centered to switch between the center reticle and a free cursor. The free cursor can reach the sidebar and command bar.
+In menus, the **D-pad** jumps from one button, list or slider to the next, and either stick moves the pointer freely. **A** or **ZR** clicks, **B** or **ZL** right-clicks, **Minus** confirms and **Plus** cancels. In a list, D-pad up and down go through the rows. On a slider, left and right change the value. Between sliders side by side, such as the volumes, up and down go to the next one. Hold the D-pad to repeat. When a text box (such as a save name) is focused, press **X** to open the Switch keyboard or **Y** for Backspace.
+
+**L3** and **R3** mean pressing the left and right sticks. To move the cursor with the right stick instead, change **Cursor stick** under **Options → Enhancements**. The two clicks then trade places in the tables below, and zoom moves to L3 + X/Y.
 
 ## First skirmish
 
-1. Aim at your construction vehicle, tap **ZR** to select it and press **X** to deploy. If the site is blocked, move the vehicle to open ground with **ZL** and try again.
+1. Move the cursor to your construction vehicle, press **A** to select it and **X** to deploy. If the site is blocked, press **A** on open ground to move the vehicle and try again.
 2. Hold **R** to open **Base**. Point at the power plant and tap **ZR** to order it, then release **R**.
-3. When **Y PLACE STRUCTURE** appears, tap **Y**. Aim at a green site and tap **ZR**. If the site is blocked, try another spot.
-4. Hold **R** and order a refinery. Keep holding **R**, select the barracks and tap **ZR** to queue it. Release **R**. Place the refinery with **Y** and **ZR**. The barracks starts automatically.
+3. When **Y PLACE STRUCTURE** appears, tap **Y**. Aim at a green site and press **A**. The **D-pad** moves the building one square at a time. If you are away from your base, the view goes there by itself and the building is on a free site already.
+4. Hold **R** and order a refinery. Keep holding **R**, select the barracks and tap **ZR** to queue it. Release **R**. Place the refinery with **Y** and **A**. The barracks starts automatically.
 5. After placing the barracks, hold **R** and tap **L** until **Infantry** appears. Highlight a soldier and press **X** to train five. Release **R**.
-6. Hold **L** and tap **A** to select combat units in view. Release **L**, aim at a destination or enemy and tap **ZL**. For attack-move, keep **L** held when you tap **ZL**.
+6. Hold **L** and tap **A** to select combat units in view. Release **L**, move the cursor to a destination or enemy and press **A**. For an attack-move, where units stop to fight whatever they meet, hold **L** and press **ZL**.
 
 ## Battlefield
 
 | Action | Control |
 | --- | --- |
-| Select one unit | Tap A or ZR |
-| Select a group | Hold ZR or A and move the right stick. Push against a map edge to scroll |
-| Add to the selection | Hold L and click or drag with ZR. A unit or box already fully selected is removed |
-| Select visible units of one type | Double-tap A or ZR on a unit |
+| Select a unit | Press A or ZR on it |
+| Move, attack, enter or harvest | Press A or ZL. A orders where the cursor shows an order, ZL always orders |
+| Select a group | Hold A or ZR and move the cursor. Push against the edge, or use the right stick, to scroll |
+| Add to or take from the selection | Hold L and click or drag with ZR. A unit or box already fully selected is removed |
+| Pick one unit out of a selected group | Press ZR on it |
+| Select units of one type | Double-tap A or ZR on a unit for those in view, triple-tap for the whole map |
 | Select combat units | Hold L and tap A once for units in view or twice for the whole map |
-| Move, attack, enter or harvest | Aim and press ZL |
-| Attack-move | Hold L and press ZL or X |
+| Attack-move | Hold L and press X or ZL. The cursor changes while you hold L |
+| Send units across the map | Minus, then ZL to move or X to attack-move |
+| Retreat | L + Y to look at your base, then ZL on open ground there |
+| Force move (crush infantry with tanks) | Hold R3 and press ZL with the map still |
 | Deselect or stop | Tap B to deselect. Hold B for 0.25 seconds or press L + B to stop |
 | Deploy or undeploy selected units | X, even when a building is ready |
 | Pick up the newest ready building | Y |
-| Jump to base | L + Y |
+| Go back to the fight after placing | Y, within 20 seconds |
+| Center the map on the selected units | Y with no building ready |
+| Jump to your base, then on to the next part of it | L + Y, or Y with nothing selected or ready |
+| Set a rally point | Select a barracks or factory and press ZL on the ground |
+| Reach the sidebar or command bar | Hold L and push the cursor over the edge of the map |
+| Open or close the large radar | Minus |
 | Confirm placement or a target | Tap A or ZR on the map. Releasing the button confirms |
+| Move a building or target by one square | D-pad |
+| Find another free site or part of the base | Y while placing |
 | Cancel placement or targeting | B or ZL, even while holding confirm. The building stays ready |
-| Save, recall or center a control group | Hold a D-pad direction for 0.35 seconds to assign, tap to recall, double-tap to center |
-| Force fire, repair, sell, guard, scatter or toggle tactical slow motion | Hold Minus, choose a command and press A or ZR |
-| Switch between center reticle and free cursor | Double-click R3 with the stick centered |
-| Aim without snapping | Hold R3. This also slows the free cursor |
-| Fast pan or jump to last alert | Hold L3 while panning or tap it while stationary |
-| Zoom in or out | L3 + X zooms in. L3 + Y zooms out |
-| Game menu | Plus |
+| Recall, center or save a control group | Tap a D-pad direction to recall, double-tap to center, L + D-pad to save |
+| Force fire, repair, sell, guard, scatter or toggle tactical slow motion | Hold L and press R, choose a command and press A or ZR |
+| Place the cursor precisely | Hold L3. The cursor slows down and stops jumping onto units |
+| Scroll faster | Hold R3 while scrolling |
+| Jump to the last alert | Tap R3 |
+| Zoom in or out | R3 + D-pad up or down |
+| Pause menu, with the options | Plus |
 
-**Aiming.** The center reticle snaps to nearby visible targets and favors enemies when units are selected. Red brackets show which nearby enemy ZL will target in either cursor mode. To move past that enemy, hold R3 and press ZL on the ground. Snapping is off during placement and targeting.
+**The cursor.** This is the game's own cursor, larger and with a dark rim, and its shape shows what a click will do. When it comes close to a unit it jumps onto it, and then stays on that unit as it moves. With units selected it jumps onto enemies from farther away than onto your own units, which leaves room to move close to a friend. It ignores the units of a group you have selected. A click always lands where the cursor is drawn. Push the stick to leave a unit or hop to the next one. At full tilt the cursor flies over units and speeds up. Placement, targeting and attack-moves use the exact spot.
 
-**Box selection.** If the right stick is already tilted when you press ZR or A with the center reticle, holding it steady keeps your starting point. Turn the stick or let it center and tilt again to drag.
+**Clicks.** A and ZR act when you let go, at the place where you pressed. A quick press stays a click even while the cursor is moving. A selection box stays fixed to the ground when the map scrolls, and includes units that have scrolled out of view.
 
-**Army selection.** L + A uses the **Screen** command. Tap A again within 0.35 seconds while holding L for **Army**. The shortcut works over the sidebar. If there are no eligible units, your current selection stays intact.
+**Placing a building.** Press **Y** when a building is ready. If your base is out of view, the map jumps there and the cursor goes to a free site with room for units to pass. Press **A** to accept it, nudge it with the **D-pad** or aim with the stick. **Y** tries the next part of the base. Once the building is down, **Y** takes you back to where you were and selects your units again. If you cancel with **B**, that happens at once, and if your base was in view all along, your units are selected again as soon as the building is down. If several buildings are ready, Y places the next one first and still leads back at the end.
+
+**Edges.** Push the cursor against the edge of the map view to scroll. The cursor stops there so that it doesn't slip into the sidebar. Hold L to cross. Over the sidebar and the command bar the map stands still.
+
+**Fighting with a large group.** The units you have selected are never in the way of their own orders: with several selected, A or ZL on one of them sends the group to the ground below it. ZR picks that unit out, and holding L lets the cursor jump onto it so that L + ZR can remove it. A box around fighting units leaves out harvesters and construction vehicles, so they don't follow into battle. To select those, box them without fighters or add them with L.
+
+Hold L and the cursor turns into the game's attack-move cursor. Every unit that can attack-move does so. The others in the group, such as aircraft, move along.
+
+**Army selection.** L + A uses the **Screen** command. Tap A again within 0.35 seconds while holding L for **Army**. If there are no eligible units, your current selection stays intact.
 
 D-pad groups run clockwise from Up (1), Right (2), Down (3) and Left (4). Empty slots leave the current selection intact.
+
+**Touch.** Touch is an optional extra in handheld mode. Everything works without it. The battlefield ignores the screen while you use the sticks or buttons and for a quarter of a second afterwards, so a resting thumb does nothing. L is the exception because it changes what a tap does.
+
+| Battlefield touch | Action |
+| --- | --- |
+| Tap a unit or building | Select it. Double-tap a unit to select all of its type in view |
+| Hold L and tap | Give the selected units an order there, or add one of your units |
+| Swipe | Scroll the map |
+| Hold until **DRAG TO SELECT** appears, then drag | Select a group |
+| Tap with two fingers | Deselect, or cancel placement or targeting |
+| Touch or drag while placing a building or choosing a target | Move it there. Press A to confirm |
+
+Sidebar buttons react when you lift your finger. Touch or drag the sidebar radar to move the camera and double-tap it for the large one. In menus, touch controls directly and tap a focused text box to open the Switch keyboard.
+
+**The large radar.** Press **Minus** to see the whole map at once. Move the cursor with either stick and press **A** or **ZR** to go there, **ZL** to send the selected units there, **X** or **L + ZL** to have them attack-move there, or **Minus** or **B** to close. It needs a working radar, like the small one, and also opens from a wheel. While you place a building or aim a superweapon, it only moves the view, and what you were placing stays in hand. With touch, drag to look around and lift your finger to stay. Touch outside it to close.
 
 Both sticks have a circular 20% dead zone and reach full speed at 92% tilt. In menus, the stick tilted farther controls the pointer.
 
 ## Command wheel
 
-Hold Minus to open the wheel. Aim with either stick or step through commands with the D-pad. Confirm with ZR or A while holding Minus. Releasing Minus without confirming closes the wheel and issues no order.
+Hold L and press R to open the wheel. R alone then keeps it open, so you can let go of L. Aim with either stick or step through commands with the D-pad. Confirm with ZR or A while holding R. Releasing R without confirming closes the wheel and issues no order.
 
-On both wheels, the right stick takes priority. A stick already tilted when you open a wheel or change tabs or pages won’t change your choice until you point at another slice or center it and tilt again. After closing the wheel, center any tilted stick to resume panning or aiming with it.
+On both wheels, the cursor stick takes priority. A stick already tilted when you open a wheel or change tabs or pages won’t change your choice until you point at another slice or center it and tilt again. After closing the wheel, center any tilted stick to resume panning or aiming with it.
 
-Both wheels match your faction. The Allies use blue, the Soviets red, and Yuri purple. Amber side arrows mark the current choice. The center shows the available action and how to go back. Dim icons stay in their usual positions when unavailable.
+Both wheels match your faction. The Allies use blue, the Soviets red, and Yuri purple. Amber side arrows mark the current choice. The center shows the item's name and price, the available action and how to go back. Dim icons stay in their usual positions when unavailable.
 
 Clockwise from the top, the positions are always **Screen, Army, Force Fire, Repair, Sell, Guard, Scatter, Slow**. Grey commands show **UNAVAILABLE** when highlighted. Confirming one leaves the wheel open and preserves your selection.
 
-- **Force Fire** lets selected combat units attack a spot on the map. Choose it, release Minus and aim without snapping. Tap ZR or A to issue one order. B or ZL cancels.
+- **Force Fire** lets selected combat units attack a spot on the map. Choose it, release R and aim without snapping. Tap ZR or A to issue one order. B or ZL cancels.
 - **Repair** and **Sell** need a building. Check the active command on the HUD before confirming the building with ZR or A. B or ZL cancels.
 - **Screen** and **Army** need eligible units in view or on the map respectively. **Guard** and **Scatter** light up when at least one selected unit can follow the order. **Slow** is available in campaign and skirmish.
 
@@ -77,22 +113,26 @@ Hold **R** to reopen the last production tab you used. If it’s unavailable, th
 | X | Order five units in Infantry or Vehicles |
 | ZL | Remove, pause or cancel an order |
 | B | Show all categories. Press again to close |
-| R3 | Close the wheel |
+| L3 | Close the wheel |
 
 Keep holding **R** to queue multiple orders. Release it to close without ordering the highlighted item. The map pointer stays where you opened the wheel.
 
 - Base and Defense each hold up to 75 waiting orders. Use the wheel or the sidebar. The HUD shows totals and Q on an icon counts waiting copies. A completed building waits for placement. The next order starts when you place or cancel the current one.
 - ZL on an icon removes its newest waiting copy first. With no copies waiting, ZL pauses an active build or cancels one that is paused or ready. Confirm the paused icon to resume.
-- Away from base? Press L + Y to jump home, release L and tap Y to pick up the newest ready building. To choose another ready building, confirm its icon. Starting placement clears your unit selection.
+- **Y** picks up the newest ready building from anywhere on the map. To choose another, confirm its icon. See [Battlefield](#battlefield) for the way to your base and back.
 - Waiting orders belong to the current session. Loading a save or starting a scenario clears them. The game handles in-progress construction through its normal saves. If a queued type becomes unavailable, the queue skips it when its turn arrives.
 
 ## Graphics
 
-Under **Options → Enhancements**, choose **Original** for nearest-neighbor pixels without effects or **Enhanced** for sharp scaling, low RCAS sharpening, subtle debanding and vibrance. Enhanced is the default for new settings. Glow is off in both presets. Map zoom leaves the sidebar, command bar, notifications and wheel at their usual size.
+In the main menu these settings are under **Options → Enhancements**. During a mission, press **Plus** and choose **Game Controls → Enhancements**. **OK** applies them at once, and you see the result when you resume.
+
+Choose **Original** for nearest-neighbor pixels without effects or **Enhanced** for sharp scaling, low RCAS sharpening, subtle debanding and vibrance. Enhanced is the default for new settings. Glow is off in both presets. Map zoom leaves the sidebar, command bar, notifications and wheel at their usual size.
 
 **Desktop CRT** simulates a flat PC monitor on the battlefield. Light and Medium blend a small amount of horizontal detail. At 720p the effect skips the grille and adds subtle scanlines only at 2× and 3×. Both presets leave it off. Menus, the wheel, sidebar and command bar stay clear.
 
-**Map zoom** sets 1×, 2× or 3× when you resume, start or load a game. **Zoom steps** controls L3 + X/Y during play. Integer switches between 1× and 2× by default. Choose 3× in Map zoom to include it in the shortcut range. Fine uses smaller 15% steps. The shortcuts zoom around the pointer and leave the saved value unchanged.
+**Map zoom** sets 1×, 2× or 3× when you resume, start or load a game. **Zoom steps** controls R3 + D-pad up/down during play. Integer switches between 1× and 2× by default. Choose 3× in Map zoom to include it in the shortcut range. Fine uses smaller 15% steps. The shortcuts zoom around the pointer and leave the saved value unchanged.
+
+**Cursor size** draws the game's cursor at 1×, 1.5× or 2×, independent of map zoom. **Button help** turns the line at the top of the map on or off. **Cursor stick** chooses the stick that moves the cursor. Presets leave these three unchanged.
 
 Adjust individual effects if desired. OK saves to `switch-graphics.cfg` in the game's save directory. Cancel discards the edits. With both sticks centered, hold L3 and press R3 to switch temporarily between the two presets. Presets leave zoom settings unchanged.
 
@@ -108,7 +148,7 @@ Both games can use the same optional 2× packs. Choose one to display at a time.
 ### Install and enable a pack
 
 1. Before launching either game, copy one or both `.r2hd` files to `/switch/redalert2_saves/` on the SD card. Use this folder for both games, including Yuri’s Revenge. Keep the original game files installed.
-2. Open **Options → Enhancements**. Choose **Enhanced**, set **Map zoom** to **2×** and select **Waifu2x** or **Yuri HD-2D** under **HD artwork**.
+2. Open **Options → Enhancements**, or **Plus → Game Controls → Enhancements** during a mission. Choose **Enhanced**, set **Map zoom** to **2×** and select **Waifu2x** or **Yuri HD-2D** under **HD artwork**.
 3. Press **OK**. Each game saves its own choice. To disable a pack, select **Off**.
 
 At 3× the game scales the same 2× detail. Below 2× or with **Original** or **Custom**, the game uses the regular artwork. Changing an effect such as **Desktop CRT** switches the preset to **Custom**. To compare Enhanced with Original at 2×, center both sticks, hold L3 and press R3.
@@ -177,7 +217,9 @@ c++ -std=c++17 -O2 tests/switch_controls.cpp -o /tmp/switch-controls
 for ms in 1 4 8 16 17 33; do /tmp/switch-controls "$ms" || exit 1; done
 ```
 
-The simulator runs the Switch input handler, construction queues and wheel renderer with a simulated clock, controller, factories and match. It checks stick response at every degree, precise orders near enemies, taps while aiming, zoomed drag boundaries, wheel navigation, thumb reach during combat, held inputs, pause transitions, queue ordering, placement cancellation and pixel boundaries. It does not measure console latency or run the game AI.
+The simulator runs the Switch input handler, construction queues and wheel renderer with a simulated clock, controller, factories and match. It checks stick response at every degree, how the cursor jumps onto and follows units, clicks while it moves, selection boxes on a scrolling map, attack-moves on the map and the large radar, orders through a selected group, both stick layouts, touch beside the buttons, zoomed drag boundaries, wheel navigation, thumb reach during combat, held inputs, pause transitions, queue ordering, placement cancellation, the trip to the base and back, moving a building square by square, the D-pad in menus and pixel boundaries. It does not measure console latency or run the game AI.
+
+`tests/menu_dpad.py` and `tests/mission_options.py` walk the menus of a desktop build with the D-pad alone and need the installed games. They run with CTest as `ra2-native-menu-dpad`, `ra2-native-mission-options` and the same names starting with `yr-`.
 
 Run `python3 -B tests/switch_graphics.py` with ModernGL and EGL to check the display effects. To test the HD-2D importer with synthetic artwork, run `PYTHONPATH="../OpenCNC3D/tools/ra3d" python3 -B tests/switch_hd2d.py` with the [import dependencies](#importing-yuri-hd-2d-20).
 
@@ -187,7 +229,7 @@ Launch in full application mode for archive caching. The port keeps read-only co
 
 Normal-speed gameplay uses the display's refresh interval. Tactical slow motion retains the game timer. Performance measurements from nxlink or the diagnostic log are CPU submission intervals after presentation. Long intervals can interrupt pacing even when a one-second average rounds to 60 FPS. Test without taking screenshots during the measured interval.
 
-On Switch, RA2 loads construction art, reusable warhead effects and destruction animations for placed buildings when the scenario starts. The first shroud refresh scans the map. Subsequent refreshes revisit changed cells and their neighbours in the original order. Run the standalone comparison with `c++ -std=c++17 -O2 tests/switch_shroud.cpp -o /tmp/switch-shroud && /tmp/switch-shroud`.
+On Switch, both games preload construction art, reusable warhead effects and destruction animations for placed buildings when a scenario starts. The first shroud refresh scans the map. Subsequent refreshes revisit changed cells and their neighbours in the original order. Run the standalone comparison with `c++ -std=c++17 -O2 tests/switch_shroud.cpp -o /tmp/switch-shroud && /tmp/switch-shroud`.
 
 ### Switch Lite heavy combat
 

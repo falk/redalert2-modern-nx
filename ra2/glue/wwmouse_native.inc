@@ -15,3 +15,7 @@ void RB_Process_Mouse_Now(void)
 {
 	if (_MousePtr != NULL) _MousePtr->Process_Mouse();
 }
+
+#ifdef __SWITCH__
+#include "../../platform/switch/native_cursor.inc"
+#endif

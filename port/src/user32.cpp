@@ -5,6 +5,7 @@
 // templates from the user's game executable; until those are read at run time
 // they are logged failures (CreateDialog* return NULL, DialogBox* return -1).
 #include "ra2port/win32_port.hpp"
+#include "menu_nav.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -512,6 +513,26 @@ extern "C" int ra2port_focus_at(int x, int y)
     if (!focus_hwnd || focus_hwnd == main_hwnd) return 0;
     POINT p = {x, y};
     return ra2port_window_at(p, false) == focus_hwnd;
+}
+// The focused text field's current text (code page 1252). The games' NewEdit controls keep it in
+// their own record, not the window title, and answer WM_USER+181 with it.
+extern "C" int ra2port_text_input_get(char *out, int cap)
+{
+    if (!out || cap <= 0) return 0;
+    out[0] = '\0';
+    Window *w = win(focus_hwnd);
+    if (!w) return 0;
+    if (cap > 2) {
+        out[0] = '\1';   // still there afterwards: a plain edit control, which ignores the message
+        SendMessageA(focus_hwnd, 0x04B5, (WPARAM)(cap - 1), (LPARAM)out);
+        out[cap - 1] = '\0';
+        if (out[0] != '\1') return (int)strlen(out);
+    }
+    int n = (int)w->title.size();
+    if (n >= cap) n = cap - 1;
+    memcpy(out, w->title.data(), n);
+    out[n] = '\0';
+    return n;
 }
 // The focus moves to a window, as on Windows: a control's dialog remembers it, and a dialog
 // given the focus passes it on to the control that had it last (DefDlgProc's WM_SETFOCUS).
@@ -2280,6 +2301,227 @@ extern "C" HWND ra2port_window_at(POINT p, bool enabled_only)
         return *it;
     }
     return main_hwnd;
+}
+
+// ---- The D-pad in menus ----
+// A press jumps the pointer to the next control of the top dialog in that direction (menu_nav.hpp). In a list it goes
+// row by row and leaves at the ends; on a slider Left and Right move the grip, so of sliders side by side Down goes to
+// the right one and Up to the left one. An open drop-down list keeps it inside.
+namespace {
+using menu_nav::Box;
+// The sliders' own answers, added to both games' trackbar procedures (ra2/fixups.json, yr/fixups.json): one step of
+// wParam's sign (more of them while the button repeats, lParam), and the grip's middle in client pixels.
+constexpr UINT kTrackStep = 0x7F90, kTrackGrip = 0x7F91;
+
+bool is_class(HWND h, const char *name)
+{
+    Window *w = win(h);
+    return w && !strcasecmp(w->cls.c_str(), name);
+}
+Box screen_box(HWND h)
+{
+    POINT o = screen_origin(h);
+    Window *w = win(h);
+    return {(int)o.x, (int)o.y, (int)(o.x + w->rect.right - w->rect.left), (int)(o.y + w->rect.bottom - w->rect.top)};
+}
+
+struct MenuRows {
+    HWND list, owner;
+    bool drop;
+    Box box;
+    int count, height, top, shown;
+
+    MenuRows(HWND h, bool is_drop) : list(h), owner(h), drop(is_drop), box(screen_box(h))
+    {
+        if (drop) owner = (HWND)SendMessageA(h, 0x04EA, 0, 0);                 // the combo box
+        count = owner ? (int)SendMessageA(owner, drop ? 0x0146 : 0x018B, 0, 0) : 0;    // CB_/LB_GETCOUNT
+        height = owner ? (int)SendMessageA(owner, drop ? 0x0154 : 0x01A1, 0, 0) : 0;   // CB_/LB_GETITEMHEIGHT
+        if (height < 1) height = 1;
+        top = std::max(0, (int)SendMessageA(h, drop ? 0x015B : 0x018E, 0, 0));         // CB_/LB_GETTOPINDEX
+        shown = std::max(1, (box.y1 - box.y0) / height);
+    }
+    int selected() const { return owner ? (int)SendMessageA(owner, drop ? 0x0147 : 0x0188, 0, 0) : -1; }   // GETCURSEL
+    int row_at(int y) const { return std::clamp(top + (y - box.y0) / height, 0, std::max(0, count - 1)); }
+    bool in_view(int row) const { return row >= top && row < std::min(count, top + shown); }
+    Box row_box(int row) const
+    {
+        int y = box.y0 + (row - top) * height;
+        return {box.x0, y, box.x1, y + height};
+    }
+    // The pointer on a row, scrolled into view if need be.
+    void go(int row, int *x, int *y)
+    {
+        row = std::clamp(row, 0, std::max(0, count - 1));
+        int to = row < top ? row : row >= top + shown ? row - shown + 1 : top;
+        if (to != top) {
+            SendMessageA(list, drop ? 0x015C : 0x0197, (WPARAM)to, 0);         // CB_/LB_SETTOPINDEX
+            top = std::max(0, (int)SendMessageA(list, drop ? 0x015B : 0x018E, 0, 0));
+        }
+        Box b = row_box(row);
+        if (*x < box.x0 || *x >= box.x1) *x = box.x1 - (box.x1 - box.x0) / 4;  // beside the text
+        *y = std::clamp((b.y0 + b.y1) / 2, box.y0, box.y1 - 1);
+    }
+};
+
+// The campaign menu's sides are plain statics its dialog tests for itself (RA2 and YR Campaign_Choice_Dialog_Proc): the
+// Allies 0x6EA, the Soviets 0x6EC and RA2's boot camp 0x6EB. Skirmish's map preview is another 0x6EC.
+bool campaign_side(const Window *w)
+{
+    if (w->id < 0x6EA || w->id > 0x6EC || strcasecmp(w->cls.c_str(), "Static")) return false;
+    Window *d = win(w->parent);
+    int sides = 0;
+    if (d) for (HWND c : d->children)
+        if (Window *s = win(c)) sides += (s->id == 0x6EA || s->id == 0x6EC) && !strcasecmp(s->cls.c_str(), "Static");
+    return sides == 2;
+}
+
+bool menu_target(const Window *w)
+{
+    const char *cls = w->cls.c_str();
+    if (!w->visible || !w->enabled || w->destroying) return false;
+    if (w->rect.right - w->rect.left < 4 || w->rect.bottom - w->rect.top < 4) return false;
+    if (!strcasecmp(cls, "Static")) return campaign_side(w);
+    if (!strcasecmp(cls, "Button")) return (w->style & 0xF) != 7;              // not a group box
+    if (!strcasecmp(cls, "ListBox")) return !(w->style & 0x4000);              // LBS_NOSEL: a list to read
+    return !strcasecmp(cls, "ComboBox") || !strcasecmp(cls, "Edit") || !strcasecmp(cls, "NewEdit") ||
+           !strcasecmp(cls, "msctls_trackbar32") || !strcasecmp(cls, "msctls_hotkey32");
+}
+
+// The controls to jump to: those of the topmost dialog that has any.
+std::vector<HWND> menu_targets()
+{
+    std::vector<HWND> found;
+    for (auto it = dialog_windows.rbegin(); it != dialog_windows.rend() && found.empty(); ++it) {
+        Window *d = win(*it);
+        if (!d || !d->visible) continue;
+        for (HWND c : d->children) {
+            Window *w = win(c);
+            if (!w || !menu_target(w)) continue;
+            Box b = screen_box(c);
+            POINT middle = {(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2};
+            if (middle.x < 0 || middle.y < 0 || middle.x >= screen_width || middle.y >= screen_height) continue;
+            HWND at = ra2port_window_at(middle, true);
+            if (at == c || (at == *it && campaign_side(w))) found.push_back(c);   // not under another one
+        }
+    }
+    return found;
+}
+
+// Where the pointer goes on a control: a slider's grip, a list's marked row, a drop-down's arrow, a check box, a
+// button's right end, so that the arrow (its tip is the point) covers little of the text.
+void menu_place(HWND h, int *x, int *y)
+{
+    Box b = screen_box(h);
+    if (is_class(h, "ListBox")) {
+        MenuRows rows(h, false);
+        if (rows.count > 0) {
+            int row = rows.selected();
+            if (!rows.in_view(row)) row = rows.row_at(std::clamp(*y, b.y0, b.y1 - 1));
+            if (!rows.in_view(row)) row = rows.top;
+            rows.go(row, x, y);
+            return;
+        }
+    }
+    *x = (b.x0 + b.x1) / 2;
+    *y = (b.y0 + b.y1) / 2;
+    if (is_class(h, "msctls_trackbar32")) {
+        int grip = (int)SendMessageA(h, kTrackGrip, 0, 0);
+        if (grip > 0 && b.x0 + grip < b.x1) *x = b.x0 + grip;
+        *y = std::max(b.y0, b.y1 - 9);                                         // its lower 18 pixels take the mouse
+    } else if (is_class(h, "ComboBox")) {
+        *x = std::max(b.x0, b.x1 - 10);
+    } else if (is_class(h, "Button")) {
+        int kind = win(h)->style & 0xF;
+        bool check = (kind >= 2 && kind <= 6) || kind == 9;                    // BS_CHECKBOX .. BS_AUTO3STATE, radio
+        *x = check ? std::min(b.x0 + 8, *x) : b.x1 - (b.x1 - b.x0) / 6;
+        if (!check) *y = b.y0 + (b.y1 - b.y0) * 3 / 5;
+    }
+}
+}  // namespace
+
+// direction: 0 left, 1 up, 2 right, 3 down (as VK_LEFT..VK_DOWN). repeat: the button is held. x, y: the pointer in
+// screen pixels, moved. Returns 0 if no dialog with controls is up, so the screen can have the arrow key instead.
+extern "C" int ra2port_menu_jump(int direction, int repeat, int *x, int *y)
+{
+    auto const way = (menu_nav::Direction)(direction & 3);
+    bool const vertical = way == menu_nav::Up || way == menu_nav::Down;
+    int const step = way == menu_nav::Right || way == menu_nav::Down ? 1 : -1;
+
+    static const bool log = getenv("RA2_NATIVE_DIALOG_LOG") != nullptr;        // tests/menu_dpad.py reads it
+    auto tell = [&](HWND h, const char *what, int value) {
+        if (log) fprintf(stderr, "menu jump: %s %d %s %d at %d,%d\n", win(h)->cls.c_str(), (int)win(h)->id, what, value, *x, *y);
+        return 1;
+    };
+    static struct { HWND owner = nullptr; int x = -1, y = -1; } picked;        // the last row pointed at in an open list
+    if (is_class(capture_hwnd, "ComboDropWin")) {
+        MenuRows rows(capture_hwnd, true);
+        if (!vertical || rows.count <= 0) return 1;
+        // It opens with the current choice marked and the pointer still on the closed box.
+        rows.go((rows.box.contains(*x, *y) ? rows.row_at(*y) : rows.selected()) + step, x, y);
+        picked = {rows.owner, *x, *y};
+        return tell(rows.owner, "row", rows.row_at(*y));
+    }
+    std::vector<HWND> targets = menu_targets();
+    if (targets.empty()) return 0;
+    if (capture_hwnd) return 1;                                                // something is being dragged
+
+    std::vector<Box> boxes;
+    int current = -1;
+    for (HWND h : targets) {
+        boxes.push_back(screen_box(h));
+        if (current < 0 && boxes.back().contains(*x, *y)) current = (int)boxes.size() - 1;
+    }
+    // The list has closed under the pointer: on from its box.
+    if (picked.owner && picked.x == *x && picked.y == *y) {
+        auto it = std::find(targets.begin(), targets.end(), picked.owner);
+        if (it != targets.end()) {
+            current = (int)(it - targets.begin());
+            menu_place(*it, x, y);
+        }
+    }
+    picked.owner = nullptr;
+    Box from = current >= 0 ? boxes[current] : Box{*x, *y, *x + 1, *y + 1};
+    bool in_list = false;
+    if (current >= 0 && is_class(targets[current], "ListBox")) {
+        MenuRows rows(targets[current], false);
+        in_list = rows.count > 0;
+        if (in_list) {
+            int row = rows.row_at(*y);
+            if (vertical && row + step >= 0 && row + step < rows.count) {
+                rows.go(row + step, x, y);
+                return tell(targets[current], "row", rows.row_at(*y));
+            }
+            if (vertical && repeat) return 1;                                  // a held button stops at the end
+            if (!vertical) from = rows.row_box(row);
+        }
+    } else if (current >= 0 && vertical && is_class(targets[current], "msctls_trackbar32")) {
+        int beside = menu_nav::next(boxes, from, *y, step > 0 ? menu_nav::Right : menu_nav::Left, current, true);
+        if (beside >= 0 && is_class(targets[beside], "msctls_trackbar32")) {
+            menu_place(targets[beside], x, y);
+            return tell(targets[beside], "from", (int)win(targets[current])->id);
+        }
+    } else if (current >= 0 && !vertical && is_class(targets[current], "msctls_trackbar32")) {
+        LRESULT before = SendMessageA(targets[current], 0x0400, 0, 0);         // TBM_GETPOS
+        SendMessageA(targets[current], kTrackStep, (WPARAM)(intptr_t)step, repeat);
+        bool moved = SendMessageA(targets[current], 0x0400, 0, 0) != before;
+        if (moved || repeat) {
+            menu_place(targets[current], x, y);
+            return tell(targets[current], "value", (int)SendMessageA(targets[current], 0x0400, 0, 0));
+        }
+    }
+    // A run of presses up and down (or across) keeps the column (or row) it began in.
+    static struct { int x = -1, y = -1, anchor = 0; bool vertical = false; } last;
+    int anchor = last.x == *x && last.y == *y && last.vertical == vertical ? last.anchor : vertical ? *x : *y;
+    int to = menu_nav::next(boxes, from, anchor, way, current, in_list && vertical);
+    if (to < 0 && !repeat && !in_list) to = menu_nav::wrap(boxes, from, way, current);
+    if (to < 0 && current < 0) to = menu_nav::nearest(boxes, *x, *y);
+    if (to < 0) return 1;
+    menu_place(targets[to], x, y);
+    last.x = *x;
+    last.y = *y;
+    last.anchor = anchor;
+    last.vertical = vertical;
+    return tell(targets[to], "from", current >= 0 ? (int)win(targets[current])->id : -1);
 }
 
 // Scripted input (platform/sdl/host.cpp): the time the k-th dialog (1-based)

@@ -147,7 +147,7 @@ struct Pack {
         }
         const size_t bytes = size_t(e.w)*e.h*sizeof(Quad);
         constexpr size_t budget = 32*1024*1024;
-        while (resident + bytes > budget) {
+        while (!lru.empty() && resident + bytes > budget) {
             Cached *oldest = lru.back();
             lru.pop_back();
             resident -= oldest->pixels.size()*sizeof(Quad);
@@ -230,16 +230,17 @@ bool open(const char *path)
     return true;
 }
 
-void enable(bool enabled)
+bool enable(bool enabled)
 {
     enabled = enabled && pack.file;
-    if (enabled == pack.active) return;
+    if (enabled == pack.active) return false;
     pack.active = enabled;
     pack.frame = nullptr;
     if (enabled) {
         pack.detail.reset();
         pack.terrain.reset();
     }
+    return enabled;
 }
 
 // Expand only the visible tactical crop into the existing map rectangle.

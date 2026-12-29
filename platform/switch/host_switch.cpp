@@ -11,6 +11,7 @@
 #include "construction.hpp"
 #include "deko_renderer.hpp"
 #include "audio_switch.hpp"
+#include "../sdl/touch.hpp"
 #include "ra2port/win32_port.hpp"
 
 #include <switch.h>
@@ -25,15 +26,15 @@
 namespace ra2port { void set_key_state(int vk, bool down); }
 extern "C" int ra2port_menu_shown(void);
 extern "C" int ra2port_resolve_point(const char *spec, int *x, int *y);
+extern "C" int ra2port_text_input_wanted(void);
+extern "C" int ra2port_focus_at(int x, int y);
+extern "C" int ra2port_text_input_get(char *out, int cap);
+extern "C" __attribute__((weak)) int ra2_native_new_edit_focused(void) { return 0; }
 extern "C" __attribute__((weak)) int ra2_native_scroll_map(int, int, int, int) { return 0; }
 extern "C" void ra2_native_zoom_by(double, double, double);
 extern "C" double ra2_native_zoom(void);
-extern "C" __attribute__((weak)) int ra2_native_hide_game_cursor(void) { return 0; }
 extern "C" void ra2_switch_deselect_all(void);
 extern "C" int ra2_switch_select_army(int);
-extern "C" __attribute__((weak)) int ra2_switch_cycle_base(void) { return 0; }
-extern "C" int ra2_switch_nearest_object(int, int, int, int *, int *);
-extern "C" int ra2_switch_nearest_enemy(int, int, int, int *, int *);
 extern "C" int ra2_switch_query_hud(int *, int *, int *, int *, int *, int *);
 extern "C" void ra2_switch_set_slowmo(int);
 
@@ -57,6 +58,108 @@ int g_hud_unit_pct = -1;
 int g_hud_unit_ready = 0;
 #include "controls.inc"
 
+// The game's cursor picture. The game hides it briefly while it draws in its
+// place, so keep showing it through those gaps.
+ra2switch::NativeCursor native_cursor;
+uint64_t cursor_seen_tick = 0;
+bool cursor_shown = false;
+
+bool system_cursor = true; // Windows' own cursor count, from the port's user32
+
+void refresh_cursor()
+{
+    const uint64_t now = armGetSystemTick();
+    const uint32_t serial = native_cursor.serial;
+    if (ra2_switch_cursor(&native_cursor, radar.active(), system_cursor))
+        cursor_seen_tick = now;
+    const bool shown = cursor_seen_tick && armTicksToNs(now - cursor_seen_tick) < 150000000ULL;
+    if (serial != native_cursor.serial || shown != cursor_shown)
+        menu_cursor_dirty = true;
+    cursor_shown = shown;
+}
+
+void overlay_cursor(ra2switch::DekoRenderer::OverlayState &overlay)
+{
+    refresh_cursor();
+    if (!cursor_shown || overlay.wheel.layer || ra2port::movie_playing() || g_game_w <= 0 || g_game_h <= 0)
+        return;
+    overlay.cursor = &native_cursor;
+    overlay.cursor_u = (g_cursor_x + .5f) / g_game_w;
+    overlay.cursor_v = (g_cursor_y + .5f) / g_game_h;
+    overlay.cursor_scale = graphics.cursor_scale();
+}
+
+bool switch_text_input_active()
+{
+    return ra2port_text_input_wanted() || ra2_native_new_edit_focused();
+}
+
+bool switch_focus_at(int x, int y)
+{
+    return ra2port_focus_at(x, y) != 0;
+}
+
+static void enable_hd_pack(bool enabled)
+{
+    if (ra2switch::assets::enable(enabled))
+        ra2_switch_redraw_map();
+}
+
+static SwkbdTextCheckResult check_keyboard_text(char *text, size_t size)
+{
+    if (text_supported(text))
+        return SwkbdTextCheckResult_OK;
+    snprintf(text, size, "The game can only show Western European letters and symbols.");
+    return SwkbdTextCheckResult_Bad;
+}
+
+void switch_open_keyboard()
+{
+    SwkbdConfig kbd;
+    if (R_FAILED(swkbdCreate(&kbd, 0)))
+        return;
+    char current[128]{};
+    const int length = ra2port_text_input_get(current, int(sizeof current));
+    char initial[2 * sizeof current]{};
+    text_to_utf8(current, initial);
+    swkbdConfigMakePresetDefault(&kbd);
+    swkbdConfigSetStringLenMax(&kbd, std::max(48, length));
+    swkbdConfigSetTextCheckCallback(&kbd, check_keyboard_text);
+    if (initial[0])
+        swkbdConfigSetInitialText(&kbd, initial);
+    ra2switch::audio_set_paused(true);
+    char result[512]{};
+    Result rc = swkbdShow(&kbd, result, sizeof result);
+    swkbdClose(&kbd);
+    ra2switch::audio_set_paused(false);
+    g_last_pump_tick = armGetSystemTick();
+    if (R_SUCCEEDED(rc)) {
+        replace_text(length, result);
+        menu_cursor_dirty = true;
+    }
+}
+
+bool map_touch_to_game(int tx, int ty, int &gx, int &gy)
+{
+    if (g_game_w <= 0 || g_game_h <= 0)
+        return false;
+    float game_aspect = float(g_game_w) / float(g_game_h);
+    float screen_aspect = 1280.0f / 720.0f;
+    float dx = 0.0f, dy = 0.0f, dw = 1280.0f, dh = 720.0f;
+    if (game_aspect > screen_aspect) {
+        dh = 1280.0f / game_aspect;
+        dy = (720.0f - dh) * 0.5f;
+    } else if (game_aspect < screen_aspect) {
+        dw = 720.0f * game_aspect;
+        dx = (1280.0f - dw) * 0.5f;
+    }
+    if (tx < dx || ty < dy || tx >= dx + dw || ty >= dy + dh)
+        return false;
+    gx = std::clamp(int((tx - dx) * g_game_w / dw), 0, g_game_w - 1);
+    gy = std::clamp(int((ty - dy) * g_game_h / dh), 0, g_game_h - 1);
+    return true;
+}
+
 void *host_create_window(const char *title, int width, int height)
 {
     (void)title;
@@ -65,6 +168,7 @@ void *host_create_window(const char *title, int width, int height)
         g_game_h = height;
         g_cursor_x = (float)width * 0.5f;
         g_cursor_y = (float)height * 0.5f;
+        menu_motion_pending = true; // The game's pointer starts elsewhere
     }
     if (!g_renderer.init()) {
         fprintf(stderr, "host_switch: deko3d init failed\n");
@@ -74,6 +178,7 @@ void *host_create_window(const char *title, int width, int height)
         g_main_thread_set = true;
         padConfigureInput(1, HidNpadStyleSet_NpadStandard);
         padInitializeDefault(&g_pad);
+        hidInitializeTouchScreen();
         g_pad_init = true;
     }
     g_last_pump_tick = armGetSystemTick();
@@ -97,8 +202,20 @@ void host_pump_events()
     if (!g_pad_init) return;
 
     padUpdate(&g_pad);
+    // Menus, the sidebar and the radar follow the first finger. The second
+    // one is for battlefield gestures.
+    TouchPoint touch[2];
+    HidTouchScreenState ts{};
+    if (hidGetTouchScreenStates(&ts, 1) > 0)
+        for (int i = 0; i < std::min<int>(ts.count, 2); ++i) {
+            int gx = 0, gy = 0;
+            if (map_touch_to_game(int(ts.touches[i].x), int(ts.touches[i].y), gx, gy))
+                touch[i] = {true, gx, gy, ts.touches[i].finger_id};
+        }
+    if (!battlefield_active())
+        refresh_cursor();
     poll_controls(padGetButtonsDown(&g_pad), padGetButtonsUp(&g_pad), padGetButtons(&g_pad),
-                  padGetStickPos(&g_pad, 0), padGetStickPos(&g_pad, 1));
+                  padGetStickPos(&g_pad, 0), padGetStickPos(&g_pad, 1), touch[0], touch[1]);
 }
 
 static uint32_t g_present_count = 0;
@@ -301,14 +418,13 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
         ra2_switch_query_hud(&g_hud_bldg_pct, &g_hud_bldg_ready,
                              &g_hud_unit_pct, &g_hud_unit_ready,
                              &g_hud_placing, &g_hud_sel_count);
+        ra2_switch_selection(&g_hud_mobile, &g_hud_deploys, &g_hud_rally);
         if (force_fire_target && (g_hud_placing || !g_hud_sel_count)) {
             force_fire_target = false;
             placement_pressed = false;
         }
     }
 
-    float cu = (g_game_w > 0) ? (g_cursor_x / (float)g_game_w) : -1.0f;
-    float cv = (g_game_h > 0) ? (g_cursor_y / (float)g_game_h) : -1.0f;
     ra2switch::DekoRenderer::OverlayState overlay;
     overlay.menu = !battlefield;
     if (battlefield) {
@@ -316,23 +432,19 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
             overlay.map = map_view;
         if (!targeting() && wheel.layer == Wheel::Commands)
             ra2_switch_commands(&wheel.commands);
+        if (radar.active())
+            overlay.radar = radar;
         if (!targeting()) {
             overlay.wheel = wheel;
             if (wheel.layer)
                 overlay.wheel.faction = ra2_switch_wheel_faction();
-            else {
-                int sx, sy;
-                if (assisted_target(sx, sy)) {
-                    overlay.target_x = sx;
-                    overlay.target_y = sy;
-                }
-            }
         }
         overlay.wheel.waiting[0] = construction.lines[0].size;
         overlay.wheel.waiting[1] = construction.lines[1].size;
         overlay.wheel.latest = construction.ready();
         overlay.wheel.prompt = battlefield_prompt(armTicksToNs(t_now), overlay.wheel.latest);
     }
+    overlay_cursor(overlay);
     overlay.rcas_sharpness = graphics.sharpness();
     overlay.effects = graphics.effects();
     overlay.hud_bldg_frac  = battlefield ? (g_hud_bldg_ready ? 2.0f : (g_hud_bldg_pct >= 0 ? (float)g_hud_bldg_pct * 0.01f : -1.0f)) : -1.0f;
@@ -341,12 +453,12 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
     overlay.time_s         = (float)((double)armTicksToNs(t_now - g_host_init_tick) * 1e-9);
     const bool use_pack = battlefield && bits == 16 && graphics.current == graphics.presets[0] &&
                           overlay.map.valid(width,height) && overlay.map.scale() <= .5f;
-    if (battlefield) ra2switch::assets::enable(use_pack);
+    if (battlefield) enable_hd_pack(use_pack);
     if (use_pack)
         pixels = ra2switch::assets::compose(pixels, width, height, pitch, overlay.map);
     bool linear_flt = (graphics.current[0] != 0);
     uint64_t t_p0 = armGetSystemTick();
-    g_renderer.present(pixels, width, height, pitch, bits, cu, cv, cursor_overlay_visible() && !overlay.wheel.layer, linear_flt, &overlay);
+    g_renderer.present(pixels, width, height, pitch, bits, linear_flt, &overlay);
     uint64_t t_p1 = armGetSystemTick();
     double p_ms = (double)armTicksToNs(t_p1 - t_p0) * 1e-6;
     if (battlefield && g_logged_first_play && g_win_frames > 0) {
@@ -441,14 +553,13 @@ void pump_menu_frame()
         // Only the overlay moved. Reuse the GPU texture, without a CPU
         // framebuffer read, staging copy, or advancing the movie.
         last_submit_tick = armGetSystemTick();
-        menu_cursor_dirty = false;
         ra2switch::DekoRenderer::OverlayState overlay;
         overlay.menu = true;
         overlay.rcas_sharpness = graphics.sharpness();
         overlay.effects = graphics.effects();
-        g_renderer.present(nullptr, g_game_w, g_game_h, 0, 0,
-            g_cursor_x / g_game_w, g_cursor_y / g_game_h, cursor_overlay_visible(),
-            graphics.current[0] != 0, &overlay);
+        overlay_cursor(overlay);
+        menu_cursor_dirty = false;
+        g_renderer.present(nullptr, g_game_w, g_game_h, 0, 0, graphics.current[0] != 0, &overlay);
     }
 }
 
@@ -469,7 +580,7 @@ void host_present(const void *pixels, int width, int height, int pitch, int bits
 
 void host_set_relative_cursor(bool show)
 {
-    (void)show;
+    system_cursor = show;
 }
 
 bool host_open_audio(int rate, void (*mix)(short *out, int frames))
@@ -617,7 +728,7 @@ void ra2_enh_map_view(int, int, int, int, int x, int y, int w, int h)
 void ra2_enh_map_show(double x, double y, double w, double h)
 {
     map_view.crop(x, y, w, h);
-    ra2switch::assets::enable(graphics.current == graphics.presets[0] && map_view.scale() <= .5f);
+    enable_hd_pack(graphics.current == graphics.presets[0] && map_view.scale() <= .5f);
     if (battlefield_active())
         post_mouse_move(int(g_cursor_x), int(g_cursor_y));
 }
@@ -630,11 +741,17 @@ void ra2_enh_in_play(int on) {
         construction = {};
         notice = nullptr;
         g_hud_placing = g_hud_sel_count = 0;
+        trip = {};
+        type_pending = false;
         force_fire_target = placement_pressed = placement_cancel = false;
         selection_pending = false;
         after_selection = {};
         last_tab = 0;
         close_wheel();
+        close_radar(false);
+        press = {};
+        cursor_lock = {};
+        menu_touch = sidebar_radar_touch = false;
     }
     g_in_play = (on != 0);
     if (g_in_play && zoom_request.target && battlefield_active()) zoom_request.apply();

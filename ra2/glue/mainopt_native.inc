@@ -133,7 +133,8 @@ BOOL CALLBACK RB_Enhancements_Proc(HWND window, UINT message, WPARAM wparam, LPA
 // The page over the Options dialog, as the Options dialog's runner runs its own pages: the Options
 // column slides out (the original's in-place transition, the skirmish map dialog's Random Map button)
 // and is hidden, the page runs to Ok or Cancel, the Options dialog is shown again (its next paint
-// slides its column back in).
+// slides its column back in). In a mission the parent is the pause menu's Options page (3003) and the
+// page takes that kind, for the look of the in-mission pages.
 void RB_Run_Enhancements(HWND options)
 {
 	int result = -1;
@@ -146,7 +147,8 @@ void RB_Run_Enhancements(HWND options)
 	}
 	ra2port_native_page_rows(Enh_Count());
 	ra2port_native_page(1);
-	HWND dialog = OwnerDraw::Begin_Dialog(IDD_OPT_MAIN, (DLGPROC)RB_Enhancements_Proc);
+	HWND dialog = OwnerDraw::Begin_Dialog(GameActive ? IDD_OPT_CTRL_GAME_MP : IDD_OPT_MAIN,
+		(DLGPROC)RB_Enhancements_Proc);
 	ra2port_native_page(0);
 	if (!dialog) {
 		if (options) ShowWindow(options, SW_SHOW);
@@ -156,7 +158,7 @@ void RB_Run_Enhancements(HWND options)
 	OwnerDraw::Display_Dialog(dialog);
 	while (result < 0) {
 		if (OwnerDraw::Dialog_Message_Handler() == true) break;
-		Title_Screen_Restore();
+		if (!GameActive) Title_Screen_Restore();
 	}
 	OwnerDraw::End_Dialog(dialog);
 	if (options) {

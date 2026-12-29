@@ -234,6 +234,7 @@ Uint32 const kScriptedMapCheck = SDL_EVENT_USER + 0x5E;  // input script "mapche
 Uint32 const kScriptedDump = SDL_EVENT_USER + 0x5F;      // input script "dump" (lane C16)
 Uint32 const kScriptedWindow = SDL_EVENT_USER + 0x60;    // input script "window W H|minimize|restore|maximize" (lane P48)
 Uint32 const kScriptedExitGame = SDL_EVENT_USER + 0x61;  // input script "exitgame" (lane P106)
+Uint32 const kScriptedJump = SDL_EVENT_USER + 0x62;      // input script "jump DIRECTION" and "press"
 std::string window_dump_to;    // lane P21: the step server's screenshot file (ra2port_screenshot)
 bool window_dump_now = false;   // the next present writes RA2_NATIVE_WINDOW_DUMP's picture whatever its period
 void (*before_exit)() = nullptr;     // the app's settings (main.cpp)
@@ -2837,6 +2838,7 @@ bool open_audio(int rate, void (*mix)(short *out, int frames))
 struct Scripted { int frame; SDL_Event event; std::string spec; int ms = -1; int dialog = 0; };   // dialog < 0: "s<k>"
 extern "C" long long ra2port_dialog_shown_ms(int k);
 extern "C" long long ra2port_dialog_settled_ms(int k);
+extern "C" int ra2port_menu_jump(int direction, int repeat, int *x, int *y);   // port/src/user32.cpp
 extern "C" long long ra2port_now_ms(void);
 std::vector<Scripted> script;
 size_t script_next = 0;
@@ -3005,6 +3007,22 @@ void script_parse_line(char *line)
             if (script_ms >= 0) { s.ms = script_ms; s.frame = 0x7FFFFFFF; s.dialog = script_dialog; }
             s.event.type = kScriptedDump;
             script_out->push_back(s);
+            return;
+        }
+        if (action == "jump" || action == "press") {
+            // jump left|up|right|down [repeat]: the Switch's D-pad in a menu (ra2port_menu_jump), as held with
+            // repeat. press: its A button, a left click where the pointer is.
+            static const char *const ways[] = {"left", "up", "right", "down"};
+            int code = action == "press" ? 8 : -1;
+            for (int k = 0; k < 4 && tokens.size() >= 3; ++k) if (tokens[2] == ways[k]) code = k | (tokens.size() >= 4 ? 4 : 0);
+            for (int k = 0; k < (action == "press" ? 2 : 1) && code >= 0; ++k) {
+                Scripted s = {frame + k, {}, std::string()};
+                if (script_ms >= 0) { s.ms = script_ms + k * 60; s.frame = 0x7FFFFFFF; s.dialog = script_dialog; }
+                s.event.type = kScriptedJump;
+                s.event.user.code = code + k;
+                script_out->push_back(s);
+            }
+            if (code < 0) fprintf(stderr, "input-script: cannot read line %d %s\n", frame, action.c_str());
             return;
         }
         if (action == "exitgame") {
@@ -3272,6 +3290,31 @@ void play(Scripted &s, int number)
         if (e.type == kScriptedExitGame) {
             fprintf(stderr, "input-script: frame %d: exit game\n", number);
             ra2port::request_game_exit();
+            return;
+        }
+        if (e.type == kScriptedJump) {
+            int x = 0, y = 0;
+            Scripted m = {s.frame, {}, std::string()};
+            m.event.motion.which = script_mouse;
+            if (e.user.code < 8) {
+                x = (int)pointer_x;
+                y = (int)pointer_y;
+                int took = ra2port_menu_jump(e.user.code & 3, e.user.code >> 2, &x, &y);
+                fprintf(stderr, "input-script: jump %d from %d,%d to %d,%d%s\n", e.user.code, (int)pointer_x, (int)pointer_y, x, y,
+                        took ? "" : " (no controls)");
+                m.event.type = SDL_EVENT_MOUSE_MOTION;
+                m.event.motion.x = pointer_x = (float)x;
+                m.event.motion.y = pointer_y = (float)y;
+            } else {
+                m.event.type = e.user.code == 8 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+                m.event.button.which = script_mouse;
+                m.event.button.button = SDL_BUTTON_LEFT;
+                m.event.button.down = e.user.code == 8;
+                m.event.button.clicks = 1;
+                m.event.button.x = pointer_x;
+                m.event.button.y = pointer_y;
+            }
+            play(m, number);
             return;
         }
         if (e.type == kScriptedDump) {

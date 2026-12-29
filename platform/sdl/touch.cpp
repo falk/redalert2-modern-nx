@@ -24,6 +24,7 @@ constexpr uint64_t kTwoLiftMs = 1000;
 constexpr float kTwoSlop = 40.0f;
 constexpr float kDoubleTapRadius = 15.0f;
 constexpr float kSlop = 10.0f;           // movement (game pixels) that makes a touch a swipe or a drag
+float slop_scale = 1.0f;                 // set_slop_scale: the three distances above, times this
 constexpr float kWheelStep = 40.0f;      // finger movement per wheel notch over the sidebar
 // Edge scrolling is the mouse's: a touch never leaves the pointer within this many
 // pixels of the picture's edge, where the game would scroll the map on its own.
@@ -114,6 +115,11 @@ void flush_tap(Output const &out, uint64_t ms, const char *why)
     fprintf(stderr, "touch: tap (held %llu ms, click %llu ms after the lift: %s)\n",
             (unsigned long long)(up_ms - down_ms), (unsigned long long)(ms - up_ms), why);
     float x = x0, y = y0;
+    if (out.tap) {
+        state = State::idle;
+        out.tap(x, y);
+        return;
+    }
     if (out.snap && out.snap(&x, &y))   // just off a command-bar button: onto it (lane P108)
         fprintf(stderr, "touch: tap at %.0f,%.0f snapped to the command bar button at %.0f,%.0f\n", x0, y0, x, y);
     click(out, 0, x, y);
@@ -155,6 +161,20 @@ void set_screen(int width, int height, int sidebar)
 }
 
 bool active() { return fingers > 0; }
+bool busy() { return fingers > 0 || state == State::tap_wait; }
+void cancel(Output const &out)
+{
+    if (state == State::box) {
+        float px = last_x, py = last_y;
+        edge(px, py);
+        out.button(0, false, px, py);
+    }
+    state = State::idle;
+    fingers = 0;
+    second_down = ignored_valid = false;
+    team_click_ms = 0;
+}
+void set_slop_scale(float scale) { slop_scale = scale; }
 void set_pinch(bool on) { pinch_on = on; }
 void set_hold_ms(int ms)
 {
@@ -225,7 +245,7 @@ void finger_down(uint64_t id, float x, float y, uint64_t ms, Output const &out)
     if (state == State::tap_wait) {
         // A second finger soon after a one-finger tap: a two-finger tap whose first finger
         // lifted early, unless it lands where the first did (a double tap).
-        if (ms - up_ms < kTapWaitMs && ms - down_ms < kSecondMs && hypotf(x - x0, y - y0) > kDoubleTapRadius) {
+        if (ms - up_ms < kTapWaitMs && ms - down_ms < kSecondMs && hypotf(x - x0, y - y0) > kDoubleTapRadius * slop_scale) {
             start_two(id, x, y, ms);
             return;
         }
@@ -253,7 +273,7 @@ void finger_down(uint64_t id, float x, float y, uint64_t ms, Output const &out)
     // two-finger tap kept panning the map): the first finger moved past kSlop before the
     // second landed. Within kSecondMs and kTwoSlop it is a two-finger tap candidate after
     // all: the pan so far is undone.
-    if (state == State::pan && !second_down && ms - down_ms < kSecondMs && hypotf(last_x - x0, last_y - y0) <= kTwoSlop) {
+    if (state == State::pan && !second_down && ms - down_ms < kSecondMs && hypotf(last_x - x0, last_y - y0) <= kTwoSlop * slop_scale) {
         fprintf(stderr, "touch: second finger +%llu ms during a %.0f px pan: two-finger tap candidate (pan undone)\n",
                 (unsigned long long)(ms - down_ms), hypotf(last_x - x0, last_y - y0));
         float px = last_x, py = last_y;
@@ -296,7 +316,7 @@ void finger_move(uint64_t id, float x, float y, uint64_t ms, Output const &out)
     }
     if (state == State::two) {
         float d = id == first_id ? hypotf(x - x0, y - y0) : id == second_id ? hypotf(x - x2, y - y2) : 0;
-        if (d <= kTwoSlop) return;
+        if (d <= kTwoSlop * slop_scale) return;
         // Past the tap slop: no tap any more; the two fingers pan the map from where they
         // came down (Scout1281).
         moved_two = true;
@@ -328,7 +348,7 @@ void finger_move(uint64_t id, float x, float y, uint64_t ms, Output const &out)
     float dx = x - last_x, dy = y - last_y;
     switch (state) {
     case State::pending:
-        if (hypotf(x - x0, y - y0) <= kSlop) return;
+        if (hypotf(x - x0, y - y0) <= kSlop * slop_scale) return;
         state = over_sidebar(x0) ? State::wheel : State::pan;
         dx = x - x0;
         dy = y - y0;
@@ -357,7 +377,7 @@ void finger_move(uint64_t id, float x, float y, uint64_t ms, Output const &out)
         break;
     }
     case State::armed:
-        if (hypotf(x - x0, y - y0) <= kSlop) return;
+        if (hypotf(x - x0, y - y0) <= kSlop * slop_scale) return;
         if (hold_contradicted(ms, "move")) {
             // A swipe, as it would have been without the hold.
             state = over_sidebar(x0) ? State::wheel : State::pan;
@@ -440,9 +460,10 @@ void finger_up(uint64_t id, float x, float y, uint64_t ms, Output const &out)
                 up_ms = ms;
                 break;
             }
-            fprintf(stderr, "touch: hold released: right click (held %llu ms)\n", (unsigned long long)(ms - down_ms));
-            click(out, 1, x0, y0);   // held still and released on the map: right click
+            fprintf(stderr, "touch: hold released: %s (held %llu ms)\n", out.tap ? "nothing" : "right click",
+                    (unsigned long long)(ms - down_ms));
             state = State::idle;
+            if (!out.tap) click(out, 1, x0, y0);   // held still and released on the map: right click
         }
         break;
     case State::box:

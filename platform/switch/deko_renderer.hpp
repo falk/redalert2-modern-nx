@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include "production_wheel.hpp"
 #include "map_view.hpp"
+#include "native_cursor.hpp"
 
 namespace ra2switch {
 
@@ -23,7 +24,10 @@ public:
     struct OverlayState {
         bool menu = false;
         ProductionWheel wheel;
-        int target_x = -1, target_y = -1; // Assisted ZL target in screen pixels
+        RadarOverlay radar;
+        const NativeCursor *cursor = nullptr; // null hides it
+        float cursor_u = 0, cursor_v = 0;     // normalized [0,1] frame coordinates
+        float cursor_scale = 1.5f;            // screen pixels per texel at 720p, at any zoom
         MapView map;
         float rcas_sharpness = 0.0f; // > 0 enables RCAS
         int effects = 0;   // deband, glow, vibrance, sharp scaling, CRT strength
@@ -35,9 +39,7 @@ public:
 
     // Present an RA2 DirectDraw surface (16-bit RGB565 or 32-bit XRGB8888) to the Switch display.
     // A null pixel buffer reuses the last texture for cursor-only updates.
-    // cursor_u/v are normalized [0,1] game coordinates; show_cursor draws a crisp overlay reticle.
     void present(const void *pixels, int width, int height, int pitch, int bits,
-                 float cursor_u = -1.0f, float cursor_v = -1.0f, bool show_cursor = false,
                  bool linear_filter = false, const OverlayState *overlay = nullptr);
 
     double last_upload_ms() const { return last_upload_ms_; }

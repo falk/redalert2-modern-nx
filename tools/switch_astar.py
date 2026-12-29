@@ -87,7 +87,7 @@ def search_storage(source):
     wrap = source.index('if (UniqueID == 0) {', clear) + len('if (UniqueID == 0) {')
     if wrap > source.index('\n}', clear):
         raise ValueError('Unexpected A* stamp reset')
-    source = source[:wrap] + guard + '\t\tmemset(search_cells, 0, sizeof(SearchCell) * MapCellStride * MapCellStride);\n#endif' + source[wrap:]
+    source = source[:wrap] + guard + '\t\tif (search_cells) memset(search_cells, 0, sizeof(SearchCell) * MapCellStride * MapCellStride);\n#endif' + source[wrap:]
     resize = source.index('void AStarClass::Update_Map_Dimensions(')
     line = '\tRegularVisited = new int[count];'
     alloc = source.index(line, resize) + len(line)

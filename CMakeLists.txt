@@ -154,6 +154,7 @@ if(RA2_SWITCH)
   set(ra2_host_sources
     platform/switch/main_switch.cpp
     platform/switch/host_switch.cpp
+    platform/sdl/touch.cpp
     platform/switch/asset_pack.cpp
     platform/switch/workers.cpp
     platform/switch/deko_renderer.cpp

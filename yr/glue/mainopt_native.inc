@@ -157,7 +157,9 @@ BOOL CALLBACK Yr_Enhancements_Proc(HWND window, UINT message, WPARAM wparam, LPA
 // report 2026-11-19: YR's page appeared with the Options column still in place): the original's own
 // in-place transition, the Choose Map dialog's Create Random Map button (netshare_native.inc 0x583):
 // the slide out (0x00608070, the pinned tree's WS_Save_Dialog_Values; GUIMoveOutSound) and the
-// dialog hidden, then shown again, its next paint sliding its column in (RunOpenAnimationIfNeeded).
+// dialog hidden, then shown again, its next paint sliding its column in (RunOpenAnimationIfNeeded). In a mission the
+// parent is the pause menu's Options page (3003) and the page takes that kind, for the look of the
+// in-mission pages.
 void Yr_Run_Enhancements(HWND options)
 {
 	int result = -1;
@@ -171,7 +173,7 @@ void Yr_Run_Enhancements(HWND options)
 	}
 	ra2port_native_page_rows(enh_count);
 	ra2port_native_page(1);
-	HWND dialog = UI::BeginDialog(0xD5, (DLGPROC)Yr_Enhancements_Proc, 0);
+	HWND dialog = UI::BeginDialog(GameActive ? 3003 : 0xD5, (DLGPROC)Yr_Enhancements_Proc, 0);
 	ra2port_native_page(0);
 	if (!dialog) {
 		if (options) ShowWindow(options, SW_SHOW);
@@ -181,7 +183,7 @@ void Yr_Run_Enhancements(HWND options)
 	OwnerDraw::Display_Dialog(dialog);
 	while (result < 0) {
 		if (UI::Updated() == true) break;
-		Title_Screen_Restore();
+		if (!GameActive) Title_Screen_Restore();
 	}
 	UI::EndDialog(dialog);
 	if (options) {

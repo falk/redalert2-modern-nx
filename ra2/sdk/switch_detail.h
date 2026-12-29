@@ -26,8 +26,8 @@ public:
                       int x, int y, int flags)
         : target(surface), active(false)
     {
-        // Skip shadows, translucency and alpha-only writes.
-        if (flags & 0x814f) return;
+        // Skip shadows, translucency, alpha-only writes and narrow UI/sidebar surfaces.
+        if ((flags & 0x814f) || surface.Get_Width() <= 168) return;
         active = ra2_detail_begin(data, compressed ? 1 : 0, w, h, x, y,
                                   0, 0, surface.Get_Width(), surface.Get_Height());
         if (active && surface.Bytes_Per_Pixel() != 2) active = false;

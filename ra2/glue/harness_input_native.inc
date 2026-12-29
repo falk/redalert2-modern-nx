@@ -518,47 +518,5 @@ void RB_Harness_Input_Frame(int frame)
 }
 
 #ifdef __SWITCH__
-// ---------------------------------------------------------------------------------------------
-// Nintendo Switch handheld-first console-RTS native helpers (called from platform/switch/host_switch.cpp)
-// ---------------------------------------------------------------------------------------------
-extern "C" int ra2_switch_cycle_base(void)
-{
-	if (!PlayerPtr || !TacticalMap) return 0;
-	static int cycle_idx = 0;
-	TechnoClass * list[32];
-	int n = 0;
-	// Pass 0: Construction Yards & MCVs; Pass 1: War Factories / Barracks / Airfields / Shipyards
-	for (int pass = 0; pass < 2 && n < 32; ++pass) {
-		for (int k = 0; k < Technos.Count() && n < 32; ++k) {
-			TechnoClass * t = Technos[k];
-			if (!t || t->IsInLimbo || !t->IsActive || t->House != PlayerPtr) continue;
-			RTTIType rt = t->Fetch_RTTI();
-			if (pass == 0) {
-				if (rt == RTTI_BUILDING && ((BuildingClass *)t)->Class && ((BuildingClass *)t)->Class->IsConstructionYard) {
-					list[n++] = t;
-				} else if (rt == RTTI_UNIT && ((UnitClass *)t)->Class && ((UnitClass *)t)->Class->DeploysInto != NULL) {
-					list[n++] = t;
-				}
-			} else {
-				if (rt == RTTI_BUILDING && ((BuildingClass *)t)->Class &&
-				    !((BuildingClass *)t)->Class->IsConstructionYard &&
-				    ((BuildingClass *)t)->Class->ToBuild != RTTI_NONE) {
-					list[n++] = t;
-				}
-			}
-		}
-	}
-	if (n == 0) return 0;
-	TechnoClass * target = list[cycle_idx % n];
-	cycle_idx = (cycle_idx + 1) % n;
-	Point2D pixel;
-	TacticalMap->Coord_To_Pixel(target->Center_Coord(), pixel);
-	Point2D view = TacticalMap->Get_Tactical_Position();
-	view.X += pixel.X - TacticalRect.Width / 2;
-	view.Y += pixel.Y - TacticalRect.Height / 2;
-	TacticalMap->Set_Tactical_Position(view);
-	return 1;
-}
-
 #include "../../platform/switch/sidebar_native.inc"
 #endif

@@ -3,16 +3,19 @@
 
 layout(binding = 0) uniform sampler2D u_tex;
 layout(binding = 1) uniform sampler2D u_hud;
+layout(binding = 2) uniform sampler2D u_cursor; // premultiplied alpha
 
 layout(std140, binding = 0) uniform PresentUBO {
     vec4 uv_rect;
     vec4 ndc_rect;
-    vec4 cursor_info; // (cx, cy, rx, ry) in UV space; rx <= 0 hides overlay cursor
+    vec4 cursor_info; // (left, top, texel size) in frame pixels; size <= 0 hides it
     vec4 filter_info; // (rcas_sharpness, inv_tex_w, inv_tex_h, effect bits and CRT strength)
     vec4 hud_info;    // (bldg_frac [-1=idle, 0..1, 2=READY], unit_frac [-1=idle, 0..1, 2=READY], slowmo, time_s)
-    vec4 ui_info; // menu, wheel center or assisted target, radius or negative status height
+    vec4 ui_info; // menu, wheel center, radius or negative status height
     vec4 map_full;
     vec4 map_shown;
+    vec4 radar_src;
+    vec4 radar_dst;
 };
 
 layout(location = 0) in vec2 in_uv;
@@ -35,17 +38,46 @@ bool on_map(vec2 tc, vec2 size) {
     return all(greaterThanEqual(tc, area.xy)) && all(lessThan(tc, area.xy + area.zw));
 }
 
-bool hud_pixel(vec2 tc, out vec3 rgb) {
+// The wheel is drawn at this radius and shown larger.
+const float kWheelRadius = 246.0;
+
+bool hud_pixel(vec2 tc, vec2 footprint, out vec3 rgb) {
     if (ui_info.w > 0.0) {
-        vec2 delta = floor(tc) - ui_info.yz;
+        float scale = ui_info.w / kWheelRadius;
+        vec2 delta = (floor(tc) - ui_info.yz) / scale;
         vec2 d = abs(delta);
-        if (d.y > 0.866 * ui_info.w || d.x + 0.578 * d.y > ui_info.w) return false;
-        rgb = texelFetch(u_hud, ivec2(delta) + textureSize(u_hud, 0) / 2, 0).rgb;
+        if (d.y > 0.866 * kWheelRadius || d.x + 0.578 * d.y > kWheelRadius) return false;
+        vec2 size = vec2(textureSize(u_hud, 0));
+        rgb = textureLod(u_hud, sharp_uv(delta + floor(size / 2.0) + 0.5, footprint / scale, 1.0 / size), 0.0).rgb;
         return true;
     }
     if (tc.y < -ui_info.w && tc.x < float(textureSize(u_hud, 0).x)) {
         rgb = texelFetch(u_hud, ivec2(tc), 0).rgb;
         return any(greaterThan(rgb, vec3(0.0)));
+    }
+    return false;
+}
+
+bool radar_pixel(vec2 tc, out vec3 rgb) {
+    if (radar_src.z <= 0.0 || radar_dst.z <= 0.0) return false;
+    vec2 p = floor(tc);
+    vec2 lo = radar_dst.xy;
+    vec2 hi = lo + radar_dst.zw;
+    if (all(greaterThanEqual(p, lo)) && all(lessThan(p, hi))) {
+        vec2 uv = floor((p - lo) * radar_src.zw / radar_dst.zw);
+        ivec2 src_px = ivec2(radar_src.xy + clamp(uv, vec2(0.0), radar_src.zw - vec2(1.0)));
+        rgb = texelFetch(u_tex, src_px, 0).rgb;
+        return true;
+    }
+    vec2 b_lo = lo - vec2(6.0);
+    vec2 b_hi = hi + vec2(6.0);
+    if (all(greaterThanEqual(p, b_lo)) && all(lessThan(p, b_hi))) {
+        float d = min(min(p.x - b_lo.x, b_hi.x - 1.0 - p.x),
+                      min(p.y - b_lo.y, b_hi.y - 1.0 - p.y));
+        rgb = d < 1.5 ? vec3(0.02, 0.04, 0.08)
+            : d < 3.5 ? vec3(1.0, 0.76, 0.24)
+            : vec3(0.08, 0.14, 0.22);
+        return true;
     }
     return false;
 }
@@ -180,11 +212,13 @@ void main() {
     bool use_rcas = (filter_info.x > 0.001);
 
     vec2 tc = in_uv / inv_size;
-    vec2 footprint = clamp(fwidth(tc), vec2(0.0001), vec2(1.0));
+    vec2 screen_step = fwidth(tc);
+    vec2 footprint = clamp(screen_step, vec2(0.0001), vec2(1.0));
     vec3 rgb;
-    bool hud = hud_pixel(tc, rgb);
-    if (hud) {
-        // Screen-space labels are never sharpened or tinted.
+    bool hud = hud_pixel(tc, footprint, rgb);
+    bool radar_hit = !hud && radar_pixel(tc, rgb);
+    if (hud || radar_hit) {
+        // Screen-space labels and expanded radar are never sharpened or tinted.
     } else if (!on_map(tc, 1.0 / inv_size)) {
         vec2 ui_width = mix(footprint * 0.30, footprint, step(vec2(0.999), footprint));
         rgb = textureLod(u_tex, sharp_uv(tc, ui_width, inv_size), 0.0).rgb;
@@ -210,7 +244,7 @@ void main() {
         }
         if ((effects & 4) != 0) rgb = apply_vibrance_contrast(rgb);
         if (effects >= 16) rgb = desktop_crt(rgb, tc, footprint, inv_size, effects >> 4);
-
+        if (radar_src.z > 0.0 && radar_dst.z > 0.0) rgb *= 0.42;
     }
 
     vec4 c = vec4(rgb, 1.0);
@@ -256,25 +290,15 @@ void main() {
         }
     }
 
+    // The game's own cursor, over everything and at one size at any map zoom.
     if (cursor_info.z > 0.0) {
-        // Bracket the enemy ZL will attack, leaving the precise pointer in
-        // place. Use screen pixels even when the map itself is zoomed.
-        if (ui_info.w <= 0.0 && ui_info.y >= 0.0 && !hud && on_map(in_uv / inv_size, 1.0 / inv_size)) {
-            vec2 delta = abs(floor(in_uv / inv_size) - ui_info.yz);
-            float outer = max(delta.x, delta.y);
-            float inner = min(delta.x, delta.y);
-            if (outer >= 12.0 && outer <= 15.0 && inner >= 6.0)
-                c.rgb = outer >= 13.0 && outer <= 14.0 && inner >= 7.0
-                        ? vec3(1.0, 0.38, 0.22) : vec3(0.13, 0.04, 0.02);
-        }
-        vec2 d = (in_uv - cursor_info.xy) / cursor_info.zw;
-        float ax = abs(d.x);
-        float ay = abs(d.y);
-        float r = length(d);
-        bool cross = ((ax < 0.18 && ay < 1.0 && ay > 0.28) || (ay < 0.18 && ax < 1.0 && ax > 0.28));
-        bool ring  = (r > 0.82 && r < 1.0);
-        if (cross || ring) {
-            c.rgb = mix(c.rgb, vec3(1.0, 0.95, 0.25), 0.85);
+        vec2 frame = in_uv / inv_size;
+        vec2 p = (frame - cursor_info.xy) / cursor_info.z;
+        vec2 size = vec2(textureSize(u_cursor, 0));
+        if (all(greaterThanEqual(p, vec2(0.0))) && all(lessThan(p, size))) {
+            vec2 step_size = clamp(screen_step / cursor_info.z, vec2(0.0001), vec2(1.0));
+            vec4 ink = textureLod(u_cursor, sharp_uv(p, step_size, 1.0 / size), 0.0);
+            c.rgb = ink.rgb + c.rgb * (1.0 - ink.a);
         }
     }
 

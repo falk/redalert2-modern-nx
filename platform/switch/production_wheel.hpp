@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 
 namespace ra2switch
 {
@@ -18,16 +19,24 @@ struct ProductionWheel {
     const char *prompt = nullptr;
     const char *release_hint = nullptr;
     bool building = false, busy = false, ready = false, held = false, full = false, can_hold = false;
+    char name[24]{}; // the item in focus, in the characters the font has
+    int cost = 0;
     struct Icon {
         int x = 0, y = 0;
     } icons[8];
     static constexpr int radius = 246, orbit = 146, tile = 58;
+    float scale = 1; // on screen. The artwork is drawn once, at its own size.
     int size() const { return layer == Categories ? 4 : std::clamp(total - page * 8, 0, 8); }
     int selected() const { return layer == Categories ? tab : slot; }
     void anchor(int px, int py, int w, int h)
     {
-        x = std::clamp(px, radius, std::max(radius, w - 168 - radius));
-        y = std::clamp(py, 215, std::max(215, h - 32 - 215));
+        // As large as fits, up to a third over its own size.
+        w -= 168;
+        h -= 32;
+        scale = std::clamp(std::min(w / (2.f * radius), h / (2.f * 215)), 1.f, 4.f / 3);
+        const int rx = int(std::ceil(radius * scale)), ry = int(std::ceil(215 * scale));
+        x = std::clamp(px, rx, std::max(rx, w - rx));
+        y = std::clamp(py, ry, std::max(ry, h - ry));
     }
     Icon center(int index) const
     {
@@ -289,10 +298,10 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
             int length = 0;
             while (str[length])
                 ++length;
-            int size = 12 * length + 14;
+            int size = std::min(12 * length + 14, hud_width - 15);
             box(15, top, size, 22, dark);
             box(15, top, 3, 22, color);
-            text(16 + size / 2, top + 4, str, 14, color);
+            text(16 + size / 2, top + 4, str, 14, color, std::max(1, size - 14));
             top += 23;
         };
         if (w.prompt)
@@ -398,7 +407,27 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
             box(px, y - 61, 16, 4, pill);
         }
     }
-    text(x, y - 51, command ? "COMMANDS" : root ? "PRODUCTION" : names[w.tab], 14, colors.accent, 91);
+    if (w.layer == Wheel::Items && w.name[0]) {
+        // One line if it is short, else two, split at the space nearest the middle.
+        const int length = int(std::char_traits<char>::length(w.name));
+        int split = 0;
+        for (int i = 1; i < length; ++i)
+            if (w.name[i] == ' ' && std::abs(2 * i - length) < std::abs(2 * split - length))
+                split = i;
+        if (length <= 8) {
+            text(x, y - 51, w.name, 14, colors.accent, 91);
+        } else if (!split) {
+            text(x, y - 49, w.name, 10, colors.accent, 91);
+        } else {
+            char first[sizeof w.name];
+            std::copy_n(w.name, split, first);
+            first[split] = 0;
+            text(x, y - 55, first, 10, colors.accent, 91);
+            text(x, y - 43, w.name + split + 1, 10, colors.accent, 91);
+        }
+    } else {
+        text(x, y - 51, command ? "COMMANDS" : root ? "PRODUCTION" : names[w.tab], 14, colors.accent, 91);
+    }
     box(x - 53, y - 30, 107, 1, colors.divider);
     auto key = [&](int cy, const char *button, const char *label, uint16_t color) {
         int bw = button[1] ? 30 : 19;
@@ -421,6 +450,11 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
                              : w.held  ? "RESUME"
                              : w.busy  ? "QUEUE"
                                        : "BUILD";
+        char priced[24];
+        if (!command && !root && w.cost > 0 && !w.ready && !w.held) {
+            snprintf(priced, sizeof priced, "%s %d", action, w.cost);
+            action = priced;
+        }
         key(y - 19, "ZR", action, pale);
     }
     if (command || root) {

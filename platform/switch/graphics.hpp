@@ -24,9 +24,12 @@ struct Graphics {
         {"Vibrance", "Increase contrast and boost muted colors.", 2, {"Off", "On"}},
         {"Desktop CRT", "Tight beam focus and subtle scanlines at 2x and 3x. Map only.", 3, {"Off", "Light", "Medium"}},
         {"Map zoom", "Set the map size now and for new games. The interface stays at 1x.", 3, {"1x", "2x", "3x"}},
-        {"Zoom steps", "L3 + X/Y switches between 1x and 2x or zooms in smaller steps.", 2, {"Integer", "Fine"}},
+        {"Zoom steps", "The zoom buttons switch between 1x and 2x or go in smaller steps.", 2, {"Integer", "Fine"}},
         {"HD artwork", "Use Enhanced and 2x or 3x map zoom. OK loads the selected pack.", 3,
-         {"Waifu2x", "Yuri HD-2D", "Off"}}};
+         {"Waifu2x", "Yuri HD-2D", "Off"}},
+        {"Cursor stick", "The stick that moves the cursor. The other one moves the map.", 2, {"Left", "Right"}},
+        {"Cursor size", "Size of the game's cursor. It stays the same at any map zoom.", 3, {"1x", "1.5x", "2x"}},
+        {"Button help", "Show what the buttons do now at the top of the map.", 2, {"Off", "On"}}};
     using Settings = std::array<int, 6>;
     inline static constexpr Settings presets[] = {
         {2, 1, 1, 0, 1, 0}, {0, 0, 0, 0, 0, 0}};
@@ -43,8 +46,14 @@ struct Graphics {
             return in ? (current < 2.0 ? 2.0 : limit) : (current > 2.0 ? 2.0 : 1.0);
         }
     } zoom, pending_zoom;
-    static constexpr int zoom_row = 6, steps_row = 7, art_row = 8;
+    static constexpr int zoom_row = 6, steps_row = 7, art_row = 8, controls_row = 9;
     int artwork = 0, pending_artwork = 0;
+    // The controls are independent of the presets too.
+    using Controls = std::array<int, 3>;
+    Controls controls{0, 1, 1}, pending_controls = controls;
+    bool cursor_on_left() const { return controls[0] == 0; }
+    float cursor_scale() const { return 1.f + .5f * controls[1]; }
+    bool button_help() const { return controls[2] != 0; }
     static const char *art_path(int choice)
     {
         if (choice == 0) return "sdmc:/switch/redalert2_saves/enhanced.r2hd";
@@ -57,12 +66,14 @@ struct Graphics {
         pending = current;
         pending_zoom = zoom;
         pending_artwork = artwork;
+        pending_controls = controls;
         zoom_edited = false;
     }
     int value(int i) const
     {
         if (!valid(i, 0)) return 0;
         if (i == art_row) return pending_artwork;
+        if (i >= controls_row) return pending_controls[i - controls_row];
         return i == zoom_row ? pending_zoom.level : i == steps_row ? pending_zoom.fine : pending[i];
     }
     void set_value(int i, int v)
@@ -75,6 +86,8 @@ struct Graphics {
             pending_zoom.fine = v;
         else if (i == art_row)
             pending_artwork = v;
+        else if (i >= controls_row)
+            pending_controls[i - controls_row] = v;
         else
             pending[i] = v;
     }
@@ -88,13 +101,17 @@ struct Graphics {
             return;
         Settings s{};
         Zoom z;
+        Controls c{0, 1, 1};
         int version = 0, art = 0;
-        int n = fscanf(f, "v%2d %2d %2d %2d %2d %2d %2d %2d %2d %2d", &version, &s[0], &s[1], &s[2],
-                       &s[3], &s[4], &z.level, &z.fine, &s[5], &art);
+        int n = fscanf(f, "v%2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d %2d", &version, &s[0], &s[1], &s[2],
+                       &s[3], &s[4], &z.level, &z.fine, &s[5], &art, &c[0], &c[1], &c[2]);
         fclose(f);
         if (!((version == 1 && n == 6) || (version == 2 && n == 8) || (version == 3 && n == 9) ||
-              (version == 4 && n == 10 && valid(art_row, art))))
+              (version == 4 && n == 10) || (version == 5 && n == 13)) || !valid(art_row, art))
             return;
+        for (int i = 0; i < int(c.size()); ++i)
+            if (!valid(controls_row + i, c[i]))
+                return;
         for (int i = 0; i < int(s.size()); ++i)
             if (!valid(i, s[i]))
                 return;
@@ -102,6 +119,7 @@ struct Graphics {
         current = s;
         zoom = z;
         artwork = art;
+        controls = c;
         begin();
     }
     bool accept()
@@ -109,13 +127,14 @@ struct Graphics {
         current = pending;
         zoom = pending_zoom;
         artwork = pending_artwork;
+        controls = pending_controls;
         if (file.empty())
             return false;
         FILE *f = fopen(file.c_str(), "w");
         if (!f)
             return false;
-        int n = fprintf(f, "v4 %d %d %d %d %d %d %d %d %d\n", current[0], current[1], current[2], current[3], current[4],
-                        zoom.level, zoom.fine, current[5], artwork);
+        int n = fprintf(f, "v5 %d %d %d %d %d %d %d %d %d %d %d %d\n", current[0], current[1], current[2], current[3],
+                        current[4], zoom.level, zoom.fine, current[5], artwork, controls[0], controls[1], controls[2]);
         return fclose(f) == 0 && n > 0;
     }
     void cycle()
