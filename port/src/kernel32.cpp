@@ -941,6 +941,22 @@ std::vector<THREAD_PROC> &live_threads_() { static auto *v = new std::vector<THR
 #define live_lock live_lock_()
 #define live_cv live_cv_()
 #define live_threads live_threads_()
+
+#ifdef __SWITCH__
+// libnx has no pthread_detach (it returns ENOSYS). Only a join gives the memory of a thread's stack
+// back, and until then its pages stay locked, for the program that hbloader starts next too. So the
+// threads that have ended are listed here (under live_lock) and joined later.
+std::vector<pthread_t> &ended_threads() { static auto *v = new std::vector<pthread_t>; return *v; }
+void join_ended_threads()
+{
+    std::vector<pthread_t> ended;
+    {
+        std::lock_guard<std::mutex> g(live_lock);
+        ended.swap(ended_threads());
+    }
+    for (pthread_t t : ended) pthread_join(t, nullptr);
+}
+#endif
 }
 
 static void *thread_main(void *arg)
@@ -958,6 +974,9 @@ static void *thread_main(void *arg)
     std::lock_guard<std::mutex> g(live_lock);
     for (auto it = live_threads.begin(); it != live_threads.end(); ++it)
         if (*it == start.proc) { live_threads.erase(it); break; }
+#ifdef __SWITCH__
+    ended_threads().push_back(pthread_self());
+#endif
     live_cv.notify_all();
     return nullptr;
 }
@@ -968,6 +987,11 @@ int ra2port_wait_game_threads(unsigned ms, void **left, int max)
 {
     std::unique_lock<std::mutex> g(live_lock);
     live_cv.wait_for(g, std::chrono::milliseconds(ms), [] { return live_threads.empty(); });
+#ifdef __SWITCH__
+    g.unlock();
+    join_ended_threads();
+    g.lock();
+#endif
     for (int i = 0; i < max && i < (int)live_threads.size(); ++i) left[i] = (void *)live_threads[i];
     return (int)live_threads.size();
 }
@@ -975,6 +999,9 @@ int ra2port_wait_game_threads(unsigned ms, void **left, int max)
 HANDLE CreateThread(void *security, uintptr_t stack, THREAD_PROC proc, void *param, DWORD flags, DWORD *id)
 {
     (void)security; (void)flags;
+#ifdef __SWITCH__
+    join_ended_threads();
+#endif
     Thread *t = new Thread;
     t->kind = H_THREAD;
     HANDLE h = handle_new(t);
@@ -994,7 +1021,9 @@ HANDLE CreateThread(void *security, uintptr_t stack, THREAD_PROC proc, void *par
         return nullptr;
     }
     pthread_attr_destroy(&attr);
+#ifndef __SWITCH__
     pthread_detach(t->t);
+#endif
     if (id) {
         *id = (DWORD)ra2port::os::thread_id(t->t);
     }

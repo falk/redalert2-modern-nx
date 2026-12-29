@@ -1277,3 +1277,21 @@ extern "C" int ra2_switch_radar_jump(int screen_x, int screen_y)
     Map.Flag_To_Redraw();
     return 1;
 }
+
+#ifdef SWITCH_YR_SIDEBAR
+void FUN_007B86B0(void); // Kill_Mouse_Thread
+#else
+void Kill_Mouse_Thread(void);
+#endif
+
+// Ends the thread that moves the cursor. The game does it in Prog_End, which it registers with
+// atexit. newlib keeps 32 exit handlers here, the static constructors take them all, and
+// Prog_End never runs. The thread then crashes when hbloader unmaps the program.
+extern "C" void ra2_switch_stop_cursor_thread(void)
+{
+#ifdef SWITCH_YR_SIDEBAR
+    FUN_007B86B0();
+#else
+    Kill_Mouse_Thread();
+#endif
+}

@@ -38,6 +38,8 @@ extern "C" void ra2_switch_deselect_all(void);
 extern "C" int ra2_switch_select_army(int);
 extern "C" int ra2_switch_query_hud(int *, int *, int *, int *, int *, int *);
 extern "C" bool ra2_switch_draw_map(void);
+extern "C" void ra2_switch_stop_cursor_thread(void);
+extern "C" int ra2port_stop_threads(void); // port/src/run_progress.cpp
 
 extern "C" int ra2_switch_tab_count(int);
 extern "C" int ra2_switch_open_tab(int);
@@ -740,6 +742,9 @@ void install_switch_host()
 
 void shutdown_switch_host()
 {
+    // No thread may outlive the program: hbloader unmaps its code and gives its memory to the next one.
+    ra2_switch_stop_cursor_thread();
+    ra2port_stop_threads();
     audio_close();
     assets::close();
     ra2_workers_shutdown();
