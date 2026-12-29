@@ -14,7 +14,8 @@
 using namespace ra2switch;
 struct Surface {
     uint16_t data[6*4]{};
-    int Get_Width() { return 5; }
+    int width = 640;
+    int Get_Width() { return width; }
     int Get_Height() { return 4; }
     int Stride() { return 12; }
     int Bytes_Per_Pixel() { return 2; }
@@ -64,6 +65,13 @@ int main(int argc, char **argv)
         surface.data[0]=surface.data[1]=0x4208;
         surface.data[4]=123;
     }
+    {
+        // The sidebar is drawn to its own narrow surface and has no HD detail.
+        Surface sidebar;
+        sidebar.width=168;
+        SwitchShapeDetail<Surface> draw(sidebar,input,true,2,1,0,0,0);
+        sidebar.data[0]=sidebar.data[1]=0xffff;
+    }
     surface.data[1]=15;
     auto px=compose();
     assert(px!=surface.data && pitch==10 && view.shown.w==4);
@@ -101,8 +109,9 @@ int main(int argc, char **argv)
     }
     view.shown={0,0,2,2};
     pitch=12;
-    assets::enable(false);
+    assert(!assets::enable(false));
     assert(compose()==surface.data);
+    assert(assets::enable(true) && !assets::enable(true) && !assets::enable(false));
     assets::close();
     compressed[0]^=1;
     write();

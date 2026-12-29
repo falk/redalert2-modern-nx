@@ -1338,6 +1338,12 @@
    "why": "Lane P8 (the feature audit): RB_Mouse_Mutex: the unit's static MouseMutex for DSurface's primary-lock guard (lane C23)."
   },
   {
+   "file": "src/wwmouse.cpp",
+   "old": "void WWMouseClass::Raw_Draw_Mouse(Surface * surface, int xoffset, int yoffset)\n{\n",
+   "new": "void WWMouseClass::Raw_Draw_Mouse(Surface * surface, int xoffset, int yoffset)\n{\n#ifdef __SWITCH__\n\treturn;\n#endif\n",
+   "why": "Switch: the renderer draws the game's current cursor picture itself, larger and over the finished frame (platform/switch/native_cursor.inc). A copy baked into the frame as well would show two cursors."
+  },
+  {
    "file": "src/bitfont.cpp",
    "after_includes": "extern \"C\" void ra2port_font_surface(void const *font, void const *buffer, int pitch, int width, int height);   /* native: port/src/run_progress.cpp */\nextern \"C\" int ra2port_font_rows_ok(void const *font, void const *buffer, int x, int y, int rows, int left, int right, int clip_left, int clip_top, int clip_right, int clip_bottom);",
    "why": "Lane P8 (the feature audit): declares the port's text-draw guard (main's lane C17 rows)."
@@ -1677,7 +1683,7 @@
   {
    "file": "src/scroll.cpp",
    "old": "\t\t\tif (IsMouseDown) {\n\t\t\t\tMap.Mouse_Right_Release(point);\n\t\t\t\tBASECLASS::Abort_Drag_Select();",
-   "new": "\t\t\tif (IsMouseDown) {\n\t\t\t\tif (RB_Modern_Right_Order(IsDragOperation)) {   /* native (C16) */\n\t\t\t\t\tResolve_Point(pos, cell, coord, object, fog, shadow);\n\t\t\t\t\tActionType action = RB_Modern_Right_Action(What_Action(cell, object, false));\n\t\t\t\t\tif (action != ACTION_NONE) Map.Mouse_Left_Release(coord, cell, object, action);\n\t\t\t\t} else {\n\t\t\t\t\tMap.Mouse_Right_Release(point);\n\t\t\t\t}\n\t\t\t\tBASECLASS::Abort_Drag_Select();",
+   "new": "\t\t\tif (IsMouseDown) {\n\t\t\t\tif (RB_Modern_Right_Order(IsDragOperation)) {   /* native (C16) */\n\t\t\t\t\tResolve_Point(pos, cell, coord, object, fog, shadow);\n#ifdef __SWITCH__\n\t\t\t\t\tObjectClass *SW_Order_Object(Cell const & cell, ObjectClass * object);   /* native: platform/switch/sidebar_native.inc */\n\t\t\t\t\tobject = SW_Order_Object(cell, object);\n#endif\n\t\t\t\t\tActionType action = RB_Modern_Right_Action(What_Action(cell, object, false));\n\t\t\t\t\tif (action != ACTION_NONE) Map.Mouse_Left_Release(coord, cell, object, action);\n\t\t\t\t} else {\n\t\t\t\t\tMap.Mouse_Right_Release(point);\n\t\t\t\t}\n\t\t\t\tBASECLASS::Abort_Drag_Select();",
    "why": "Lane P8 (the feature audit): Controls: Modern (main's lane C16 rows, link/native_modern_controls.cpp; glue/controls_native.inc; Classic keeps the original's values, and the touch tap across player-controlled houses, lane C18): WM_RBUTTONUP: Modern takes a right click (no scroll ran, no mode on) as the order the original's left click would give there; Classic, a scroll or a mode: Mouse_Right_Release as before."
   },
   {
@@ -2496,6 +2502,41 @@
    "old": "inline void _voxel_draw_shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top) // RA2: samples the surface\n",
    "new": "// NATIVE: a pixel of a locked surface, where Lock(Point2D(x, y)) points (_voxel_draw_shadow).\nstatic inline int shadow_pixel(unsigned char const * base, int stride, int bpp, int x, int y)\n{\n\tunsigned char const * pointer = base + y * stride + x * bpp;\n\treturn(bpp == 2 ? *(unsigned short const *)pointer : *pointer);\n}\n\ninline void _voxel_draw_shadow(VoxelFuncArgumentStruct * state, Surface * surface, int left, int top) // RA2: samples the surface\n",
    "why": "Native change (performance; same pixels): _voxel_draw_shadow's read of the shadow surface locked once."
+  },
+  {
+   "file": "src/gamedlg.cpp",
+   "after_includes": "void RB_Run_Enhancements(HWND options);   /* native: glue/mainopt_native.inc */\nvoid RB_Enhancements_Button_Text(HWND options);",
+   "why": "Native addition (not original behaviour): the pause menu's Options page (3003) gets the ENHANCEMENTS button 0x7F80, appended to its template by port/src/native_dialogs.cpp on the Switch only, so the graphics settings can be changed during a mission. The declarations."
+  },
+  {
+   "file": "src/gamedlg.cpp",
+   "old": "\t\tcase OD_SUBCLASSED: // RA2: the controls are primed once OwnerDraw has taken them over, not on WM_INITDIALOG\n",
+   "new": "\t\tcase OD_SUBCLASSED: // RA2: the controls are primed once OwnerDraw has taken them over, not on WM_INITDIALOG\n\t\t\tRB_Enhancements_Button_Text(window);   /* native: nothing without the button */\n",
+   "why": "Native addition (not original behaviour): the pause menu's Options page (3003) gets the ENHANCEMENTS button 0x7F80, appended to its template by port/src/native_dialogs.cpp on the Switch only, so the graphics settings can be changed during a mission. Its label."
+  },
+  {
+   "file": "src/gamedlg.cpp",
+   "old": "\tswitch (message) {\n\t\tcase IDC_OPT_KEYBOARD_BTN:\n",
+   "new": "\tswitch (message) {\n\t\tcase 0x7F80:   /* native: ENHANCEMENTS */\n\t\t\tif (code == 0) RB_Run_Enhancements(window);\n\t\t\tbreak;\n\n\t\tcase IDC_OPT_KEYBOARD_BTN:\n",
+   "why": "Native addition (not original behaviour): the pause menu's Options page (3003) gets the ENHANCEMENTS button 0x7F80, appended to its template by port/src/native_dialogs.cpp on the Switch only, so the graphics settings can be changed during a mission. It opens the page over this one."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\tif (kind == 0xbbb) {\n\t\treturn id == 0x52c || id == 0x52d;\n",
+   "new": "\tif (kind == 0xbbb) {\n\t\treturn id == 0x52c || id == 0x52d || id == 0x7f80   /* native: the Enhancements button and the page's Ok, Original, Enhanced */\n\t\t\t|| id == 0x7f02 || id == 0x7f00 || id == 0x7f01;\n",
+   "why": "Native addition (not original behaviour): the pause menu's Options page (3003) gets the ENHANCEMENTS button 0x7F80, appended to its template by port/src/native_dialogs.cpp on the Switch only, so the graphics settings can be changed during a mission. 0x005E6860 lists the buttons of the right-hand column per dialog kind (as the 0xD5 row above); the page itself is created under 3003 in a mission."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\tcase 0x4ae:\n",
+   "new": "\t\tcase 0x7F90: { /* native: the D-pad's step */\n\t\t\tint steps = lparam ? range / step / 25 : 1;\n\t\t\tif (steps < 1) steps = 1;\n\t\t\tint target = value + ((int)wparam < 0 ? -steps : steps) * step;\n\t\t\tif (target < 0) target = 0;\n\t\t\tif (target > range) target = range;\n\t\t\tvalue = step * ((minimum + target) / step) - minimum;\n\t\t\tthumb_pos = value * slider_width / range;\n\t\t\tbreak;\n\t\t}\n\t\tcase 0x7F91: /* native: the grip's middle */\n\t\t\treturn (grip_left + grip_right) / 2;\n\n\t\tcase 0x4ae:\n",
+   "why": "Native addition (not original behaviour): the D-pad in menus (port/src/user32.cpp ra2port_menu_jump). On a slider Left and Right move the grip one step, with the click and the WM_HSCROLL a mouse press there gives, about 25 presses' worth from end to end while the button is held; the pointer follows the grip, so the procedure tells where its middle is."
+  },
+  {
+   "file": "src/scroll.cpp",
+   "old": "\t\t\tif (Resolve_Point(point, cell, coord, object, fog, shadow)) {\n\t\t\t\tMap.Mouse_Left_Up(cell, shadow, object, What_Action(cell, object, true));",
+   "new": "\t\t\tif (Resolve_Point(point, cell, coord, object, fog, shadow)) {\n#ifdef __SWITCH__\n\t\t\t\tObjectClass *SW_Order_Object(Cell const & cell, ObjectClass * object);   /* native: platform/switch/sidebar_native.inc */\n\t\t\t\tMap.Mouse_Left_Up(cell, shadow, object, What_Action(cell, SW_Order_Object(cell, object), true));\n#else\n\t\t\t\tMap.Mouse_Left_Up(cell, shadow, object, What_Action(cell, object, true));\n#endif",
+   "why": "Native addition, on the Switch only: with several units selected, an order aimed at one of them goes to the ground below it, and the cursor shows that order (platform/switch/sidebar_native.inc SW_Order_Object). A pad cannot aim between the units of a large group. ScrollClass::AI: the cursor's shape. The right-click row uses it for the order."
   }
  ]
 }

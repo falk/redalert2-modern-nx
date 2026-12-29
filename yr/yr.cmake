@@ -230,7 +230,7 @@ if(RA2_SWITCH)
     COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/yr/tools/defer_initializers.py"
             --inputs "${RA2_NATIVE_YR_GEN}/link_inputs.txt" --only /yr_units_objs.dir/
     VERBATIM)
-  ra2_switch_add_nro(yr-native "Yuri's Revenge" "redalert2-modern" "0.1.0")
+  ra2_switch_add_nro(yr-native "Yuri's Revenge" "redalert2-modern" "${PROJECT_VERSION}")
   # This check runs on the host. A failed Switch layout dump can still produce a linkable partial table.
   add_test(NAME yr-native-original-layouts COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/original_layouts.py"
            --game yr --build "${CMAKE_CURRENT_BINARY_DIR}" --out "${CMAKE_CURRENT_BINARY_DIR}/yr_original_layouts_check.cpp"
@@ -382,6 +382,16 @@ add_test(NAME yr-native-pause-screen COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE
          --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
          --work "${CMAKE_CURRENT_BINARY_DIR}/yr-pause-screen")
 set_tests_properties(yr-native-pause-screen PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400 RUN_SERIAL TRUE)
+# ctest yr-native-mission-options: as ra2-native-mission-options.
+add_test(NAME yr-native-mission-options COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/mission_options.py"
+         --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-mission-options")
+set_tests_properties(yr-native-mission-options PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE)
+# ctest yr-native-menu-dpad: as ra2-native-menu-dpad.
+add_test(NAME yr-native-menu-dpad COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/menu_dpad.py"
+         --game yr --binary $<TARGET_FILE:yr-native> --data-dir "${RA2_NATIVE_YR_DATA_DIR}"
+         --work "${CMAKE_CURRENT_BINARY_DIR}/yr-menu-dpad")
+set_tests_properties(yr-native-menu-dpad PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE)
 
 # ctest yr-native-skirmish-score (lane Y4): a lost skirmish (the MCV deployed, the construction yard
 # sold in a short game), the Skirmish Score screen, Continue and Back to the main menu

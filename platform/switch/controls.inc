@@ -5,6 +5,7 @@ constexpr uint32_t kWM_CLOSE = 0x0010;
 constexpr uint32_t kWM_ACTIVATEAPP = 0x001C;
 constexpr uint32_t kWM_KEYDOWN = 0x0100;
 constexpr uint32_t kWM_KEYUP = 0x0101;
+constexpr uint32_t kWM_CHAR = 0x0102;
 constexpr uint32_t kWM_MOUSEMOVE = 0x0200;
 constexpr uint32_t kWM_LBUTTONDOWN = 0x0201;
 constexpr uint32_t kWM_LBUTTONUP = 0x0202;
@@ -14,11 +15,14 @@ constexpr uint32_t kWM_RBUTTONUP = 0x0205;
 constexpr uint32_t kMK_LBUTTON = 0x0001;
 constexpr uint32_t kMK_RBUTTON = 0x0002;
 
+constexpr uint32_t kVK_BACK = 0x08;
 constexpr uint32_t kVK_RETURN = 0x0D;
 constexpr uint32_t kVK_SHIFT = 0x10;
 constexpr uint32_t kVK_CONTROL = 0x11;
+constexpr uint32_t kVK_MENU = 0x12;
 constexpr uint32_t kVK_ESCAPE = 0x1B;
 constexpr uint32_t kVK_SPACE = 0x20;
+constexpr uint32_t kVK_END = 0x23;
 constexpr uint32_t kVK_LEFT = 0x25;
 constexpr uint32_t kVK_UP = 0x26;
 constexpr uint32_t kVK_RIGHT = 0x27;
@@ -55,7 +59,6 @@ float g_cursor_x = 400.0f;
 float g_cursor_y = 300.0f;
 bool g_lbutton_down = false;
 bool g_rbutton_down = false;
-bool g_show_cursor_overlay = false;
 uint64_t g_last_pump_tick = 0;
 
 // Enhancements state (referenced by ra2/glue/zoom_native.inc & mainopt_native.inc)
@@ -70,15 +73,6 @@ bool battlefield_active()
     return g_in_play && !g_dialog_w && !g_dialog_screen && !ra2port_menu_shown() && !ra2port::movie_playing();
 }
 
-bool cursor_overlay_visible()
-{
-    return g_show_cursor_overlay && !ra2port::movie_playing();
-}
-
-bool g_center_reticle = true;
-float g_reticle_off_x = 0.0f;
-float g_reticle_off_y = 0.0f;
-
 using Wheel = ra2switch::ProductionWheel;
 Wheel wheel;
 int last_tab = 0;
@@ -92,23 +86,23 @@ struct PendingProduction {
 uint64_t pending_open_until = 0;
 constexpr u64 select_buttons = HidNpadButton_A | HidNpadButton_ZR;
 constexpr u64 order_buttons = HidNpadButton_X | HidNpadButton_ZL;
-constexpr u64 wheel_buttons = HidNpadButton_R | HidNpadButton_Minus;
+constexpr u64 radar_button = HidNpadButton_Minus;
 u64 wheel_button = 0;
 u64 select_button = 0;
 constexpr u64 dpad[] = {HidNpadButton_Up, HidNpadButton_Right, HidNpadButton_Down, HidNpadButton_Left};
 constexpr u64 group_buttons = dpad[0] | dpad[1] | dpad[2] | dpad[3];
-bool selecting = false;
+bool selecting = false;     // the left button is down: a box, or a sidebar click
+bool drag_from_map = false; // it is a box
 bool select_shift = false;
 bool l_modifier_held = false;
 bool precision_held = false;
 bool stop_held = false;
 uint64_t stop_start = 0;
 uint64_t last_army_tap_ns = 0;
-int group_held = -1;
-uint64_t group_start = 0;
-constexpr uint64_t group_save_ns = 350000000ULL;
+// "L3" and "R3" below are the clicks of the map stick and the cursor stick,
+// whichever side the player put them on.
 bool g_l3_used = false;
-uint64_t g_r3_press_ns = 0, g_last_r3_tap_ns = 0;
+uint64_t g_l3_press_ns = 0;
 bool suppress_pan = false, suppress_aim = false;
 ra2switch::Construction construction;
 using ra2switch::Phase;
@@ -120,36 +114,105 @@ void feedback(const char *message)
     notice_until = armTicksToNs(armGetSystemTick()) + 1250000000ULL;
 }
 
-// Tactical slow motion and production HUD
+// Tactical slow motion, radar overlay and production HUD
 bool g_slowmo = false;
 int g_hud_placing = 0;
 int g_hud_sel_count = 0;
+bool g_hud_mobile = false, g_hud_deploys = false, g_hud_rally = false; // what is selected
 // Unlike the native targeting modes, Force Fire belongs to the controller
 // until a shot is confirmed. No engine modifiers are held while aiming.
 bool force_fire_target = false;
+ra2switch::RadarOverlay radar;
+float radar_saved_x = 0.0f, radar_saved_y = 0.0f;
+// Kept across mode changes, so a held finger is never a new press in a dialog.
+bool touch_down_prev = false;
+bool menu_touch = false;
+bool sidebar_radar_touch = false;
+bool overlay_radar_touch = false;
+uint64_t radar_tap_ns = 0; // the last tap on the sidebar radar
+// A finger on the sidebar's buttons. They act when it lifts, if it stayed put.
+struct SidebarTouch {
+    bool down = false;
+    int x = 0, y = 0;
+} sidebar_touch;
+
+bool switch_text_input_active();
+bool switch_focus_at(int x, int y);
+void switch_open_keyboard();
+extern "C" int ra2port_menu_jump(int direction, int repeat, int *x, int *y);
+
+struct TouchPoint {
+    bool down = false;
+    int x = 0, y = 0;
+    uint32_t id = 0;
+};
 
 bool targeting()
 {
     return force_fire_target || g_hud_placing;
 }
 
+// Placing a building often interrupts a fight elsewhere. If none of the base is
+// in view, the camera goes home by itself, onto a free site. Cancelling brings
+// back the view and the units. After placing, Y does.
+struct HomeTrip {
+    bool placing = false;   // a building is in hand
+    bool away = false;      // the camera has left the view it returns to
+    bool cancelled = false; // the player put the building back
+    int aim_frames = 0;     // the cursor still has to go to the site
+    uint64_t until = 0;     // how long Y leads back
+} trip;
+constexpr uint64_t trip_ns = 20000000000ULL;
+uint64_t placed_ns = 0; // when and where the last building went down
+int placed_x = 0, placed_y = 0;
+
+bool way_back(uint64_t now)
+{
+    return trip.away && !trip.placing && !g_hud_sel_count && now < trip.until;
+}
+
 const char *battlefield_prompt(uint64_t now_ns, int ready_tab)
 {
+    if (radar.active())
+        return targeting() || !g_hud_mobile ? "RADAR  A GO THERE  B CLOSE" : "RADAR  A GO THERE  ZL MOVE  X ATTACK  B CLOSE";
     if (force_fire_target)
         return "A/ZR FORCE FIRE  B/ZL CANCEL";
     if (g_hud_placing == ra2switch::TargetSell)
-        return "A/ZR SELL  B/ZL CANCEL";
+        return "A/ZR SELL  Y BASE  B/ZL CANCEL";
     if (g_hud_placing == ra2switch::TargetRepair)
-        return "A/ZR REPAIR  B/ZL CANCEL";
+        return "A/ZR REPAIR  Y BASE  B/ZL CANCEL";
+    if (g_hud_placing == ra2switch::TargetSuperweapon)
+        return "A/ZR TARGET  MINUS RADAR  B/ZL CANCEL";
+    if (g_hud_placing == ra2switch::TargetPower)
+        return "A/ZR POWER  B/ZL CANCEL";
+    if (g_hud_placing == ra2switch::TargetWaypoint)
+        return "A/ZR WAYPOINT  B/ZL CANCEL";
     if (g_hud_placing)
-        return "A/ZR CONFIRM  B/ZL CANCEL";
+        return "A/ZR PLACE  Y BASE  DPAD MOVE  B CANCEL";
     if (notice && now_ns < notice_until)
         return notice;
-    if (l_modifier_held)
-        return "A SCREEN  ZR ADD  X/ZL ATK MOVE  Y BASE";
+    int vx, vy;
+    const bool help = graphics.button_help() && ra2_switch_view(&vx, &vy); // Not while a mission locks input
+    if (help && l_modifier_held)
+        return g_hud_sel_count ? "ZR ADD  X ATTACK  A SCREEN  Y BASE  R COMMANDS" : "A SCREEN  Y BASE  R COMMANDS";
     if (ready_tab >= 0)
         return ready_tab ? "Y PLACE DEFENSE" : "Y PLACE STRUCTURE";
-    return nullptr;
+    if (!help)
+        return nullptr;
+    static char line[64];
+    if (selecting && drag_from_map)
+        return "RELEASE TO SELECT";
+    if (way_back(now_ns))
+        snprintf(line, sizeof line, "Y GO BACK  A SELECT  R BUILD  L MORE");
+    else if (!g_hud_sel_count)
+        snprintf(line, sizeof line, "A SELECT  R BUILD%s  L MORE",
+                 ra2_switch_radar_rect(&vx, &vy, nullptr, nullptr) ? "  MINUS RADAR" : "");
+    else
+        snprintf(line, sizeof line, "%d SELECTED%s%s  B CLEAR", g_hud_sel_count,
+                 g_hud_mobile ? "  A ORDER" : g_hud_rally ? "  ZL RALLY POINT" : "", g_hud_deploys ? "  X DEPLOY" : "");
+    if (ra2_switch_alert())
+        strcat(line, graphics.cursor_on_left() ? "  R3 ALERT" : "  L3 ALERT");
+    return line;
 }
 
 constexpr uint64_t menu_frame_ns = 16666666;
@@ -239,6 +302,73 @@ void tap_key(uint32_t vk)
     post_key(vk, false);
 }
 
+void post_char(uint32_t ch)
+{
+    HWND w = ra2port::main_window();
+    if (!w)
+        return;
+    ra2port::post_message(w, kWM_CHAR, ch, 1);
+}
+
+void tap_backspace()
+{
+    post_key(kVK_BACK, true);
+    post_char(kVK_BACK);
+    post_key(kVK_BACK, false);
+}
+
+// The Switch keyboard uses UTF-8. The games' text fields take one byte per
+// character, and both kinds of field agree on ASCII and U+00A0 to U+00FF.
+// Returns 0 at the end of the text and -1 for a character they cannot hold.
+int next_text_char(const char *&p)
+{
+    const auto byte = [](char c) { return static_cast<unsigned char>(c); };
+    const unsigned c = byte(*p);
+    if (!c)
+        return 0;
+    ++p;
+    if (c < 0x80)
+        return c >= 0x20 && c != 0x7F ? int(c) : -1;
+    unsigned code = c;
+    int tail = 0;
+    for (; (byte(*p) & 0xC0) == 0x80; ++p, ++tail)
+        code = (c & 0x1F) << 6 | (byte(*p) & 0x3F);
+    return (c == 0xC2 || c == 0xC3) && tail == 1 && code >= 0xA0 ? int(code) : -1;
+}
+
+bool text_supported(const char *utf8)
+{
+    int c;
+    while ((c = next_text_char(utf8)) > 0) {}
+    return c == 0;
+}
+
+// out needs room for two bytes per character and the terminator.
+void text_to_utf8(const char *text, char *out)
+{
+    for (; *text; ++text) {
+        const auto c = static_cast<unsigned char>(*text);
+        if (c >= 0xA0) {
+            *out++ = char(0xC0 | c >> 6);
+            *out++ = char(0x80 | (c & 0x3F));
+        } else if (c >= 0x20 && c < 0x7F) {
+            *out++ = char(c);
+        }
+    }
+    *out = '\0';
+}
+
+// Backspace only deletes to the left, so move the caret to the end first.
+void replace_text(int old_length, const char *utf8)
+{
+    tap_key(kVK_END);
+    for (int i = 0; i < old_length; ++i)
+        tap_backspace();
+    while (int c = next_text_char(utf8))
+        if (c > 0)
+            post_char(uint32_t(c));
+}
+
 // Use the original screen rectangle even at fractional zoom. Before the
 // first map callback, reserve the standard sidebar and command bar.
 ra2switch::MapView::Rect tactical_rect()
@@ -246,6 +376,15 @@ ra2switch::MapView::Rect tactical_rect()
     if (map_view.full.w > 0 && map_view.full.h > 0)
         return map_view.full;
     return {0, 0, float(g_game_w - 168), float(g_game_h - 32)};
+}
+
+// Both engines keep scrolling while the pointer rests on the outermost pixel
+// of the screen, even after the stick is released or the finger lifts.
+ra2switch::MapView::Rect pointer_area(bool map_only)
+{
+    const auto r = map_only ? tactical_rect() : ra2switch::MapView::Rect{0, 0, float(g_game_w), float(g_game_h)};
+    const float left = std::max(r.x, 1.f), top = std::max(r.y, 1.f);
+    return {left, top, std::min(r.x + r.w, g_game_w - 1.f) - left, std::min(r.y + r.h, g_game_h - 1.f) - top};
 }
 
 float tactical_center_x()
@@ -261,24 +400,43 @@ float tactical_center_y()
 }
 
 bool menu_keys[256]{};
-enum class ControlMode { Menu, Pause, Map, Drag, Production, Placement, Commands };
+// The D-pad button held in a menu, which jumps from control to control.
+struct MenuPad {
+    u64 button = 0;
+    uint64_t since_ns = 0, next_ns = 0;
+} menu_pad;
+enum class ControlMode { Menu, Pause, Map, Drag, Production, Placement, Commands, Radar };
 ControlMode control_mode = ControlMode::Menu;
 u64 blocked_buttons = 0;
+bool touch_blocked = false;
+// The console can report no input for a moment after the Switch keyboard closes.
+constexpr uint64_t keyboard_quiet_ns = 150000000;
+uint64_t input_resume_ns = 0;
 bool sidebar_shift = false;
 bool sidebar_pressed = false;
 bool sidebar_cancel = false;
-bool attack_modifiers = false;
+bool attack_order = false; // an attack-move is on its way to the engine
 bool force_fire_ctrl = false;
-bool drag_from_map = false;
+bool force_move_alt = false;
 
 // Both engines read live modifiers during dispatch. Keep an additive
-// selection's Shift and an attack-move's Ctrl+Shift on separate frames.
+// selection's Shift and the order that follows it on separate frames.
 bool selection_pending = false;
+bool box_pending = false; // the selection is a new box
 struct MapOrder {
     int x = -1, y = -1;
     bool attack_move = false;
+    bool force_move = false;
     void post() const;
 } after_selection;
+// Clicks reach the game with the next frame, but a group is recalled at once.
+// Behind a click of the same frame it has to wait, or it would get the order.
+bool clicks_posted = false;
+int group_pending = -1;
+bool recall_group(int index);
+bool type_pending = false; // the third tap on a unit
+void select_type();
+void aim_at_site();
 
 void release_production()
 {
@@ -299,39 +457,110 @@ void update_construction()
         feedback("ORDER UNAVAILABLE");
 }
 
+// Holding L shows the games' attack-move cursor, since every order is one then.
+// The engine reads the mode when it handles the queued click, so L pressed or
+// let go in between must not change what was ordered.
+void update_attack_mode()
+{
+    const bool aiming = l_modifier_held && !clicks_posted && control_mode == ControlMode::Map && battlefield_active() &&
+                        tactical_rect().contains(int(g_cursor_x), int(g_cursor_y));
+    ra2_switch_attack_mode(attack_order || aiming);
+}
+
 // Both engines query live modifier state while handling the queued mouse-up.
 // Retain the modifier through dispatch, but never lend it to a new gesture.
 void release_map_modifiers()
 {
-    if (attack_modifiers || select_shift)
+    if (select_shift)
         post_key(kVK_SHIFT, false);
-    if (attack_modifiers || force_fire_ctrl)
+    if (force_fire_ctrl)
         post_key(kVK_CONTROL, false);
-    attack_modifiers = force_fire_ctrl = select_shift = false;
+    if (force_move_alt)
+        post_key(kVK_MENU, false);
+    attack_order = force_fire_ctrl = force_move_alt = select_shift = false;
+    update_attack_mode();
 }
 
+void follow_target();
+void track_box();
+void finish_scrolled_box();
+
+// Runs after the game has handled its messages and drawn the frame.
 void finish_control_frame()
 {
     release_production();
     if (!selecting) {
         release_map_modifiers();
-        selection_pending = false;
-        if (after_selection.x >= 0 && battlefield_active() && !targeting() && !wheel.layer)
+        finish_scrolled_box();
+        if (box_pending && battlefield_active())
+            ra2_switch_leave_workers();
+        selection_pending = clicks_posted = box_pending = false;
+        if (group_pending >= 0 && battlefield_active())
+            recall_group(group_pending);
+        group_pending = -1;
+        if (type_pending && battlefield_active())
+            select_type();
+        type_pending = false;
+        if (after_selection.x >= 0 && battlefield_active() && !targeting() && !wheel.layer && !radar.active())
             after_selection.post();
         after_selection = {};
     }
+    track_box();
+    follow_target();
+    aim_at_site();
+    update_attack_mode();
     wheel_refresh = false;
 }
 bool placement_pressed = false;
 bool placement_cancel = false;
 
+// The cursor is always drawn where it acts. Close to a unit it jumps onto it,
+// in plain sight, and takes the shape the game gives it there. It never acts
+// on something it isn't drawn on, and never slows the stick down.
+struct CursorLock {
+    const void *target = nullptr;        // the unit it sits on
+    const void *left = nullptr;          // just steered off this one, so don't jump back
+    float left_x = 0, left_y = 0;
+    float free_x = 0, free_y = 0;        // where the stick has taken it
+    bool moving = false;
+    uint64_t moved_ns = 0, query_ns = 0; // last motion and last search
+} cursor_lock;
+constexpr uint64_t settle_ns = 120000000ULL;
+
+void set_cursor(float x, float y)
+{
+    const int old_x = int(g_cursor_x), old_y = int(g_cursor_y);
+    g_cursor_x = x;
+    g_cursor_y = y;
+    if (old_x != int(x) || old_y != int(y))
+        post_mouse_move(int(x), int(y));
+}
+
 void move_pointer(int x, int y)
 {
+    cursor_lock = {};
     g_cursor_x = std::clamp(x, 0, g_game_w - 1);
     g_cursor_y = std::clamp(y, 0, g_game_h - 1);
-    g_show_cursor_overlay = true;
     post_mouse_move((int)g_cursor_x, (int)g_cursor_y);
 }
+
+// A press on the map acts on release, at the point or unit it started on. Held
+// and moved, it becomes a selection box from that point.
+struct WorldPoint {
+    float x = 0, y = 0;
+};
+struct MapPress {
+    u64 button = 0;
+    bool add = false;             // keep the current selection
+    uint64_t start = 0;
+    WorldPoint at;                // stays on the ground if the map scrolls
+    const void *target = nullptr; // the unit the cursor sat on
+} press;
+struct SelectionBox {
+    WorldPoint from, to;
+    int view_x = 0, view_y = 0;
+    bool add = false, scrolled = false;
+} selection_box;
 
 int compute_radial_slice(float rx, float ry, int slices, int previous = -1)
 {
@@ -391,6 +620,41 @@ struct WheelAim {
     void carry() { left.carried = right.carried = true; }
 } wheel_aim;
 
+void close_radar(bool suppress_sticks = true)
+{
+    if (!radar.open)
+        return;
+    radar = {};
+    overlay_radar_touch = false;
+    if (suppress_sticks)
+        suppress_pan = suppress_aim = true;
+    if (radar_saved_x >= 0.0f && radar_saved_y >= 0.0f) {
+        move_pointer(int(radar_saved_x), int(radar_saved_y));
+    }
+}
+
+bool open_radar()
+{
+    int rx = 0, ry = 0, rw = 0, rh = 0;
+    if (!ra2_switch_radar_rect(&rx, &ry, &rw, &rh)) {
+        feedback("RADAR OFFLINE");
+        return false;
+    }
+    radar_saved_x = g_cursor_x;
+    radar_saved_y = g_cursor_y;
+    radar.open = true;
+    radar.fit(rx, ry, rw, rh, tactical_rect());
+    if (!radar.active()) {
+        radar = {};
+        feedback("RADAR OFFLINE");
+        return false;
+    }
+    overlay_radar_touch = false;
+    g_cursor_x = float(radar.dx + radar.dw / 2);
+    g_cursor_y = float(radar.dy + radar.dh / 2);
+    return true;
+}
+
 void close_wheel()
 {
     // Do not release a just-posted sidebar click until game dispatch.
@@ -431,8 +695,11 @@ void refresh_wheel()
     }
     wheel.building = wheel.can_hold = false;
     wheel.busy = wheel.held = wheel.ready = wheel.full = false;
+    wheel.name[0] = 0;
+    wheel.cost = 0;
     if (wheel.layer != Wheel::Items)
         return;
+    ra2_switch_item(wheel.tab, wheel.page * 8 + wheel.slot, wheel.name, sizeof wheel.name, &wheel.cost);
     if (wheel.tab < 2)
         construction.observe(wheel.tab);
     for (int i = 0; i < wheel.size(); ++i) {
@@ -486,17 +753,39 @@ int find_available_tab(int start, int step)
     return -1;
 }
 
+// Before anything that can start a placement, which clears the selection.
+void keep_selection()
+{
+    if (targeting())
+        return;
+    if (g_hud_sel_count)
+        trip = {}; // The player has moved on
+    if (!trip.away)
+        ra2_switch_keep_selection();
+}
+
 void choose_icon(int x, int y, bool shift, bool cancel)
 {
     if (x <= 0 || y <= 0 || x >= g_game_w || y >= g_game_h)
         return;
-    release_production();
+    keep_selection();
+    release_map_modifiers();
+    const bool keep_shift = shift && sidebar_shift;
+    if (sidebar_pressed)
+        post_lbutton(false, wheel_press_x, wheel_press_y);
+    if (sidebar_cancel)
+        post_rbutton(false, wheel_press_x, wheel_press_y);
+    if (sidebar_shift && !keep_shift)
+        post_key(kVK_SHIFT, false);
+    sidebar_pressed = sidebar_cancel = false;
+    sidebar_shift = keep_shift;
     wheel_press_x = x;
     wheel_press_y = y;
     post_mouse_move(x, y);
-    sidebar_shift = shift;
-    if (shift)
+    if (shift && !keep_shift) {
         post_key(kVK_SHIFT, true);
+        sidebar_shift = true;
+    }
     if (cancel) {
         post_rbutton(true, x, y);
         sidebar_cancel = true;
@@ -515,6 +804,7 @@ void place_ready_building()
         feedback("NO BUILDING READY");
         return;
     }
+    keep_selection();
     if (!ra2_switch_place_ready(tab)) {
         feedback("CANNOT PLACE NOW");
         return;
@@ -525,6 +815,71 @@ void place_ready_building()
         move_pointer((int)tactical_center_x(), (int)tactical_center_y());
     else
         post_mouse_move((int)g_cursor_x, (int)g_cursor_y);
+}
+
+// Y while placing, L + Y at any time. A building in hand comes along, onto a
+// free site if there is one.
+void go_to_base()
+{
+    const bool placing = g_hud_placing == ra2switch::TargetPlacement;
+    if (placing && !trip.away)
+        ra2_switch_keep_view();
+    const int found = ra2_switch_cycle_base();
+    if (!found)
+        feedback("NO BASE");
+    if (!found || !placing)
+        return;
+    trip.away = true;
+    trip.aim_frames = found == 2 ? 2 : 0;
+    move_pointer(int(tactical_center_x()), int(tactical_center_y()));
+}
+
+// The view stops at the edge of the map, so the site can be off its middle.
+// That shows once the game has drawn it.
+void aim_at_site()
+{
+    if (!trip.aim_frames)
+        return;
+    --trip.aim_frames;
+    int x, y;
+    if (!trip.placing || !battlefield_active() || radar.active() || !ra2_switch_site(&x, &y))
+        return;
+    map_view.to_screen(x, y);
+    if (pointer_area(true).contains(x, y))
+        move_pointer(x, y);
+}
+
+void go_back()
+{
+    ra2_switch_return_view();
+    ra2_switch_return_selection();
+    trip = {};
+}
+
+void update_trip(uint64_t now)
+{
+    const bool placing = g_hud_placing == ra2switch::TargetPlacement;
+    if (placing == trip.placing)
+        return;
+    if (placing) {
+        if (now >= trip.until)
+            trip = {}; // Else this is the next of several buildings
+        trip.placing = true;
+        if (!ra2_switch_base_shown())
+            go_to_base();
+        return;
+    }
+    placed_ns = now;
+    trip.placing = false;
+    trip.aim_frames = 0;
+    if (trip.away && trip.cancelled) {
+        go_back();
+    } else if (trip.away) {
+        trip.until = now + trip_ns;
+    } else {
+        ra2_switch_return_selection();
+        trip = {};
+    }
 }
 
 void issue_command(int slot)
@@ -554,15 +909,23 @@ void issue_command(int slot)
             move_pointer(int(tactical_center_x()), int(tactical_center_y()));
         break;
     case ra2switch::Repair:
+        release_map_modifiers();
+        if (!tactical_rect().contains(int(g_cursor_x), int(g_cursor_y)))
+            move_pointer(int(tactical_center_x()), int(tactical_center_y()));
         tap_key('K');
         break;
     case ra2switch::Sell:
+        release_map_modifiers();
+        if (!tactical_rect().contains(int(g_cursor_x), int(g_cursor_y)))
+            move_pointer(int(tactical_center_x()), int(tactical_center_y()));
         tap_key('L');
         break;
     case ra2switch::Guard:
+        release_map_modifiers();
         tap_key('G');
         break;
     case ra2switch::Scatter:
+        release_map_modifiers();
         tap_key('X');
         break;
     case ra2switch::Slow:
@@ -608,25 +971,28 @@ void confirm_item(u64 action, int index, Wheel::Icon icon)
     int id = ra2_switch_build_id(wheel.tab, index);
     bool cancel = action & HidNpadButton_ZL;
     bool placing_ready = !cancel && wheel.ready;
+    bool targeting_super = !cancel && wheel.tab == 1 && id < 0;
     auto result = edit_queue(wheel.tab, id, cancel);
-    if (result == QueueAction::Native)
+    if (result == QueueAction::Native) {
+        if ((placing_ready || targeting_super) && !tactical_rect().contains(int(g_cursor_x), int(g_cursor_y))) {
+            g_cursor_x = tactical_center_x();
+            g_cursor_y = tactical_center_y();
+        }
         choose_icon(icon.x, icon.y, (action & HidNpadButton_X) && wheel.tab >= 2 && !cancel, cancel);
+    }
     if (placing_ready)
         close_wheel();
     else
         refresh_wheel();
 }
 
-// Both wheels are hold-to-open: hold R for the 4-tab production wheel,
-// hold Minus for the command wheel. Releasing the opener closes the wheel.
+// Both wheels are hold-to-open: hold R for the 4-tab production wheel, or L and
+// then R for the command wheel. Releasing R closes either.
 void update_wheel_button(u64 down, u64 held)
 {
     if (wheel_button && !(held & wheel_button))
         close_wheel();
-    if (down & HidNpadButton_Minus) {
-        wheel_button = HidNpadButton_Minus;
-        wheel.release_hint = "RELEASE MINUS";
-    } else if ((down & HidNpadButton_R) && wheel_button != HidNpadButton_R) {
+    if ((down & HidNpadButton_R) && wheel_button != HidNpadButton_R) {
         wheel_button = HidNpadButton_R;
         wheel.release_hint = "RELEASE R";
     }
@@ -635,14 +1001,11 @@ void update_wheel_button(u64 down, u64 held)
 // Hold R opens directly into the last active production tab across all 4 columns
 // (Base, Defense, Infantry, Vehicles). While holding R, tap L to cycle forward
 // through available tabs, Y to cycle backward, or B to open the 4-tab overview.
-void wheel_input(u64 down, HidAnalogStickState lstick, HidAnalogStickState rstick, uint64_t now_ns)
+void wheel_input(u64 down, HidAnalogStickState lstick, HidAnalogStickState rstick, uint64_t now_ns,
+                 bool open_commands)
 {
     refresh_wheel();
-    if (down & HidNpadButton_Minus) {
-        if (wheel.layer == Wheel::Commands) {
-            close_wheel();
-            return;
-        }
+    if (open_commands) {
         show_categories(0);
         wheel.layer = Wheel::Commands;
         wheel.total = ra2switch::CommandCount;
@@ -751,14 +1114,64 @@ void wheel_input(u64 down, HidAnalogStickState lstick, HidAnalogStickState rstic
     confirm_item(action, index, icon);
 }
 
+// Positions on the map that stay put while the camera moves, in game pixels.
+WorldPoint to_world(float x, float y)
+{
+    int vx = 0, vy = 0;
+    ra2_switch_view(&vx, &vy);
+    const auto &full = map_view.full, &shown = map_view.shown;
+    if (shown.w > 0 && shown.h > 0) {
+        x = shown.x + (x - full.x) * shown.w / full.w;
+        y = shown.y + (y - full.y) * shown.h / full.h;
+    }
+    return {x + vx, y + vy};
+}
+
+WorldPoint world_to_game(WorldPoint at)
+{
+    int vx = 0, vy = 0;
+    ra2_switch_view(&vx, &vy);
+    return {at.x - vx, at.y - vy};
+}
+
+WorldPoint world_to_screen(WorldPoint at)
+{
+    at = world_to_game(at);
+    const auto &full = map_view.full, &shown = map_view.shown;
+    if (shown.w > 0 && shown.h > 0) {
+        at.x = full.x + (at.x - shown.x) * full.w / shown.w;
+        at.y = full.y + (at.y - shown.y) * full.h / shown.h;
+    }
+    return at;
+}
+
+WorldPoint cursor_on_map() { return to_world(int(g_cursor_x) + .5f, int(g_cursor_y) + .5f); }
+
 void release_selection(int cx, int cy)
 {
-    if (selecting) {
-        post_lbutton(false, cx, cy);
-        selection_pending = drag_from_map;
-        selecting = false;
-        select_button = 0;
+    if (!selecting)
+        return;
+    post_lbutton(false, cx, cy);
+    selection_pending = drag_from_map;
+    box_pending = drag_from_map && !selection_box.add;
+    selecting = false;
+    select_button = 0;
+    int vx = 0, vy = 0;
+    auto &box = selection_box;
+    if (drag_from_map && ra2_switch_view(&vx, &vy) && (vx != box.view_x || vy != box.view_y)) {
+        box.to = cursor_on_map();
+        box.scrolled = true;
     }
+}
+
+void release_menu_keys()
+{
+    menu_pad = {};
+    for (uint32_t key : {kVK_LEFT, kVK_RIGHT, kVK_UP, kVK_DOWN, kVK_RETURN})
+        if (menu_keys[key]) {
+            post_key(key, false);
+            menu_keys[key] = false;
+        }
 }
 
 // A mode change owns releases from the previous mode. A held button
@@ -771,33 +1184,34 @@ void transition_to(ControlMode next, u64 held)
     const bool menu = next == ControlMode::Menu || next == ControlMode::Pause;
     if (menu || was_menu) {
         force_fire_target = false;
+        press = {};
         finish_menu_click();
         release_selection((int)g_cursor_x, (int)g_cursor_y);
         finish_control_frame();
         post_lbutton(false, (int)g_cursor_x, (int)g_cursor_y);
         post_rbutton(false, (int)g_cursor_x, (int)g_cursor_y);
-        if (was_menu) {
-            for (uint32_t key : {kVK_LEFT, kVK_RIGHT, kVK_UP, kVK_DOWN, kVK_RETURN})
-                if (menu_keys[key]) {
-                    post_key(key, false);
-                    menu_keys[key] = false;
-                }
-        }
+        if (was_menu)
+            release_menu_keys();
         close_wheel();
-        g_r3_press_ns = g_last_r3_tap_ns = 0;
+        close_radar(false);
+        menu_touch = sidebar_radar_touch = false;
+        sidebar_touch = {};
+        selection_box = {};
         if (next == ControlMode::Map && control_mode == ControlMode::Menu)
             move_pointer((int)tactical_center_x(), (int)tactical_center_y());
         blocked_buttons |= held & ~u64(HidNpadButton_Plus);
     }
-    if (next == ControlMode::Placement) {
+    if (next == ControlMode::Placement || next == ControlMode::Radar) {
         release_selection((int)g_cursor_x, (int)g_cursor_y);
+        press = {};
     }
+    if (next != ControlMode::Map)
+        cursor_lock = {};
     if (control_mode == ControlMode::Placement)
         placement_pressed = placement_cancel = false;
     if (next != ControlMode::Map && next != ControlMode::Drag) {
         stop_held = false;
         l_modifier_held = false;
-        group_held = -1;
         last_army_tap_ns = 0;
     }
     control_mode = next;
@@ -807,20 +1221,9 @@ struct StickMotion {
     float x, y;
 };
 
-// A held micro-aim is a position, not a request to start moving at
-// 650 px/s. Start the box on a fresh tilt or a deliberate turn (>20°).
-StickMotion aim_on_press{};
-bool carrying_aim(float x, float y)
-{
-    const auto [ax, ay] = aim_on_press;
-    float dot = ax * x + ay * y;
-    if (dot > 0 && fabsf(ax * y - ay * x) < .364f * dot)
-        return true;
-    aim_on_press = {};
-    return false;
-}
-
-StickMotion stick_motion(HidAnalogStickState stick)
+// `aim`: more speed in the middle of the throw, for the cursor. The map keeps
+// a softer start.
+StickMotion stick_motion(HidAnalogStickState stick, bool aim)
 {
     // Joy-Con sticks have short physical throw, slight center drift, and often
     // saturate around 92% on diagonals. Use a 20% radial deadzone, 92% outer
@@ -834,32 +1237,77 @@ StickMotion stick_motion(HidAnalogStickState stick)
     // Curve speed once, preserving the angle even at very small tilts.
     const float radius = sqrtf(radius2);
     const float t = std::min((radius - deadzone) / (outer - deadzone), 1.f);
-    const float scale = (0.20f * t + 0.80f * t * t * t) / radius;
+    const float scale = (aim ? 0.30f * t + 0.70f * t * t : 0.20f * t + 0.80f * t * t * t) / radius;
     return {x * scale, y * scale};
 }
 
-// At zoom the engine's view includes a margin of partially visible cells.
-// Never turn a target in that margin into a click on the HUD.
-bool snap_target(int cx, int cy, int radius, bool enemies_only, int &sx, int &sy)
+// Where the unit is in the frame on screen. False once it is gone, hidden or
+// outside the map view. At zoom the engine also draws a margin beyond that.
+bool target_on_screen(const void *target, int &x, int &y)
 {
-    const auto rect = tactical_rect();
-    if (!rect.contains(cx, cy))
+    if (!target || !ra2_switch_follow(target, &x, &y))
         return false;
-    map_view.to_game(cx, cy);
-    int r = std::max(1, int(radius * map_view.scale()));
-    auto nearest = enemies_only ? ra2_switch_nearest_enemy : ra2_switch_nearest_object;
-    if (!nearest(cx, cy, r, &sx, &sy) || !map_view.shows_game_pixel(sx, sy))
-        return false;
-    map_view.to_screen(sx, sy);
-    return rect.contains(sx, sy);
+    map_view.to_screen(x, y);
+    return pointer_area(true).contains(x, y);
 }
 
-// Use the same search for the HUD preview and the actual ZL order.
-bool assisted_target(int &sx, int &sy)
+enum class Seek { Any, Orders };
+void seek_target(uint64_t now, Seek kind = Seek::Any)
 {
-    return g_hud_sel_count > 0 && !precision_held && !l_modifier_held && !selecting &&
-           !targeting() && !wheel.layer &&
-           snap_target(int(g_cursor_x), int(g_cursor_y), 32, true, sx, sy);
+    auto &lock = cursor_lock;
+    lock.query_ns = now;
+    // With units selected, leave room to send them close to each other. With
+    // none, empty ground has no use and the jump can reach far.
+    const bool selection = g_hud_sel_count > 0;
+    const int own = kind == Seek::Orders ? 0 : selection ? 20 : 48;
+    const int enemy = selection && !l_modifier_held ? 36 : 0;
+    int x = int(lock.free_x), y = int(lock.free_y), tx = 0, ty = 0;
+    const void *target = nullptr;
+    if (tactical_rect().contains(x, y)) {
+        map_view.to_game(x, y);
+        auto reach = [](int r) { return r ? std::max(1, int(r * map_view.scale())) : 0; };
+        target = ra2_switch_snap(x, y, reach(own), reach(enemy), l_modifier_held, lock.target, lock.left, &tx, &ty);
+        if (target) {
+            map_view.to_screen(tx, ty);
+            if (!pointer_area(true).contains(tx, ty))
+                target = nullptr;
+        }
+    }
+    lock.target = target;
+    if (target)
+        set_cursor(float(tx), float(ty));
+    else
+        set_cursor(lock.free_x, lock.free_y);
+}
+
+bool settling(uint64_t now)
+{
+    return cursor_lock.moved_ns && now - cursor_lock.moved_ns < settle_ns;
+}
+
+// A press while the cursor is still moving means the unit it is passing.
+void settle_now(uint64_t now, Seek kind = Seek::Any)
+{
+    if (settling(now) && !cursor_lock.target && !precision_held)
+        seek_target(now, kind);
+}
+
+// Keep the cursor on its unit as either of them, or the map, moves.
+void follow_target()
+{
+    auto &lock = cursor_lock;
+    if (!lock.target || control_mode != ControlMode::Map || !battlefield_active())
+        return;
+    int x, y;
+    if (!target_on_screen(lock.target, x, y)) {
+        lock.target = nullptr;
+        return;
+    }
+    set_cursor(float(x), float(y));
+    if (!lock.moving) {
+        lock.free_x = float(x);
+        lock.free_y = float(y);
+    }
 }
 
 void right_click_at(int x, int y)
@@ -875,16 +1323,93 @@ void right_click_at(int x, int y)
 
 void MapOrder::post() const
 {
-    if (attack_move) {
-        post_key(kVK_CONTROL, true);
-        post_key(kVK_SHIFT, true);
-        attack_modifiers = true;
+    if (force_move) {
+        post_key(kVK_MENU, true);
+        force_move_alt = true;
     }
+    attack_order = attack_move;
     right_click_at(x, y);
+    clicks_posted = true;
+    update_attack_mode();
 }
 
-void placement_buttons(u64 down, u64 held, int cx, int cy)
+bool recall_group(int index)
 {
+    if (ra2_switch_group(index + 1, false))
+        return true;
+    feedback("GROUP EMPTY  L+DPAD SAVES");
+    after_selection = {}; // Not for the units still selected
+    return false;
+}
+
+void confirm_target(int x, int y)
+{
+    if (!tactical_rect().contains(x, y))
+        return;
+    release_map_modifiers();
+    if (force_fire_target) {
+        force_fire_target = false;
+        ra2switch::Commands live;
+        ra2_switch_commands(&live);
+        if (!live.enabled[ra2switch::ForceFire]) {
+            feedback("FORCE FIRE UNAVAILABLE");
+            return;
+        }
+        post_key(kVK_CONTROL, true);
+        force_fire_ctrl = true;
+    }
+    post_lbutton(true, x, y);
+    post_lbutton(false, x, y);
+}
+
+void pan_map(float dx, float dy, float distance);
+// The D-pad moves a building or target by one square.
+struct TargetPad {
+    u64 button = 0;
+    uint64_t next_ns = 0;
+} target_pad;
+
+void step_target(u64 down, u64 held, uint64_t now)
+{
+    static constexpr u64 pad[] = {HidNpadButton_Left, HidNpadButton_Up, HidNpadButton_Right, HidNpadButton_Down};
+    if (!(held & target_pad.button))
+        target_pad = {};
+    int direction = -1;
+    for (int i = 0; i < 4; ++i) {
+        if (down & pad[i]) {
+            target_pad = {pad[i], now + 350000000ULL};
+            direction = i;
+        } else if (target_pad.button == pad[i] && now >= target_pad.next_ns) {
+            target_pad.next_ns = now + 90000000ULL;
+            direction = i;
+        }
+    }
+    int x = int(g_cursor_x), y = int(g_cursor_y);
+    if (direction < 0 || !tactical_rect().contains(x, y))
+        return;
+    trip.aim_frames = 0;
+    map_view.to_game(x, y);
+    if (!ra2_switch_next_cell(direction, &x, &y))
+        return;
+    map_view.to_screen(x, y);
+    if (pointer_area(true).contains(x, y))
+        move_pointer(x, y);
+    else
+        pan_map(x - g_cursor_x, y - g_cursor_y, 1.f);
+}
+
+void placement_buttons(u64 down, u64 held, int cx, int cy, uint64_t now)
+{
+    if (down & HidNpadButton_Y) {
+        placement_pressed = false;
+        go_to_base();
+        return;
+    }
+    if ((down | held) & group_buttons) {
+        step_target(down, held, now);
+        cx = int(g_cursor_x);
+        cy = int(g_cursor_y);
+    }
     // Both engines commit on left release, even for sales and superweapons.
     // Arm the click locally so a cancel or pause can still discard it.
     constexpr u64 cancel_buttons = HidNpadButton_B | HidNpadButton_ZL;
@@ -895,7 +1420,8 @@ void placement_buttons(u64 down, u64 held, int cx, int cy)
             return;
         }
         if (!placement_cancel && (down & cancel_buttons)) {
-            placement_cancel = true;
+            placement_cancel = trip.cancelled = true;
+            release_map_modifiers();
             right_click_at(int(tactical_center_x()), int(tactical_center_y()));
         }
     }
@@ -904,103 +1430,251 @@ void placement_buttons(u64 down, u64 held, int cx, int cy)
     if (!placement_cancel && (down & select_buttons))
         placement_pressed = tactical_rect().contains(cx, cy);
     if (placement_pressed && !(held & select_buttons)) {
-        placement_pressed = false;
-        if (tactical_rect().contains(cx, cy)) {
-            if (force_fire_target) {
-                force_fire_target = false;
-                ra2switch::Commands live;
-                ra2_switch_commands(&live);
-                if (!live.enabled[ra2switch::ForceFire]) {
-                    feedback("FORCE FIRE UNAVAILABLE");
-                    return;
-                }
-                post_key(kVK_CONTROL, true);
-                force_fire_ctrl = true;
-            }
-            post_lbutton(true, cx, cy);
-            post_lbutton(false, cx, cy);
-        }
+        placement_pressed = trip.cancelled = false;
+        placed_x = cx;
+        placed_y = cy;
+        confirm_target(cx, cy);
     }
 }
 
-void map_buttons(u64 down, u64 held, int cx, int cy, uint64_t now, StickMotion aim)
+void issue_order(const MapOrder &order)
+{
+    if (group_pending >= 0 || (selection_pending && (select_shift || order.attack_move || order.force_move))) {
+        after_selection = order;
+        return;
+    }
+    release_map_modifiers();
+    order.post();
+}
+
+void hold_shift_to_add()
+{
+    release_map_modifiers();
+    post_key(kVK_SHIFT, true);
+    select_shift = true;
+}
+
+void select_at(int x, int y, bool add)
+{
+    release_map_modifiers();
+    if (add)
+        hold_shift_to_add();
+    const int cx = int(g_cursor_x), cy = int(g_cursor_y);
+    if (x != cx || y != cy)
+        post_mouse_move(x, y);
+    post_lbutton(true, x, y);
+    post_lbutton(false, x, y);
+    if (x != cx || y != cy)
+        post_mouse_move(cx, cy);
+    selection_pending = clicks_posted = true;
+}
+
+// A selects or orders, whichever the game's cursor offers. ZR only selects.
+void finish_press()
+{
+    if (!press.button)
+        return;
+    const MapPress tap = press;
+    press = {};
+    int x, y;
+    if (!target_on_screen(tap.target, x, y)) {
+        const WorldPoint at = world_to_screen(tap.at);
+        x = int(floorf(at.x));
+        y = int(floorf(at.y));
+        if (!tactical_rect().contains(x, y))
+            return;
+    }
+    int gx = x, gy = y;
+    map_view.to_game(gx, gy);
+    ra2switch::TapAction action;
+    if (!ra2_switch_tap_action(gx, gy, &action))
+        return;
+    // The game selects a unit's type in view on the second tap. A third one
+    // takes that type from the whole map.
+    static MapPress last;
+    static int taps = 0, last_x = 0, last_y = 0;
+    const bool same = tap.start - last.start < 500000000ULL &&
+                      (tap.target ? tap.target == last.target
+                                  : std::hypot(float(x - last_x), float(y - last_y)) < 8.f);
+    // Within a selected group A orders to the ground. ZR picks out a unit, and
+    // so does A while it is still counting taps on that unit.
+    const bool order = tap.button == HidNpadButton_A && action.order && !(same && taps && action.member);
+    taps = order || tap.add || !action.object ? 0 : same ? taps + 1 : 1;
+    last = tap;
+    last_x = x;
+    last_y = y;
+    if (order) {
+        // A second tap on the site of a new building must not send the units there.
+        if (tap.start - placed_ns >= 400000000ULL || std::hypot(float(x - placed_x), float(y - placed_y)) >= 16.f)
+            issue_order({x, y});
+    } else if (taps > 2) {
+        type_pending = true;
+    } else {
+        select_at(x, y, tap.add);
+    }
+}
+
+void select_type()
+{
+    if (const int count = ra2_switch_select_type()) {
+        static char selected[32];
+        snprintf(selected, sizeof selected, "ALL OF THIS TYPE  %d", count);
+        feedback(selected);
+    }
+}
+
+void begin_box()
+{
+    const auto area = pointer_area(true);
+    const WorldPoint at = world_to_screen(press.at);
+    const int x = int(std::clamp(at.x, area.x, area.x + area.w - 1));
+    const int y = int(std::clamp(at.y, area.y, area.y + area.h - 1));
+    selection_box = {press.at, {}, 0, 0, press.add};
+    ra2_switch_view(&selection_box.view_x, &selection_box.view_y);
+    if (press.add)
+        hold_shift_to_add();
+    else
+        release_map_modifiers();
+    selecting = drag_from_map = true;
+    select_button = press.button;
+    l_modifier_held = false;
+    press = {};
+    cursor_lock = {};
+    post_mouse_move(x, y);
+    post_lbutton(true, x, y);
+    post_mouse_move(int(g_cursor_x), int(g_cursor_y));
+}
+
+// The engine keeps the box's first corner in screen space. Pin it to the map.
+void track_box()
+{
+    if (!selecting || !drag_from_map)
+        return;
+    const WorldPoint from = world_to_game(selection_box.from);
+    ra2_switch_box_corner(int(floorf(from.x)), int(floorf(from.y)));
+}
+
+// After a box that scrolled the map, add the units no longer drawn.
+void finish_scrolled_box()
+{
+    if (!selection_box.scrolled)
+        return;
+    const WorldPoint a = world_to_game(selection_box.from), b = world_to_game(selection_box.to);
+    if (battlefield_active())
+        ra2_switch_select_box(int(floorf(a.x)), int(floorf(a.y)), int(floorf(b.x)), int(floorf(b.y)),
+                              selection_box.add);
+    selection_box = {};
+}
+
+// Quick presses stay taps however fast the cursor is moving.
+bool press_became_box(uint64_t now)
+{
+    if (now - press.start < 140000000ULL)
+        return false;
+    const WorldPoint at = world_to_screen(press.at);
+    // The engine starts its box after more than 4 of its own pixels.
+    const float travel = std::max(12.f, 6.f / map_view.scale());
+    return std::hypot(g_cursor_x + .5f - at.x, g_cursor_y + .5f - at.y) >= travel;
+}
+
+void map_buttons(u64 down, u64 held, uint64_t now, bool panning)
 {
     const bool l_mod = (held & HidNpadButton_L) != 0;
     l_modifier_held = l_mod && !selecting;
-    if (selecting && !(held & select_button)) {
+    int cx = int(g_cursor_x), cy = int(g_cursor_y);
+    if (selecting && !(held & select_button))
         release_selection(cx, cy);
-        down &= ~select_buttons;
-    }
-    const u64 select_down = (down & HidNpadButton_ZR) ? u64(HidNpadButton_ZR)
-                            : (!l_mod && (down & HidNpadButton_A)) ? u64(HidNpadButton_A)
-                                                                   : u64(0);
-    if (select_down && !selecting) {
-        stop_held = false;
-        group_held = -1;
-        release_production();
-        if (sidebar_queue_action(cx, cy, false))
-            return;
-        drag_from_map = tactical_rect().contains(cx, cy);
-        aim_on_press = g_center_reticle ? aim : StickMotion{};
-        selecting = true;
-        select_button = select_down;
-        l_modifier_held = false;
-        if (l_mod && drag_from_map) {
-            post_key(kVK_SHIFT, true);
-            select_shift = true;
-        }
-        post_lbutton(true, cx, cy);
-    }
     if (selecting)
         return;
-    // A quick group tap can end in the same sample as the next order.
-    // Recall before posting the click, preserving the hold-to-save threshold.
-    if (group_held >= 0 && !(held & dpad[group_held]) && now - group_start < group_save_ns) {
-        const int group = group_held + 1;
-        group_held = -1;
-        if (!ra2_switch_group(group, false)) {
-            feedback("GROUP EMPTY");
-            down &= ~order_buttons;
-        }
-    }
-    if (down & (HidNpadButton_A | HidNpadButton_B | HidNpadButton_ZL | HidNpadButton_X | HidNpadButton_Y))
-        group_held = -1;
-    if (down & HidNpadButton_B) {
-        if (l_mod) {
-            tap_key('S');
-            feedback("STOP");
+    constexpr u64 all = select_buttons | order_buttons | HidNpadButton_B | HidNpadButton_Y | group_buttons;
+    if (press.button) {
+        if (!(held & press.button) || (down & all & ~press.button)) {
+            finish_press();
+        } else {
+            if (press_became_box(now))
+                begin_box();
             return;
         }
-        stop_held = true;
-        stop_start = now;
+    }
+
+    // B clears the selection when it is let go, or as soon as another button
+    // follows. Held, it stops the units instead.
+    if (down & HidNpadButton_B) {
+        if (l_mod) {
+            release_map_modifiers();
+            tap_key('S');
+            feedback("STOP");
+        } else {
+            stop_held = true;
+            stop_start = now;
+        }
+        down &= ~u64(HidNpadButton_B);
     }
     if (stop_held) {
-        if (now - stop_start >= 250000000ULL) {
+        if (!(held & HidNpadButton_B) || (down & all)) {
+            ra2_switch_deselect_all();
+            g_hud_sel_count = 0;
+            stop_held = false;
+        } else if (now - stop_start >= 250000000ULL) {
+            release_map_modifiers();
             tap_key('S');
             feedback("STOP");
             stop_held = false;
-        } else if (!(held & HidNpadButton_B)) {
-            ra2_switch_deselect_all();
-            stop_held = false;
         }
-        return;
     }
-    if ((down & HidNpadButton_ZL) || (l_mod && (down & HidNpadButton_X))) {
-        if (!tactical_rect().contains(cx, cy)) {
-            if ((down & HidNpadButton_ZL) && !sidebar_queue_action(cx, cy, true))
-                right_click_at(cx, cy);
-        } else {
-            int sx, sy;
-            bool snap = !l_mod && assisted_target(sx, sy);
-            MapOrder order{snap ? sx : cx, snap ? sy : cy, l_mod};
-            if (selection_pending && (select_shift || order.attack_move))
-                after_selection = order;
-            else
-                order.post();
+
+    // Groups come first, so a group and an order pressed together work.
+    static const char *saved[] = {"GROUP 1 SAVED", "GROUP 2 SAVED", "GROUP 3 SAVED", "GROUP 4 SAVED"};
+    for (int i = 0; i < 4; ++i) {
+        if (!(down & dpad[i]))
+            continue;
+        if (l_mod) {
+            const bool done = g_hud_sel_count > 0 && ra2_switch_group(i + 1, true);
+            feedback(done ? saved[i] : "SELECT UNITS FIRST");
+        } else if (clicks_posted || selection_pending) {
+            group_pending = i;
+        } else if (!recall_group(i)) {
+            down &= ~order_buttons;
         }
+        break;
+    }
+
+    // The sidebar and command bar take plain clicks, with or without L.
+    if (!tactical_rect().contains(cx, cy)) {
+        const u64 select_down = down & HidNpadButton_ZR ? u64(HidNpadButton_ZR) : down & HidNpadButton_A;
+        if (select_down) {
+            release_production();
+            release_map_modifiers();
+            if (sidebar_queue_action(cx, cy, false))
+                return;
+            keep_selection();
+            selecting = true;
+            drag_from_map = false;
+            select_button = select_down;
+            l_modifier_held = false;
+            post_lbutton(true, cx, cy);
+            return;
+        }
+        if (down & HidNpadButton_ZL) {
+            release_map_modifiers();
+            if (!sidebar_queue_action(cx, cy, true))
+                right_click_at(cx, cy);
+            return;
+        }
+        if (l_mod)
+            down &= ~u64(HidNpadButton_X); // No attack-move onto a button
+    }
+
+    if ((down & HidNpadButton_ZL) || (l_mod && (down & HidNpadButton_X))) {
+        // The same click makes the map scroll faster, so not while it does.
+        const bool force_move = !l_mod && !panning && (held & HidNpadButton_StickL);
+        if (!l_mod && !force_move)
+            settle_now(now, Seek::Orders);
+        issue_order({int(g_cursor_x), int(g_cursor_y), l_mod, force_move});
         return;
     }
     if (down & HidNpadButton_X) {
+        release_map_modifiers();
         tap_key('D');
         return;
     }
@@ -1014,30 +1688,26 @@ void map_buttons(u64 down, u64 held, int cx, int cy, uint64_t now, StickMotion a
         }
         return;
     }
-    if (down & HidNpadButton_Y) {
-        if (l_mod) {
-            if (!ra2_switch_cycle_base())
-                tap_key('H');
-        } else {
-            place_ready_building();
-        }
+    if (down & select_buttons) {
+        settle_now(now);
+        press.button = down & HidNpadButton_ZR ? u64(HidNpadButton_ZR) : u64(HidNpadButton_A);
+        press.add = l_mod;
+        press.start = now;
+        press.at = cursor_on_map();
+        press.target = cursor_lock.target;
         return;
     }
-    if (group_held < 0) {
-        for (int i = 0; i < 4; i++)
-            if (down & dpad[i]) {
-                group_held = i;
-                group_start = now;
-                break;
-            }
-    }
-    if (group_held >= 0 && now - group_start >= group_save_ns) {
-        static const char *saved[] = {"GROUP 1 SAVED", "GROUP 2 SAVED", "GROUP 3 SAVED", "GROUP 4 SAVED"};
-        if (g_hud_sel_count > 0 && ra2_switch_group(group_held + 1, true))
-            feedback(saved[group_held]);
-        else
-            feedback("SELECT UNITS FIRST");
-        group_held = -1;
+    if (down & HidNpadButton_Y) {
+        construction.observe(0);
+        construction.observe(1);
+        if (l_mod)
+            go_to_base();
+        else if (construction.ready() >= 0)
+            place_ready_building();
+        else if (way_back(now))
+            go_back();
+        else if (!ra2_switch_center_selection())
+            go_to_base();
     }
 }
 
@@ -1045,66 +1715,275 @@ void pan_map(float dx, float dy, float distance)
 {
     // Preserve fractional travel across fast polls and zoom levels.
     static float pan_x = 0, pan_y = 0;
-    pan_x += dx * distance * map_view.scale();
-    pan_y += dy * distance * map_view.scale();
-    int px = int(pan_x), py = int(pan_y);
+    const float scale = map_view.scale();
+    pan_x += dx * distance * scale;
+    pan_y += dy * distance * scale;
+    const int px = int(pan_x), py = int(pan_y);
     pan_x -= px;
     pan_y -= py;
     if (px || py)
         ra2_native_scroll_map(int(g_cursor_x), int(g_cursor_y), px, py);
 }
 
-void aim_pointer(StickMotion aim, float dt, bool precision, bool panning)
+// `cross`: may leave the map view for the sidebar and the command bar.
+void aim_pointer(StickMotion aim, float dt, uint64_t now, bool precision, bool panning, bool cross)
 {
-    const auto rect = tactical_rect();
-    const int old_x = int(g_cursor_x), old_y = int(g_cursor_y);
-    auto [rx, ry] = aim;
-    if (g_center_reticle && !selecting) {
-        constexpr float reach = 130.f;
-        float blend = std::min(1.f, dt * 16.f);
-        g_reticle_off_x += (rx * reach - g_reticle_off_x) * blend;
-        g_reticle_off_y += (ry * reach - g_reticle_off_y) * blend;
-        float x = tactical_center_x() + g_reticle_off_x;
-        float y = tactical_center_y() + g_reticle_off_y;
-        if (!precision && !targeting()) {
-            int sx, sy;
-            if ((g_hud_sel_count && snap_target(int(x), int(y), 36, true, sx, sy)) ||
-                snap_target(int(x), int(y), 36, false, sx, sy)) {
-                float pull = std::hypot(sx - x, sy - y) <= 24.f ? 1.f : .65f;
-                x += (sx - x) * pull;
-                y += (sy - y) * pull;
+    auto &lock = cursor_lock;
+    static float full_tilt = 0, edge_time = 0; // seconds
+    const bool drag = selecting && drag_from_map;
+    const bool busy = press.button || selecting || targeting() || precision;
+    const float tilt = std::hypot(aim.x, aim.y);
+    if (panning) { // The map slides away under the cursor
+        lock = {};
+        lock.moved_ns = now;
+    }
+    if (tilt == 0) {
+        full_tilt = edge_time = 0;
+        if (lock.moving || panning) {
+            lock.moving = false;
+            if (!lock.target) {
+                lock.free_x = g_cursor_x;
+                lock.free_y = g_cursor_y;
             }
         }
-        g_cursor_x = std::clamp(x, rect.x, rect.x + rect.w - 1);
-        g_cursor_y = std::clamp(y, rect.y, rect.y + rect.h - 1);
-    } else {
-        if (selecting && carrying_aim(rx, ry))
-            return;
-        if (!rx && !ry)
-            return;
-        const bool drag = selecting && drag_from_map;
-        const auto bounds = drag ? rect : ra2switch::MapView::Rect{0, 0, float(g_game_w), float(g_game_h)};
-        float right = bounds.x + bounds.w - 1, bottom = bounds.y + bounds.h - 1;
-        float distance = (precision ? 290.f : 650.f) * dt;
-        g_cursor_x = std::clamp(g_cursor_x + rx * distance, bounds.x, right);
-        g_cursor_y = std::clamp(g_cursor_y + ry * distance, bounds.y, bottom);
-        // Keep both ends of a box on the map, including at the command bar.
-        if (drag && !panning) {
-            auto edge = [](float pos, float low, float high, float tilt) {
-                return (pos <= low + 1 && tilt < 0) || (pos >= high - 1 && tilt > 0) ? tilt : 0.f;
-            };
-            float ex = edge(g_cursor_x, bounds.x, right, rx);
-            float ey = edge(g_cursor_y, bounds.y, bottom, ry);
-            if (ex || ey)
-                pan_map(ex, ey, 700.f * dt);
-        }
+        if (!panning && !busy && !lock.target && settling(now) && now - lock.query_ns >= 15000000ULL)
+            seek_target(now);
+        return;
     }
-    g_show_cursor_overlay = true;
-    if (old_x != int(g_cursor_x) || old_y != int(g_cursor_y))
-        post_mouse_move(int(g_cursor_x), int(g_cursor_y));
+    trip.aim_frames = 0;
+    if (!lock.moving) {
+        // Leaving a unit takes no extra push.
+        lock.moving = true;
+        lock.left = lock.target;
+        lock.left_x = lock.free_x = g_cursor_x;
+        lock.left_y = lock.free_y = g_cursor_y;
+        lock.target = nullptr;
+    }
+    // Crossing the screen speeds up, short corrections stay steady.
+    full_tilt = tilt >= .9f && !precision ? full_tilt + dt : 0.f;
+    const float speed = precision ? 290.f : 900.f + 540.f * std::clamp((full_tilt - .15f) / .35f, 0.f, 1.f);
+    const bool map_only = drag || !cross;
+    const auto bounds = pointer_area(map_only);
+    // The arrow hangs to the lower right of its tip. Keep it on the screen.
+    const float right = bounds.x + bounds.w - (map_only ? 1.f : 26.f);
+    const float bottom = bounds.y + bounds.h - (map_only ? 1.f : 16.f);
+    lock.free_x = std::clamp(lock.free_x + aim.x * speed * dt, bounds.x, right);
+    lock.free_y = std::clamp(lock.free_y + aim.y * speed * dt, bounds.y, bottom);
+    lock.moved_ns = now;
+    if (lock.left && std::hypot(lock.free_x - lock.left_x, lock.free_y - lock.left_y) > 44.f)
+        lock.left = nullptr;
+
+    // Pushing against the border scrolls the map.
+    auto edge = [](float pos, float low, float high, float push) {
+        return (pos <= low + 1 && push < 0) || (pos >= high - 1 && push > 0) ? push : 0.f;
+    };
+    const bool on_map = map_only || tactical_rect().contains(int(lock.free_x), int(lock.free_y));
+    const bool scrolls = !panning && !precision && on_map && (drag || !selecting);
+    const float ex = scrolls ? edge(lock.free_x, bounds.x, right, aim.x) : 0.f;
+    const float ey = scrolls ? edge(lock.free_y, bounds.y, bottom, aim.y) : 0.f;
+    if (ex || ey) {
+        edge_time += dt;
+        pan_map(ex, ey, (drag ? 700.f : 600.f + 800.f * std::min(edge_time / .6f, 1.f)) * dt);
+    } else {
+        edge_time = 0;
+    }
+
+    // Moving gently, hop from unit to unit. Near full tilt, fly over them.
+    if (busy || panning || tilt > .75f || ex || ey) {
+        lock.target = nullptr;
+        set_cursor(lock.free_x, lock.free_y);
+    } else if (now - lock.query_ns >= 15000000ULL) {
+        seek_target(now);
+    } else if (!lock.target) {
+        set_cursor(lock.free_x, lock.free_y);
+    }
 }
 
-void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, HidAnalogStickState rstick)
+// Battlefield touch, an extra beside the buttons. The gestures come from the iOS
+// port (platform/sdl/touch.hpp). This decides what they mean here: a tap
+// selects, L and a tap orders, a swipe pans, hold and drag draws a box, and a
+// two-finger tap deselects or cancels. A building or target only moves with
+// the finger. A button confirms it.
+struct MapTouch {
+    uint32_t seen[2]{};     // fingers down at the last poll, wherever they landed
+    int seen_count = 0;
+    TouchPoint gesture[2]{}; // the ones that started on the battlefield
+    bool box = false;       // drawing a selection box
+    bool aiming = false;    // dragging a building or target into place
+    bool additive = false;  // L is held
+    bool pointed = false;   // the last thing a gesture did was move the pointer
+    const void *tapped = nullptr; // the last unit, for a second tap that selects its type
+    int tap_x = 0, tap_y = 0;
+    uint64_t tap_ns = 0;
+} map_touch;
+
+void touch_pointer(float x, float y)
+{
+    const auto area = pointer_area(map_touch.box || map_touch.aiming);
+    x = std::clamp(x, area.x, area.x + area.w - 1);
+    y = std::clamp(y, area.y, area.y + area.h - 1);
+    move_pointer(int(x), int(y));
+    map_touch.pointed = true;
+}
+
+void touch_tap(float tx, float ty)
+{
+    const int x = int(tx), y = int(ty);
+    if (targeting()) {
+        touch_pointer(tx, ty);
+        map_touch.pointed = false;
+        return;
+    }
+    // The command bar takes plain clicks, released after dispatch like the sidebar's.
+    if (!tactical_rect().contains(x, y)) {
+        release_production();
+        release_map_modifiers();
+        touch_pointer(tx, ty);
+        map_touch.pointed = false;
+        post_lbutton(true, x, y);
+        wheel_press_x = x;
+        wheel_press_y = y;
+        sidebar_pressed = true;
+        return;
+    }
+    // A fingertip is wider than a soldier. The cursor shows what it found.
+    const uint64_t now = armTicksToNs(armGetSystemTick());
+    const bool again = map_touch.tapped && now - map_touch.tap_ns < 500000000ULL &&
+                       std::hypot(float(x - map_touch.tap_x), float(y - map_touch.tap_y)) < 40.f;
+    const bool order = map_touch.additive && g_hud_sel_count > 0;
+    int px = 0, py = 0;
+    const void *target = again && target_on_screen(map_touch.tapped, px, py) ? map_touch.tapped : nullptr;
+    if (!target) {
+        int gx = x, gy = y;
+        map_view.to_game(gx, gy);
+        auto reach = [](int r) { return std::max(1, int(r * map_view.scale())); };
+        target = ra2_switch_snap(gx, gy, reach(order ? 20 : 32), order ? reach(32) : 0, true, nullptr, nullptr,
+                                 &px, &py);
+        if (target) {
+            map_view.to_screen(px, py);
+            if (!pointer_area(true).contains(px, py))
+                target = nullptr;
+        }
+        if (!target) {
+            px = x;
+            py = y;
+        }
+    }
+    map_touch.tapped = target;
+    map_touch.tap_x = x;
+    map_touch.tap_y = y;
+    map_touch.tap_ns = now;
+    int gx = px, gy = py;
+    map_view.to_game(gx, gy);
+    ra2switch::TapAction action;
+    if (!ra2_switch_tap_action(gx, gy, &action))
+        return;
+    if (!order && !action.object)
+        return; // Only a unit or building. Bare ground keeps the selection.
+    touch_pointer(float(px), float(py));
+    map_touch.pointed = false;
+    if (order && action.order && !action.member)
+        issue_order({px, py});
+    else if (action.object)
+        select_at(px, py, map_touch.additive);
+}
+
+void touch_button(int button, bool down, float x, float y)
+{
+    map_touch.pointed = false;
+    if (button == 1) { // Two-finger tap
+        if (!down)
+            return;
+        if (force_fire_target)
+            force_fire_target = false;
+        else if (targeting()) {
+            trip.cancelled = true;
+            right_click_at(int(tactical_center_x()), int(tactical_center_y()));
+        } else
+            ra2_switch_deselect_all();
+    } else if (down) {
+        if (!tactical_rect().contains(x, y))
+            return;
+        if (targeting()) {
+            map_touch.aiming = true;
+        } else {
+            map_touch.box = true;
+            release_map_modifiers();
+            post_lbutton(true, int(x), int(y));
+        }
+    } else if (map_touch.box) {
+        map_touch.box = false;
+        post_lbutton(false, int(g_cursor_x), int(g_cursor_y));
+    } else if (map_touch.aiming) {
+        map_touch.aiming = false;
+    }
+}
+
+const touch::Output map_touch_output = {
+    touch_pointer, touch_button,
+    [](float dx, float dy, float, float) { pan_map(dx, dy, 1.f); },
+    [](int, float, float) {}, [](float, float, float) {}, nullptr, nullptr, touch_tap};
+
+// `available`: the battlefield itself has input, not a menu, wheel or radar.
+void poll_map_touch(bool available, TouchPoint first, TouchPoint second, bool additive, uint64_t now_ns)
+{
+    const TouchPoint now_down[] = {first, second};
+    const uint64_t ms = now_ns / 1000000;
+    auto was_seen = [](uint32_t id) {
+        return std::find(map_touch.seen, map_touch.seen + map_touch.seen_count, id) !=
+               map_touch.seen + map_touch.seen_count;
+    };
+    map_touch.additive = additive;
+    if (!available) {
+        map_touch.aiming = false; // Never place something by opening a menu
+        if (touch::busy())
+            touch::cancel(map_touch_output);
+        map_touch.gesture[0] = map_touch.gesture[1] = {};
+    } else {
+        // Twice the iPad's tolerance: about 2 mm of finger roll at 267 ppi.
+        touch::set_slop_scale(2.f);
+        touch::set_screen(g_game_w, g_game_h, 0);
+        for (TouchPoint &finger : map_touch.gesture) {
+            if (!finger.down)
+                continue;
+            const TouchPoint *live = std::find_if(now_down, now_down + 2, [&](const TouchPoint &point) {
+                return point.down && point.id == finger.id;
+            });
+            if (live == now_down + 2) {
+                finger.down = false;
+                touch::finger_up(finger.id, finger.x, finger.y, ms, map_touch_output);
+            } else if (live->x != finger.x || live->y != finger.y) {
+                finger = *live;
+                touch::finger_move(finger.id, finger.x, finger.y, ms, map_touch_output);
+            }
+        }
+        // The sidebar and radar have their own touch controls, and a finger
+        // that was already down elsewhere is not a new gesture.
+        for (const TouchPoint &point : now_down) {
+            if (!point.down || was_seen(point.id) || point.x >= g_game_w - 168 || selecting || press.button)
+                continue;
+            for (TouchPoint &finger : map_touch.gesture)
+                if (!finger.down) {
+                    finger = point;
+                    if (targeting() && !touch::busy()) // Preview the site before the finger lifts
+                        touch_pointer(point.x, point.y);
+                    touch::finger_down(point.id, point.x, point.y, ms, map_touch_output);
+                    break;
+                }
+        }
+        map_touch.pointed = false;
+        touch::tick(ms, map_touch_output);
+        if (map_touch.pointed && !targeting())
+            feedback("DRAG TO SELECT");
+    }
+    map_touch.seen_count = 0;
+    for (const TouchPoint &point : now_down)
+        if (point.down)
+            map_touch.seen[map_touch.seen_count++] = point.id;
+}
+
+void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, HidAnalogStickState rstick,
+                   TouchPoint touch = {}, TouchPoint second_touch = {})
 {
     uint64_t now = armGetSystemTick();
     float dt = (float)armTicksToNs(now - g_last_pump_tick) * 1e-9f;
@@ -1112,33 +1991,71 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
     if (dt > 0.05f)
         dt = 0.05f;
 
-    auto [lx, ly] = stick_motion(lstick);
-    auto [rx, ry] = stick_motion(rstick);
-    const bool sticks_centered = !lx && !ly && !rx && !ry;
-
     const bool battlefield = battlefield_active();
+    if (battlefield && radar.open) {
+        int rx0 = 0, ry0 = 0, rw0 = 0, rh0 = 0;
+        if (!ra2_switch_radar_rect(&rx0, &ry0, &rw0, &rh0))
+            close_radar(false);
+        else
+            radar.fit(rx0, ry0, rw0, rh0, tactical_rect());
+    }
     if (battlefield && targeting() && wheel.layer)
         close_wheel();
+    if (battlefield)
+        update_trip(armTicksToNs(now));
     ControlMode next = !battlefield                     ? (g_in_play ? ControlMode::Pause : ControlMode::Menu)
+                       : radar.active()                 ? ControlMode::Radar
                        : targeting()                    ? ControlMode::Placement
                        : wheel.layer == Wheel::Commands ? ControlMode::Commands
                        : wheel.layer                    ? ControlMode::Production
                        : selecting                      ? ControlMode::Drag
                                                         : ControlMode::Map;
     transition_to(next, kHeld & ~kDown);
+    if (!touch.down && !second_touch.down)
+        touch_blocked = false;
+    if (armTicksToNs(now) < input_resume_ns) {
+        blocked_buttons = ~u64(0);
+        touch_blocked = true;
+    }
     kDown &= ~blocked_buttons;
     kUp &= ~blocked_buttons;
     blocked_buttons &= kHeld;
     kHeld &= ~blocked_buttons;
-    precision_held = (kHeld & HidNpadButton_StickR) != 0;
+    // Everything on the battlefield is written for the cursor on the right
+    // stick. Put the left one in its place if the player wants it there.
+    if (battlefield && graphics.cursor_on_left()) {
+        std::swap(lstick, rstick);
+        for (u64 *buttons : {&kDown, &kUp, &kHeld}) {
+            constexpr u64 clicks = HidNpadButton_StickL | HidNpadButton_StickR;
+            const u64 swapped = (*buttons & HidNpadButton_StickL ? u64(HidNpadButton_StickR) : 0) |
+                                (*buttons & HidNpadButton_StickR ? u64(HidNpadButton_StickL) : 0);
+            *buttons = (*buttons & ~clicks) | swapped;
+        }
+    }
+    auto [lx, ly] = stick_motion(lstick, !battlefield || radar.active());
+    auto [rx, ry] = stick_motion(rstick, true);
+    const bool sticks_centered = !lx && !ly && !rx && !ry;
+
+    // Thumbs brush the screen of a handheld. While the sticks or buttons are
+    // in use, drop any touch until every finger has lifted.
     constexpr u64 actions = select_buttons | order_buttons | HidNpadButton_B | HidNpadButton_Y |
-                            wheel_buttons | group_buttons | HidNpadButton_Plus;
+                            HidNpadButton_R | radar_button | group_buttons | HidNpadButton_Plus;
+    static uint64_t pad_used_ns = 0;
+    if ((kHeld & (actions | HidNpadButton_StickL | HidNpadButton_StickR)) || !sticks_centered)
+        pad_used_ns = armTicksToNs(now);
+    if (battlefield && !touch_blocked && (touch.down || second_touch.down || touch::busy()) && pad_used_ns &&
+        armTicksToNs(now) - pad_used_ns < 250000000ULL) {
+        touch_blocked = touch.down || second_touch.down;
+        sidebar_touch = {};
+        sidebar_radar_touch = overlay_radar_touch = false;
+        poll_map_touch(false, touch, second_touch, false, armTicksToNs(now));
+    }
+    if (touch_blocked)
+        touch.down = second_touch.down = false;
+    precision_held = (kHeld & HidNpadButton_StickR) != 0;
     if (kDown & actions)
         after_selection = {};
-    const bool follows_selection = select_shift && ((kDown & HidNpadButton_ZL) ||
-                                                     ((kHeld & HidNpadButton_L) && (kDown & HidNpadButton_X)));
-    if (!selecting && !follows_selection && (kDown & actions))
-        release_map_modifiers();
+    const bool l_held_now = (kHeld & HidNpadButton_L) != 0;
     // Only consecutive L+A presses count. Ignore the stick direction
     // pseudo-buttons libnx also reports when the player pans or aims.
     constexpr u64 gestures = actions | HidNpadButton_StickL | HidNpadButton_StickR;
@@ -1148,20 +2065,28 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
     int cx = (int)g_cursor_x;
     int cy = (int)g_cursor_y;
     if (kDown & HidNpadButton_Plus) {
-        if (wheel.layer || targeting())
+        if (wheel.layer || radar.open || targeting())
             g_l3_used = true;
         if (wheel.layer) {
             close_wheel();
             cx = (int)g_cursor_x;
             cy = (int)g_cursor_y;
         }
+        if (radar.open) {
+            close_radar(false);
+            cx = (int)g_cursor_x;
+            cy = (int)g_cursor_y;
+        }
         kDown = HidNpadButton_Plus;
         stop_held = false;
         l_modifier_held = false;
-        group_held = -1;
+        press = {};
+        release_map_modifiers();
     }
+    if (kDown & (HidNpadButton_R | radar_button))
+        finish_press();
     // Release before another control mode moves the cursor or takes over A.
-    if (selecting && (!battlefield || (kDown & (wheel_buttons | HidNpadButton_Plus)))) {
+    if (selecting && (!battlefield || (kDown & (HidNpadButton_R | radar_button | HidNpadButton_Plus)))) {
         release_selection(cx, cy);
     }
 
@@ -1179,16 +2104,71 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
         float cur_dx = use_left ? lx : rx;
         float cur_dy = use_left ? ly : ry;
         if (!movie && (cur_dx != 0.0f || cur_dy != 0.0f)) {
-            float cursor_speed = 650.0f;
+            float cursor_speed = 800.0f;
             g_cursor_x = std::clamp(g_cursor_x + cur_dx * cursor_speed * dt, 0.0f, (float)(g_game_w - 1));
             g_cursor_y = std::clamp(g_cursor_y + cur_dy * cursor_speed * dt, 0.0f, (float)(g_game_h - 1));
-            if (!g_show_cursor_overlay || cx != (int)g_cursor_x || cy != (int)g_cursor_y) {
+            if (cx != (int)g_cursor_x || cy != (int)g_cursor_y) {
                 menu_cursor_dirty = true;
                 menu_motion_pending = true;
             }
-            g_show_cursor_overlay = true;
             cx = (int)g_cursor_x;
             cy = (int)g_cursor_y;
+        }
+        // The keyboard takes over input. Release everything held before it opens,
+        // and ignore whatever closed it until that is let go.
+        auto edit_text = [&] {
+            finish_menu_click();
+            post_lbutton(false, cx, cy);
+            post_rbutton(false, cx, cy);
+            release_menu_keys();
+            if (kHeld & ~kDown & HidNpadButton_Plus)
+                post_key(kVK_ESCAPE, false);
+            menu_touch = false;
+            switch_open_keyboard();
+            input_resume_ns = armTicksToNs(armGetSystemTick()) + keyboard_quiet_ns;
+            kDown = kUp = 0;
+        };
+        // Handheld touch in menus: tap/drag controls directly, or tap an already-focused text field for swkbd.
+        if (!movie) {
+            if (touch.down) {
+                int tx = std::clamp(touch.x, 0, g_game_w - 1);
+                int ty = std::clamp(touch.y, 0, g_game_h - 1);
+                if (!touch_down_prev) {
+                    if (switch_text_input_active() && switch_focus_at(tx, ty)) {
+                        edit_text();
+                    } else {
+                        menu_touch = true;
+                        g_cursor_x = float(tx);
+                        g_cursor_y = float(ty);
+                        menu_cursor_dirty = true;
+                        cx = tx;
+                        cy = ty;
+                        menu_click(true, tx, ty);
+                    }
+                } else if (menu_touch && (tx != cx || ty != cy)) {
+                    g_cursor_x = float(tx);
+                    g_cursor_y = float(ty);
+                    menu_cursor_dirty = true;
+                    cx = tx;
+                    cy = ty;
+                    if (g_lbutton_down)
+                        post_mouse_move(tx, ty);
+                    else
+                        menu_motion_pending = true;
+                }
+            } else if (menu_touch) {
+                menu_touch = false;
+                menu_click(false, cx, cy);
+            }
+            if (switch_text_input_active()) {
+                if (kDown & HidNpadButton_X)
+                    edit_text();
+                else if (kDown & HidNpadButton_Y)
+                    tap_backspace();
+            }
+        } else if (menu_touch) {
+            menu_touch = false;
+            menu_click(false, cx, cy);
         }
         if ((kDown & select_buttons) && !(kHeld & select_buttons & ~kDown))
             menu_click(true, cx, cy);
@@ -1209,32 +2189,85 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
                 menu_keys[key] = false;
             }
         };
-        menu_key(HidNpadButton_Left, kVK_LEFT);
-        menu_key(HidNpadButton_Right, kVK_RIGHT);
-        menu_key(HidNpadButton_Up, kVK_UP);
-        menu_key(HidNpadButton_Down, kVK_DOWN);
+        // The D-pad jumps the cursor to the next button, setting or list row. On
+        // screens without any it is the arrow keys.
+        const u64 pad[] = {HidNpadButton_Left, HidNpadButton_Up, HidNpadButton_Right, HidNpadButton_Down};
+        auto jump = [&](int direction, bool repeat) {
+            finish_menu_click();
+            if (movie || !ra2port_menu_jump(direction, repeat, &cx, &cy))
+                return false;
+            cx = std::clamp(cx, 0, g_game_w - 1);
+            cy = std::clamp(cy, 0, g_game_h - 1);
+            if (cx != int(g_cursor_x) || cy != int(g_cursor_y)) {
+                g_cursor_x = float(cx);
+                g_cursor_y = float(cy);
+                menu_cursor_dirty = menu_motion_pending = true;
+            }
+            return true;
+        };
+        const uint64_t menu_ns = armTicksToNs(now);
+        if (!(kHeld & menu_pad.button))
+            menu_pad = {};
+        for (int i = 0; i < 4; ++i) {
+            const bool dragging = kHeld & select_buttons;
+            if ((kDown & pad[i]) && (dragging || jump(i, false)))
+                menu_pad = {dragging ? 0 : pad[i], menu_ns, menu_ns + 350000000};
+            else
+                menu_key(pad[i], kVK_LEFT + i);
+        }
+        if (menu_pad.button && menu_ns >= menu_pad.next_ns) {
+            // A long list goes by faster after a while.
+            const int i = int(std::find(pad, pad + 4, menu_pad.button) - pad);
+            menu_pad.next_ns = menu_ns + (menu_ns - menu_pad.since_ns > 1500000000 ? 35000000 : 90000000);
+            if ((kHeld & select_buttons) || !jump(i, true))
+                menu_pad = {};
+        }
         menu_key(HidNpadButton_Minus, kVK_RETURN);
+        poll_map_touch(false, touch, second_touch, false, armTicksToNs(now));
     } else {
         // ---- Battlefield controls ----
         uint64_t now_ns = armTicksToNs(now);
 
-        const bool opening = !targeting() && (kDown & wheel_buttons);
-        bool l3_held = (kHeld & HidNpadButton_StickL) != 0;
-        if (kDown & HidNpadButton_StickL)
-            g_l3_used = false;
-        if (wheel.layer || opening || (l3_held && (kDown & HidNpadButton_StickR)))
+        // Minus toggles the large radar, also out of a wheel.
+        bool radar_closed_now = false;
+        if ((kDown & radar_button) && !selecting) {
+            if (radar.active()) {
+                close_radar(!sticks_centered);
+                radar_closed_now = true;
+            } else {
+                if (wheel.layer)
+                    close_wheel();
+                open_radar();
+            }
+            kDown &= ~u64(radar_button | HidNpadButton_R);
             g_l3_used = true;
-        // Zoom with the opposite thumb. L3 + D-pad would require two left thumbs.
-        if (l3_held && !wheel.layer && !opening && (kDown & (HidNpadButton_X | HidNpadButton_Y))) {
+        }
+
+        const bool opening = !targeting() && !radar.active() && !radar_closed_now && (kDown & HidNpadButton_R);
+        bool l3_held = (kHeld & HidNpadButton_StickL) != 0;
+        if (kDown & HidNpadButton_StickL) {
+            g_l3_used = false;
+            g_l3_press_ns = now_ns;
+        }
+        if (wheel.layer || radar.active() || radar_closed_now || opening ||
+            (l3_held && (kDown & (HidNpadButton_StickR | HidNpadButton_ZL))))
+            g_l3_used = true;
+        // Zoom with the other thumb: the D-pad beside a right map stick, X and Y
+        // beside a left one.
+        const u64 zoom_in = graphics.cursor_on_left() ? HidNpadButton_Up : HidNpadButton_X;
+        const u64 zoom_out = graphics.cursor_on_left() ? HidNpadButton_Down : HidNpadButton_Y;
+        if (l3_held && !wheel.layer && !radar.active() && !opening && (kDown & (zoom_in | zoom_out))) {
             double current = zoom_request.target ? zoom_request.target : ra2_native_zoom();
-            double next = graphics.zoom.step(current, (kDown & HidNpadButton_X) != 0);
+            double next = graphics.zoom.step(current, (kDown & zoom_in) != 0);
             zoom_request = {next, cx - map_view.full.x, cy - map_view.full.y};
             g_l3_used = true;
-            kDown &= ~(HidNpadButton_X | HidNpadButton_Y);
+            kDown &= ~(zoom_in | zoom_out);
         }
-        if ((kUp & HidNpadButton_StickL) && !g_l3_used)
+        if ((kUp & HidNpadButton_StickL) && !g_l3_used && now_ns - g_l3_press_ns < 300000000ULL) {
+            release_map_modifiers();
             tap_key(kVK_SPACE);
-        if (!wheel.layer && !opening) {
+        }
+        if (!wheel.layer && !radar.active() && !opening) {
             if (lx == 0 && ly == 0)
                 suppress_pan = false;
             if (rx == 0 && ry == 0)
@@ -1245,52 +2278,78 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
                 rx = ry = 0;
         }
 
-        if (!wheel.layer && !opening && (lx || ly)) {
+        if (!wheel.layer && !radar.active() && !opening && (lx || ly)) {
             if (l3_held)
                 g_l3_used = true;
             pan_map(lx, ly, (l3_held ? 1800.f : 900.f) * dt);
         }
 
-        // Count completed, stationary clicks so repeated precision aiming
-        // cannot toggle center lock. Precision itself starts on press.
-        if (l3_held || selecting || targeting() || wheel.layer || opening || suppress_aim || rx || ry ||
-            (kDown & actions)) {
-            g_r3_press_ns = g_last_r3_tap_ns = 0;
-        } else if (kDown & HidNpadButton_StickR) {
-            g_r3_press_ns = now_ns;
-        } else if ((kUp & HidNpadButton_StickR) && g_r3_press_ns) {
-            if (now_ns - g_r3_press_ns >= 300000000ull) {
-                g_last_r3_tap_ns = 0;
-            } else if (g_last_r3_tap_ns && now_ns - g_last_r3_tap_ns < 350000000ull) {
-                g_center_reticle = !g_center_reticle;
-                g_reticle_off_x = 0.0f;
-                g_reticle_off_y = 0.0f;
-                if (g_center_reticle) {
-                    g_cursor_x = tactical_center_x();
-                    g_cursor_y = tactical_center_y();
-                    post_mouse_move((int)g_cursor_x, (int)g_cursor_y);
-                }
-                g_last_r3_tap_ns = 0;
-                feedback(g_center_reticle ? "CENTER RETICLE" : "FREE CURSOR");
-                fprintf(stderr, "host_switch: reticle = %s\n",
-                        g_center_reticle ? "center-locked" : "free-cursor");
-            } else {
-                g_last_r3_tap_ns = now_ns;
-            }
-            g_r3_press_ns = 0;
-        }
+        poll_map_touch(!radar.active() && !wheel.layer && !opening && !radar_closed_now, touch, second_touch,
+                       l_held_now, now_ns);
 
-        if (wheel.layer || opening) {
+        if (radar.active()) {
             stop_held = false;
             l_modifier_held = false;
-            group_held = -1;
+            sidebar_radar_touch = false;
+            sidebar_touch = {};
+            // Touch anywhere on the expanded radar to jump/scrub; lift to go.
+            // Touching outside the panel dismisses it cleanly.
+            if (touch.down) {
+                if (!touch_down_prev) {
+                    if (radar.contains(touch.x, touch.y))
+                        overlay_radar_touch = true;
+                    else
+                        close_radar(false);
+                }
+                if (overlay_radar_touch && radar.active()) {
+                    int tx = std::clamp(touch.x, radar.dx, radar.dx + radar.dw - 1);
+                    int ty = std::clamp(touch.y, radar.dy, radar.dy + radar.dh - 1);
+                    int sx = 0, sy = 0;
+                    if (radar.to_source(tx, ty, sx, sy))
+                        ra2_switch_radar_jump(sx, sy);
+                    g_cursor_x = float(tx);
+                    g_cursor_y = float(ty);
+                }
+            } else if (overlay_radar_touch) {
+                close_radar(false);
+            }
+            if (radar.active()) {
+                const bool use_left = lx * lx + ly * ly > rx * rx + ry * ry;
+                float mdx = use_left ? lx : rx, mdy = use_left ? ly : ry;
+                if (mdx != 0.0f || mdy != 0.0f) {
+                    float speed = (precision_held ? 240.0f : 800.0f) * dt;
+                    g_cursor_x = std::clamp(g_cursor_x + mdx * speed, float(radar.dx), float(radar.dx + radar.dw - 1));
+                    g_cursor_y = std::clamp(g_cursor_y + mdy * speed, float(radar.dy), float(radar.dy + radar.dh - 1));
+                }
+                if (kDown & (HidNpadButton_B | HidNpadButton_R)) {
+                    close_radar(!sticks_centered);
+                } else if (kDown & select_buttons) {
+                    int sx = 0, sy = 0;
+                    if (radar.to_source(int(g_cursor_x), int(g_cursor_y), sx, sy))
+                        ra2_switch_radar_jump(sx, sy);
+                    close_radar(!sticks_centered);
+                } else if (kDown & (targeting() || !g_hud_mobile ? u64(HidNpadButton_ZL) : order_buttons)) {
+                    int sx = 0, sy = 0;
+                    const bool attack = l_held_now || !(kDown & HidNpadButton_ZL);
+                    if (!targeting() && radar.to_source(int(g_cursor_x), int(g_cursor_y), sx, sy)) {
+                        release_map_modifiers();
+                        MapOrder{sx, sy, attack}.post();
+                    }
+                    close_radar(!sticks_centered);
+                }
+            }
+        } else if (wheel.layer || opening) {
+            stop_held = false;
+            l_modifier_held = false;
+            sidebar_radar_touch = false;
+            sidebar_touch = {};
             // Handle release inside the wheel branch. A simultaneous A/ZR
             // cannot confirm the old choice, select the army or start a drag.
             update_wheel_button(kDown, kHeld);
             auto previous = wheel.layer;
             int previous_tab = wheel.tab, previous_page = wheel.page;
             if (wheel.layer || opening)
-                wheel_input(kDown, lstick, rstick, now_ns);
+                wheel_input(kDown, lstick, rstick, now_ns, opening && !wheel.layer && l_held_now);
             if (wheel.layer && (previous != wheel.layer || previous_page != wheel.page ||
                                 (previous_tab != wheel.tab && wheel.layer == Wheel::Items))) {
                 wheel_aim.read(lstick, rstick, wheel.size());
@@ -1300,16 +2359,62 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
                 suppress_pan = lx != 0 || ly != 0;
                 suppress_aim = rx != 0 || ry != 0;
             }
-        } else {
-            aim_pointer({rx, ry}, dt, precision_held, lx || ly);
+        } else if (!radar_closed_now) {
+            // Direct handheld touch on the sidebar: radar jumps/scrubs camera,
+            // and tabs/cameos/buttons click cleanly without disturbing the map reticle.
+            if (!selecting) {
+                if (touch.down) {
+                    int rx0 = 0, ry0 = 0, rw0 = 0, rh0 = 0;
+                    const bool radar_online = ra2_switch_radar_rect(&rx0, &ry0, &rw0, &rh0) != 0;
+                    const bool in_sidebar_radar = radar_online && touch.x >= rx0 && touch.y >= ry0 &&
+                                                  touch.x < rx0 + rw0 && touch.y < ry0 + rh0;
+                    const bool on_sidebar = touch.x >= g_game_w - 168 && touch.x < g_game_w &&
+                                            touch.y >= 0 && touch.y < g_game_h;
+                    if (!touch_down_prev) {
+                        const bool twice = radar_tap_ns && now_ns - radar_tap_ns < 400000000ull;
+                        radar_tap_ns = 0;
+                        if (in_sidebar_radar && twice && !targeting()) {
+                            touch::cancel(map_touch_output);
+                            open_radar();
+                        } else if (in_sidebar_radar) {
+                            sidebar_radar_touch = true;
+                            radar_tap_ns = now_ns;
+                        } else if (on_sidebar && !targeting()) {
+                            sidebar_touch = {true, touch.x, touch.y};
+                        }
+                    }
+                    if (std::hypot(float(touch.x - sidebar_touch.x), float(touch.y - sidebar_touch.y)) > 20.f)
+                        sidebar_touch = {};
+                    if (sidebar_radar_touch) {
+                        if (radar_online)
+                            ra2_switch_radar_jump(touch.x, touch.y);
+                        else
+                            sidebar_radar_touch = false;
+                    }
+                } else {
+                    sidebar_radar_touch = false;
+                    if (sidebar_touch.down && !sidebar_queue_action(sidebar_touch.x, sidebar_touch.y, false))
+                        choose_icon(sidebar_touch.x, sidebar_touch.y, false, false);
+                    sidebar_touch = {};
+                }
+            } else {
+                sidebar_touch = {};
+            }
+            if (!radar.active())
+                aim_pointer({rx, ry}, dt, now_ns, precision_held, lx || ly,
+                            l_held_now || !tactical_rect().contains(int(g_cursor_x), int(g_cursor_y)));
             cx = int(g_cursor_x);
             cy = int(g_cursor_y);
-            if (targeting())
-                placement_buttons(kDown, kHeld, cx, cy);
-            else
-                map_buttons(kDown, kHeld, cx, cy, now_ns, {rx, ry});
+            if (!radar.active()) {
+                if (targeting())
+                    placement_buttons(kDown, kHeld, cx, cy, now_ns);
+                else
+                    map_buttons(kDown, kHeld, now_ns, lx || ly);
+            }
         }
     }
+
+    touch_down_prev = touch.down;
 
     // Global Plus hotkey (Esc / Options menu)
     if (kDown & HidNpadButton_Plus)
@@ -1318,8 +2423,10 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
         post_key(kVK_ESCAPE, false);
 
     // Fast pan and precise aim can be used together without changing graphics.
-    if (sticks_centered && (kHeld & HidNpadButton_StickL) && (kDown & HidNpadButton_StickR)) {
+    constexpr u64 clicks = HidNpadButton_StickL | HidNpadButton_StickR;
+    if (sticks_centered && (kHeld & clicks) == clicks && (kDown & clicks)) {
         graphics.cycle();
+        g_l3_used = true;
         if (battlefield)
             feedback(graphics.current == graphics.presets[0] ? "ENHANCED" : "ORIGINAL");
         menu_cursor_dirty = true;
@@ -1337,6 +2444,7 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
         pump_menu_frame();
     } else {
         menu_cursor_dirty = menu_motion_pending = false;
+        update_attack_mode();
     }
 }
 
@@ -1348,6 +2456,9 @@ void set_dialog_box(int width, int height)
         if (!g_dialog_w) {
             if (wheel.layer)
                 close_wheel();
+            if (radar.open)
+                close_radar(false);
+            menu_touch = sidebar_radar_touch = false;
             post_lbutton(false, (int)g_cursor_x, (int)g_cursor_y);
             post_rbutton(false, (int)g_cursor_x, (int)g_cursor_y);
             saved_x = g_cursor_x;
@@ -1357,9 +2468,10 @@ void set_dialog_box(int width, int height)
         }
         g_game_w = g_dialog_w = width;
         g_game_h = g_dialog_h = height;
+        press = {};
+        cursor_lock = {};
         g_cursor_x = width * 0.5f;
         g_cursor_y = height * 0.5f;
-        g_show_cursor_overlay = true;
         menu_motion_pending = true;
     } else if (g_dialog_w) {
         finish_menu_click();
@@ -1368,9 +2480,9 @@ void set_dialog_box(int width, int height)
         g_dialog_w = g_dialog_h = 0;
         g_game_w = saved_w;
         g_game_h = saved_h;
-        g_cursor_x = saved_x;
-        g_cursor_y = saved_y;
         menu_motion_pending = false;
-        post_mouse_move((int)saved_x, (int)saved_y);
+        const auto area = pointer_area(false);
+        move_pointer(int(std::clamp(saved_x, area.x, area.x + area.w - 1)),
+                     int(std::clamp(saved_y, area.y, area.y + area.h - 1)));
     }
 }

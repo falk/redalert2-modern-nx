@@ -2,6 +2,101 @@
  "about": "Native-only text substitutions for the pinned YR tree (vendor/ra2-decomp, vendor/tibsun headers; lane Y1), applied by yr/tools/yr_units.py before the port rewrites, where clang rejects VC6 dialect. 'file' is a path under the tree's header directory ('hdr/<name>') or its sources ('src/<path>'), or '*' for every file; 'old' is literal text (every occurrence; a fixup that matches nothing fails the generation), or with 'regex': true a Python regular expression. Each keeps the original behaviour; 'why' says how. Like port/fixups.json for the RA2 tree, it never edits yr/. A row with 'cut' instead of 'old' removes the function whose marker (// FUNCTION: GAMEMD <address>) it names, up to the next marker or the end of the file; yr/glue supplies the native version. A row with 'skip_unit' leaves that source out of the native build (its functions are link-closure traps until yr/glue or a later stage supplies them).",
  "fixups": [
   {
+   "file": "src/conquer.cpp",
+   "old": "#include \"always.h\"",
+   "new": "#include \"always.h\"\n#ifdef __SWITCH__\n#include \"switch_shroud.h\"\nstatic void YR_Preload_Art();\n#endif",
+   "why": "Declare YR Switch art preloader and shroud tracker."
+  },
+  {
+   "file": "src/conquer.cpp",
+   "old": "\t\tScenarioInit = 0;",
+   "new": "\t\tScenarioInit = 0;\n#ifdef __SWITCH__\n\t\tYR_Preload_Art();\n#endif",
+   "why": "Warm construction and combat effects before YR gameplay on Switch."
+  },
+  {
+   "file": "src/conquer.cpp",
+   "append": "switch_preload.inc",
+   "why": "Use the YR scenario's own building and warhead lists on Switch."
+  },
+  {
+   "file": "src/builtype.cpp",
+   "old": "void BuildingTypeClass::Free_Buildup_Data(void)\n{",
+   "new": "void BuildingTypeClass::Free_Buildup_Data(void)\n{\n#ifdef __SWITCH__\n    if (IsDemandLoadBuildup && BuildupLoaded) return;\n#endif",
+   "why": "Keep preloaded construction shapes until theatre change or destruction on Switch."
+  },
+  {
+   "file": "src/map.cpp",
+   "old": "#include \"always.h\"",
+   "new": "#include \"always.h\"\n#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track YR shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/cell.cpp",
+   "old": "#include \"always.h\"",
+   "new": "#include \"always.h\"\n#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track YR shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "#include \"always.h\"",
+   "new": "#include \"always.h\"\n#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track YR shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/techno.cpp",
+   "old": "#include \"always.h\"",
+   "new": "#include \"always.h\"\n#ifdef __SWITCH__\n#include \"switch_shroud.h\"\n#endif",
+   "why": "Track YR shroud dependencies without changing serialized cell layouts."
+  },
+  {
+   "file": "src/cell.cpp",
+   "old": "(?m)^(\\s*(?:IsMapped|IsVisible|IsToShroud|ShadowFrame) = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(CellID);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours in YR.",
+   "regex": true
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "(?m)^(\\s*((?:s?c|cell)ptr)->(?:IsMapped|IsVisible|IsToShroud|ShadowFrame) = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(\\2->CellID);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours in YR.",
+   "regex": true
+  },
+  {
+   "file": "src/display.cpp",
+   "old": "(?m)^(\\s*\\(\\*this\\)\\[cell\\]\\.IsToShroud = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(cell);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours in YR.",
+   "regex": true
+  },
+  {
+   "file": "src/map.cpp",
+   "old": "(?m)^(\\s*(Map\\[cell\\]\\.|cptr->|cellptr->)(?:IsMapped|IsVisible|IsToShroud|ShadowFrame) = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(\\2CellID);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours in YR.",
+   "regex": true
+  },
+  {
+   "file": "src/techno.cpp",
+   "old": "(?m)^(\\s*Map\\[cell\\]\\.(?:IsMapped|IsVisible|IsToShroud|ShadowFrame) = [^;\\n]+;[^\\n]*)",
+   "new": "\\1\n#ifdef __SWITCH__\n    SwitchShroud::changed(Map[cell].CellID);\n#endif",
+   "why": "Invalidate the changed cell and its eight shroud neighbours in YR.",
+   "regex": true
+  },
+  {
+   "file": "src/map.cpp",
+   "old": "void MapClass::Init_Cells(void)\n{",
+   "new": "void MapClass::Init_Cells(void)\n{\n#ifdef __SWITCH__\n    SwitchShroud::pending.full = true;\n#endif",
+   "why": "Discard sparse refresh state across YR maps."
+  },
+  {
+   "file": "src/map.cpp",
+   "old": "(void MapClass::FUN_00578100\\(void\\)[^\\n]*\\n\\{)(\\n\\s*Reset_Iterator\\(\\);\\n\\s*CellClass \\* cellptr = Iterate\\(\\);\\n\\s*while \\(cellptr != NULL\\) \\{\\n([\\s\\S]*?)\\n\\s*cellptr = Iterate\\(\\);\\n\\s*\\}\\s*Reset_Iterator\\(\\);\\n\\s*cellptr = Iterate\\(\\);\\n\\s*while \\(cellptr != NULL\\) \\{\\n([\\s\\S]*?)\\n\\s*cellptr = Iterate\\(\\);\\n\\s*\\})",
+   "new": "\\1\n#ifdef __SWITCH__\n    auto hide = [&](CellClass *cellptr) {\n\\3\n    };\n    auto update = [&](CellClass *cellptr) {\n\\4\n    };\n    static_assert(MAP_CELL_W == SwitchShroud::Changes::side && MAP_CELL_H == MAP_CELL_W);\n    if (SwitchShroud::refresh([&](int x, int y) -> CellClass * {\n        Cell c(x, y);\n        return In_Radar(c) ? &Map[c] : nullptr;\n    }, [&](CellClass *c, int pass) { if (pass) update(c); else hide(c); })) return;\n#endif\\2",
+   "why": "Run the original YR two-pass shroud refresh in diamond order for changed cells only.",
+   "regex": true
+  },
+  {
    "file": "src/tactical.cpp",
    "old": "#include \"draw.h\"",
    "new": "#include \"draw.h\"\n#ifdef __SWITCH__\n#include \"switch_detail.h\"\n#endif",
@@ -260,6 +355,12 @@
    "file": "src/wwmous.cpp",
    "append": "wwmous_native.inc",
    "why": "WinMain's mouse: made and hidden where gamemd.exe's WWMouseClass is in scope (the startup unit sees TibSun's)."
+  },
+  {
+   "file": "src/wwmous.cpp",
+   "old": "void WWMouseClass::Raw_Draw_Mouse(DSurface * surface, int xoffset, int yoffset)\n{\n",
+   "new": "void WWMouseClass::Raw_Draw_Mouse(DSurface * surface, int xoffset, int yoffset)\n{\n#ifdef __SWITCH__\n\treturn;\n#endif\n",
+   "why": "Switch: the renderer draws the game's current cursor picture itself, larger and over the finished frame (platform/switch/native_cursor.inc). A copy baked into the frame as well would show two cursors."
   },
   {
    "file": "src/uicmnds2.cpp",
@@ -826,7 +927,7 @@
   {
    "file": "src/scroll.cpp",
    "old": "\t\t\tif (IsMouseDown) {\n\t\t\t\tMap.Mouse_Right_Release(point);\n\t\t\t\tBASECLASS::Abort_Drag_Select();\n",
-   "new": "\t\t\tif (IsMouseDown) {\n\t\t\t\tbool Yr_Modern_Right_Order(bool scrolled);\n\t\t\t\tActionType Yr_Modern_Right_Action(ActionType action);\n\t\t\t\tif (Yr_Modern_Right_Order(IsDragOperation)) {\n\t\t\t\t\tResolve_Point(pos, cell, coord, object, fog, shadow);\n\t\t\t\t\tActionType action = Yr_Modern_Right_Action(What_Action(cell, object, false));\n\t\t\t\t\tif (action != ACTION_NONE) Map.Mouse_Left_Release(coord, cell, object, action);\n\t\t\t\t} else {\n\t\t\t\t\tMap.Mouse_Right_Release(point);\n\t\t\t\t}\n\t\t\t\tBASECLASS::Abort_Drag_Select();\n",
+   "new": "\t\t\tif (IsMouseDown) {\n\t\t\t\tbool Yr_Modern_Right_Order(bool scrolled);\n\t\t\t\tActionType Yr_Modern_Right_Action(ActionType action);\n\t\t\t\tif (Yr_Modern_Right_Order(IsDragOperation)) {\n\t\t\t\t\tResolve_Point(pos, cell, coord, object, fog, shadow);\n#ifdef __SWITCH__\n\t\t\t\t\tObjectClass *SW_Order_Object(Cell const & cell, ObjectClass * object);   /* native: platform/switch/sidebar_native.inc */\n\t\t\t\t\tobject = SW_Order_Object(cell, object);\n#endif\n\t\t\t\t\tActionType action = Yr_Modern_Right_Action(What_Action(cell, object, false));\n\t\t\t\t\tif (action != ACTION_NONE) Map.Mouse_Left_Release(coord, cell, object, action);\n\t\t\t\t} else {\n\t\t\t\t\tMap.Mouse_Right_Release(point);\n\t\t\t\t}\n\t\t\t\tBASECLASS::Abort_Drag_Select();\n",
    "why": "lane Y8, Controls: Modern (native addition, not original behaviour; RA2's link/native_modern_controls.cpp rules on the YR tree's classes, glue/yr_enhancements.cpp). With Classic (the default and the Original preset) every Yr_Modern_* answer is the original's own value. This row: ScrollClass::Message_Handler 0x006930A0, WM_RBUTTONUP: Modern takes a right click (no scroll ran, no mode on) as the order the original's left click would give there, never a selection; Classic, a scroll or a mode: Mouse_Right_Release as before."
   },
   {
@@ -873,8 +974,8 @@
   {
    "file": "src/ownrdraw.cpp",
    "old": "\t\ttype == 0x10e) {\n\t\treturn id == 0x686;\n",
-   "new": "\t\ttype == 0x10e) {\n\t\treturn id == 0x686 || (type == 0xd5 && id == 0x7f03);\t// NATIVE (lane Y8): the Enhancements page's Cancel\n",
-   "why": "lane Y8 (native addition): the bottom slot of the right-hand column per dialog kind (RA2's 0x005E72C0 row); the Enhancements page, created under 0xD5, has its Cancel 0x7F03 there beside the Options dialog's Main Menu 0x686. No original dialog has a control 0x7F03."
+   "new": "\t\ttype == 0x10e) {\n\t\treturn id == 0x686 || id == 0x7f03;\t// NATIVE (lane Y8): the Enhancements page's Cancel\n",
+   "why": "lane Y8 (native addition): the bottom slot of the right-hand column per dialog kind (RA2's 0x005E72C0 row); the Enhancements page, created under 0xD5 or in a mission under 3003, has its Cancel 0x7F03 there, where those pages have 0x686 (Main Menu, Back). No original dialog has a control 0x7F03."
   },
   {
    "file": "hdr/auddsnd.h",
@@ -2099,6 +2200,42 @@
    "old": "inline bool Restore_Surface(DSurface const * surface)\n{\n\tif (!WindowedMode && !GameInFocus) {\n\t\treturn(false);\n\t}\n",
    "new": "inline bool Restore_Surface(DSurface const * surface)\n{\n\t/* NATIVE (lane P110): the focus gate is dropped. The original stopped every blit while a\n\t   fullscreen game was not in focus, which was safe there because losing focus also stopped\n\t   the simulation. This port can keep playing while the window is not in focus\n\t   (Enhancements > Pause when unfocused), and the host draws the window whether or not it\n\t   has the focus: the gate left the game playing on with nothing reaching the screen --\n\t   Lock answered NULL, Prep_For_Blit gave up, and the window kept its last frame -- sound\n\t   and input alive, menus invisible. The surface is not lost, so there is nothing to gate. */\n",
    "why": "Lane P110: gating every Lock on GameInFocus in fullscreen stopped all drawing while the window was not focused and the game carried on (the owner's report: the game visuals stop updating while audio and the ESC menu still work). The host presents the window regardless of focus, so the surface is never lost and the gate has nothing to protect."
+  },
+  {
+   "file": "src/gamedlg.cpp",
+   "old": "extern BOOL CALLBACK Game_Controls_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);\n",
+   "new": "extern BOOL CALLBACK Game_Controls_Dialog_Proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam);\nvoid Yr_Run_Enhancements(HWND options);   // NATIVE: glue/mainopt_native.inc\nvoid Yr_Enhancements_Button_Text(HWND options);\n",
+   "why": "Native addition (not original behaviour): the pause menu's Options page (3003) gets the ENHANCEMENTS button 0x7F80, appended to its template by port/src/native_dialogs.cpp on the Switch only, so the graphics settings can be changed during a mission. The declarations."
+  },
+  {
+   "file": "src/gamedlg.cpp",
+   "old": "\t\tcase 0x497:\n\t\t\thandle = GetDlgItem(window, 0x529);\n",
+   "new": "\t\tcase 0x497:\n\t\t\tYr_Enhancements_Button_Text(window);   // NATIVE: nothing without the button\n\t\t\thandle = GetDlgItem(window, 0x529);\n",
+   "why": "Native addition (not original behaviour): the pause menu's Options page (3003) gets the ENHANCEMENTS button 0x7F80, appended to its template by port/src/native_dialogs.cpp on the Switch only, so the graphics settings can be changed during a mission. Its label."
+  },
+  {
+   "file": "src/gamedlg.cpp",
+   "old": "\t\t\tswitch (LOWORD(wparam)) {\n\t\t\t\tcase 0x52C:\n",
+   "new": "\t\t\tswitch (LOWORD(wparam)) {\n\t\t\t\tcase 0x7F80:   // NATIVE: ENHANCEMENTS\n\t\t\t\t\tif (code == 0) Yr_Run_Enhancements(window);\n\t\t\t\t\tbreak;\n\n\t\t\t\tcase 0x52C:\n",
+   "why": "Native addition (not original behaviour): the pause menu's Options page (3003) gets the ENHANCEMENTS button 0x7F80, appended to its template by port/src/native_dialogs.cpp on the Switch only, so the graphics settings can be changed during a mission. It opens the page over this one."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\tif (type == 0xbbb) {\n\t\treturn id == 0x52c ||\n\t\t\tid == 0x52d;\n",
+   "new": "\tif (type == 0xbbb) {\n\t\treturn id == 0x52c ||\n\t\t\tid == 0x52d ||\n\t\t\tid == 0x7f80 ||\t// NATIVE: the Enhancements button and the page's Ok, Original, Enhanced\n\t\t\tid == 0x7f02 || id == 0x7f00 || id == 0x7f01;\n",
+   "why": "Native addition (not original behaviour): the pause menu's Options page (3003) gets the ENHANCEMENTS button 0x7F80, appended to its template by port/src/native_dialogs.cpp on the Switch only, so the graphics settings can be changed during a mission. This test lists the buttons of the right-hand column per dialog kind (as the 0xD5 row above); the page itself is created under 3003 in a mission."
+  },
+  {
+   "file": "src/ownrdraw.cpp",
+   "old": "\t\tcase OD_TRACKSILENT:\n",
+   "new": "\t\tcase 0x7F90: { // NATIVE: the D-pad's step\n\t\t\tint steps = lparam ? range / step / 25 : 1;\n\t\t\tif (steps < 1) steps = 1;\n\t\t\tint target = value + ((int)wparam < 0 ? -steps : steps) * step;\n\t\t\tif (target < 0) target = 0;\n\t\t\tif (target > range) target = range;\n\t\t\tvalue = step * ((minimum + target) / step) - minimum;\n\t\t\tthumb_pos = value * slider_width / range;\n\t\t\tbreak;\n\t\t}\n\t\tcase 0x7F91: // NATIVE: the grip's middle\n\t\t\treturn (grip_left + grip_right) / 2;\n\n\t\tcase OD_TRACKSILENT:\n",
+   "why": "Native addition (not original behaviour): the D-pad in menus (port/src/user32.cpp ra2port_menu_jump). On a slider Left and Right move the grip one step, with the click and the WM_HSCROLL a mouse press there gives, about 25 presses' worth from end to end while the button is held; the pointer follows the grip, so the procedure tells where its middle is."
+  },
+  {
+   "file": "src/scroll.cpp",
+   "old": "\t\t\tif (Resolve_Point(point, cell, coord, object, fog, shadow)) {\n\t\t\t\tMap.Mouse_Left_Up(cell, shadow, object, What_Action(cell, object, true));",
+   "new": "\t\t\tif (Resolve_Point(point, cell, coord, object, fog, shadow)) {\n#ifdef __SWITCH__\n\t\t\t\tObjectClass *SW_Order_Object(Cell const & cell, ObjectClass * object);   /* native: platform/switch/sidebar_native.inc */\n\t\t\t\tMap.Mouse_Left_Up(cell, shadow, object, What_Action(cell, SW_Order_Object(cell, object), true));\n#else\n\t\t\t\tMap.Mouse_Left_Up(cell, shadow, object, What_Action(cell, object, true));\n#endif",
+   "why": "Native addition, on the Switch only: with several units selected, an order aimed at one of them goes to the ground below it, and the cursor shows that order (platform/switch/sidebar_native.inc SW_Order_Object). A pad cannot aim between the units of a large group. ScrollClass::AI: the cursor's shape. The right-click row uses it for the order."
   }
  ]
 }

@@ -6,3 +6,8 @@
 // 0x006BDEF9: new WWMouseClass(VisibleSurface, MainWindow), then its Hide_Mouse (slot 3).
 // ---------------------------------------------------------------------------------------------
 struct VirtualObject;
+
+#ifdef __SWITCH__
+#define SWITCH_YR_CURSOR
+#include "../../platform/switch/native_cursor.inc"
+#endif

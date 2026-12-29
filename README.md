@@ -37,14 +37,14 @@ For optional 2× artwork, [generate a Waifu2x pack](docs/switch-controls.md#gene
 
 ## First skirmish
 
-In menus, move the pointer with either stick and click with **A** or **ZR**. On the battlefield, pan with the **left stick** and aim with the **right stick**. To reach the sidebar, center the right stick and press it twice (**R3**) to switch to a free cursor.
+Move the cursor with the **left stick** and the map with the **right stick**. **A** selects your units and gives them orders, **B** clears the selection, **X** deploys and **Y** places a finished building. The game's own cursor shows what a click will do and jumps onto units close to it. A line at the top of the map names the buttons that work at that moment. In menus, use the **D-pad** or either stick and click with **A**. Touch works as an extra in handheld mode.
 
 1. **Deploy.** Aim at your construction vehicle, select it with **ZR** or **A**, then press **X**.
-2. **Build.** Hold **R**, point at the power plant with either stick and tap **ZR** or **A**. Release **R**. When the plant is ready, press **Y**, aim at a green site and confirm with **ZR** or **A**.
+2. **Build.** Hold **R**, point at the power plant with either stick and tap **ZR** or **A**. Release **R**. When the plant is ready, press **Y**, aim at a green site and confirm with **ZR** or **A**. The **D-pad** moves it by one square.
 3. **Train units.** Build a refinery and a barracks. Hold **R** and tap **L** until you reach Infantry. Highlight a soldier, tap **ZR** for one or **X** for five, then release **R**.
 4. **Select and command.** Hold **L** and tap **A** once for combat units in view or twice within 0.35 seconds for the whole army. Release **L**, aim and tap **ZL** to move or attack. For attack-move, hold **L** while tapping **ZL**.
 
-Hold **Minus** for Force Fire, Repair, Sell and other commands. See the [controller guide](docs/switch-controls.md#battlefield) for targeting, groups, queues and zoom.
+Press **Minus** for a large radar to move around the map quickly, or to send your units: **ZL** moves them and **X** makes them attack-move. Hold **L** and press **R** for Force Fire, Repair, Sell and other commands. **Plus** opens the pause menu, where **Game Controls → Enhancements** changes the graphics during a mission. See the [controller guide](docs/switch-controls.md#battlefield) for targeting, groups, queues and zoom.
 
 ## Switch Lite performance
 

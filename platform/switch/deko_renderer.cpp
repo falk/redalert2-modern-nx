@@ -31,7 +31,10 @@ struct PresentUBO {
     float hud_info[4];
     float ui_info[4];
     MapView map;
+    float radar_src[4];
+    float radar_dst[4];
 };
+static_assert(sizeof(PresentUBO) <= kUboSlotSize);
 
 inline uint32_t align_up(uint32_t v, uint32_t a) { return (v + a - 1u) & ~(a - 1u); }
 }  // namespace
@@ -60,6 +63,9 @@ struct DekoRenderer::Impl {
     dk::Image game_tex;
     dk::UniqueMemBlock hud_mem;
     dk::Image hud_tex;
+    dk::UniqueMemBlock cursor_mem;
+    dk::Image cursor_tex;
+    uint32_t cursor_serial = 0; // the picture last uploaded
     bool has_game_tex = false;
     std::vector<uint8_t> menu_pixels;
 
@@ -141,6 +147,28 @@ bool DekoRenderer::init()
     dk::ImageView hud_view{impl_->hud_tex};
     auto *descriptors = static_cast<DkImageDescriptor *>(impl_->desc_mem.getCpuAddr());
     dkImageDescriptorInitialize(descriptors + 1, &hud_view, false, false);
+
+    dk::ImageLayout cursor_layout;
+    dk::ImageLayoutMaker{impl_->device}
+        .setFlags(0).setFormat(DkImageFormat_RGBA8_Unorm)
+        .setDimensions(NativeCursor::size, NativeCursor::size).initialize(cursor_layout);
+    impl_->cursor_mem = dk::MemBlockMaker{impl_->device, align_up(cursor_layout.getSize(), DK_MEMBLOCK_ALIGNMENT)}
+        .setFlags(DkMemBlockFlags_GpuCached | DkMemBlockFlags_Image).create();
+    impl_->cursor_tex.initialize(cursor_layout, impl_->cursor_mem, 0);
+    dk::ImageView cursor_view{impl_->cursor_tex};
+    dkImageDescriptorInitialize(descriptors + 2, &cursor_view, false, false);
+
+    // Initialize both Nearest (slot 0) and Linear (slot 1) samplers once so
+    // present() never overwrites a descriptor still in use by an in-flight frame.
+    auto *samplers = reinterpret_cast<DkSamplerDescriptor *>(
+        static_cast<uint8_t *>(impl_->desc_mem.getCpuAddr()) + 4096);
+    for (int i = 0; i < 2; ++i) {
+        DkFilter flt = i ? DkFilter_Linear : DkFilter_Nearest;
+        dk::Sampler sampler;
+        sampler.setFilter(flt, flt);
+        sampler.setWrapMode(DkWrapMode_ClampToEdge, DkWrapMode_ClampToEdge, DkWrapMode_ClampToEdge);
+        dkSamplerDescriptorInitialize(samplers + i, &sampler);
+    }
 
     AppletOperationMode mode = appletGetOperationMode();
     int init_w = (mode == AppletOperationMode_Console) ? 1920 : 1280;
@@ -295,8 +323,7 @@ void DekoRenderer::present_solid(float r, float g, float b)
 }
 
 void DekoRenderer::present(const void *pixels, int width, int height, int pitch, int bits,
-                           float cursor_u, float cursor_v, bool show_cursor, bool linear_filter,
-                           const OverlayState *overlay)
+                           bool linear_filter, const OverlayState *overlay)
 {
     if (!impl_ || !impl_->initialized || width <= 0 || height <= 0) return;
     if (!pixels) {
@@ -360,14 +387,15 @@ void DekoRenderer::present(const void *pixels, int width, int height, int pitch,
         }
         impl_->staging_mem.flushCpuCache(staging_off, upload_bytes);
     }
-
-    // Update sampler descriptor (slot 1, offset 4096 inside desc_mem)
-    DkFilter flt = linear_filter ? DkFilter_Linear : DkFilter_Nearest;
-    dk::Sampler sampler;
-    sampler.setFilter(flt, flt);
-    sampler.setWrapMode(DkWrapMode_ClampToEdge, DkWrapMode_ClampToEdge, DkWrapMode_ClampToEdge);
-    DkSamplerDescriptor *samp_desc = (DkSamplerDescriptor *)((uint8_t *)impl_->desc_mem.getCpuAddr() + 4096);
-    dkSamplerDescriptorInitialize(samp_desc, &sampler);
+    constexpr uint32_t cursor_bytes = sizeof(NativeCursor::pixels);
+    constexpr uint32_t cursor_offset = hud_offset - cursor_bytes;
+    const NativeCursor *cursor = overlay && overlay->cursor && overlay->cursor->serial ? overlay->cursor : nullptr;
+    const bool cursor_upload = cursor && cursor->serial != impl_->cursor_serial && upload_bytes <= cursor_offset;
+    if (cursor_upload) {
+        memcpy(dst + cursor_offset, cursor->pixels, cursor_bytes);
+        impl_->staging_mem.flushCpuCache(staging_off + cursor_offset, cursor_bytes);
+        impl_->cursor_serial = cursor->serial;
+    }
 
     // Aspect-ratio preserving fit into screen_w_ x screen_h_
     float game_aspect = (float)width / (float)height;
@@ -387,22 +415,36 @@ void DekoRenderer::present(const void *pixels, int width, int height, int pitch,
     ubo->uv_rect[0] = 0.0f; ubo->uv_rect[1] = 1.0f; ubo->uv_rect[2] = 1.0f; ubo->uv_rect[3] = 0.0f;
     ubo->ndc_rect[0] = -scale_x; ubo->ndc_rect[1] = -scale_y;
     ubo->ndc_rect[2] = scale_x; ubo->ndc_rect[3] = scale_y;
-    if (show_cursor && cursor_u >= 0.0f && cursor_v >= 0.0f) {
-        ubo->cursor_info[0] = cursor_u;
-        ubo->cursor_info[1] = cursor_v;
-        ubo->cursor_info[2] = 10.0f / (float)width;
-        ubo->cursor_info[3] = 10.0f / (float)height;
+    if (cursor) {
+        // The picture's top left corner and texel size, in frame pixels.
+        const float texel = overlay->cursor_scale * (float)height / (720.0f * scale_y);
+        ubo->cursor_info[0] = std::floor(overlay->cursor_u * (float)width) + 0.5f - ((float)cursor->hot_x + 0.5f) * texel;
+        ubo->cursor_info[1] = std::floor(overlay->cursor_v * (float)height) + 0.5f - ((float)cursor->hot_y + 0.5f) * texel;
+        ubo->cursor_info[2] = texel;
     } else {
-        ubo->cursor_info[0] = -1.0f; ubo->cursor_info[1] = -1.0f;
-        ubo->cursor_info[2] = 0.0f;  ubo->cursor_info[3] = 0.0f;
+        ubo->cursor_info[0] = ubo->cursor_info[1] = ubo->cursor_info[2] = 0.0f;
     }
+    ubo->cursor_info[3] = 0.0f;
 
     ubo->ui_info[0] = overlay && overlay->menu ? 1.0f : 0.0f;
     const bool show_wheel = hud_rows && overlay->wheel.layer;
-    ubo->ui_info[1] = show_wheel ? overlay->wheel.x : overlay ? overlay->target_x : -1;
-    ubo->ui_info[2] = show_wheel ? overlay->wheel.y : overlay ? overlay->target_y : -1;
-    ubo->ui_info[3] = show_wheel ? ProductionWheel::radius : -hud_rows;
+    ubo->ui_info[1] = show_wheel ? overlay->wheel.x : 0;
+    ubo->ui_info[2] = show_wheel ? overlay->wheel.y : 0;
+    ubo->ui_info[3] = show_wheel ? ProductionWheel::radius * overlay->wheel.scale : -hud_rows;
     ubo->map = overlay ? overlay->map : MapView{};
+    if (overlay && overlay->radar.active()) {
+        ubo->radar_src[0] = float(overlay->radar.sx);
+        ubo->radar_src[1] = float(overlay->radar.sy);
+        ubo->radar_src[2] = float(overlay->radar.sw);
+        ubo->radar_src[3] = float(overlay->radar.sh);
+        ubo->radar_dst[0] = float(overlay->radar.dx);
+        ubo->radar_dst[1] = float(overlay->radar.dy);
+        ubo->radar_dst[2] = float(overlay->radar.dw);
+        ubo->radar_dst[3] = float(overlay->radar.dh);
+    } else {
+        ubo->radar_src[0] = ubo->radar_src[1] = ubo->radar_src[2] = ubo->radar_src[3] = 0.0f;
+        ubo->radar_dst[0] = ubo->radar_dst[1] = ubo->radar_dst[2] = ubo->radar_dst[3] = 0.0f;
+    }
     if (overlay) {
         ubo->filter_info[0] = overlay->rcas_sharpness;
         ubo->filter_info[3] = (float)overlay->effects;
@@ -424,6 +466,8 @@ void DekoRenderer::present(const void *pixels, int width, int height, int pitch,
     cb.clear();
 
     // Upload staging buffer -> GPU game texture
+    if (upload_bytes || hud_rows || cursor_upload)
+        cb.barrier(DkBarrier_Primitives, 0);
     if (upload_bytes) {
         DkCopyBuf copy_src{impl_->staging_mem.getGpuAddr() + staging_off, row_bytes, (uint32_t)(end - first)};
         dk::ImageView tex_view{impl_->game_tex};
@@ -434,6 +478,12 @@ void DekoRenderer::present(const void *pixels, int width, int height, int pitch,
         DkCopyBuf from{impl_->staging_mem.getGpuAddr() + staging_off + hud_offset, hud_width * 2, uint32_t(hud_rows)};
         DkImageRect to{0, 0, 0, hud_width, uint32_t(hud_rows), 1};
         cb.copyBufferToImage(from, dk::ImageView{impl_->hud_tex}, to);
+    }
+    if (cursor_upload) {
+        constexpr uint32_t size = NativeCursor::size;
+        DkCopyBuf from{impl_->staging_mem.getGpuAddr() + staging_off + cursor_offset, size * 4, size};
+        DkImageRect to{0, 0, 0, size, size, 1};
+        cb.copyBufferToImage(from, dk::ImageView{impl_->cursor_tex}, to);
     }
     cb.barrier(DkBarrier_Full, DkInvalidateFlags_Image | DkInvalidateFlags_Descriptors);
 
@@ -454,9 +504,10 @@ void DekoRenderer::present(const void *pixels, int width, int height, int pitch,
     cb.bindColorWriteState(color_write);
 
     cb.bindShaders(DkStageFlag_GraphicsMask, {&impl_->vsh, &impl_->fsh});
-    cb.bindImageDescriptorSet(impl_->desc_mem.getGpuAddr(), 2);
-    cb.bindSamplerDescriptorSet(impl_->desc_mem.getGpuAddr() + 4096, 1);
-    cb.bindTextures(DkStage_Fragment, 0, {dkMakeTextureHandle(0, 0), dkMakeTextureHandle(1, 0)});
+    cb.bindImageDescriptorSet(impl_->desc_mem.getGpuAddr(), 3);
+    cb.bindSamplerDescriptorSet(impl_->desc_mem.getGpuAddr() + 4096, 2);
+    cb.bindTextures(DkStage_Fragment, 0, {dkMakeTextureHandle(0, linear_filter ? 1 : 0),
+                                             dkMakeTextureHandle(1, 1), dkMakeTextureHandle(2, 1)});
 
     DkGpuAddr ubo_gpu = impl_->ubo_mem.getGpuAddr() + ubo_off;
     cb.bindUniformBuffer(DkStage_Vertex, 0, ubo_gpu, sizeof(PresentUBO));

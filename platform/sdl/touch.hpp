@@ -30,6 +30,9 @@ struct Output {
     // A tap's point (the click and the team-button hold) moved onto the command-bar button it was
     // meant for; false: left as it is (lane P108; the host's touch_snap).
     bool (*snap)(float *x, float *y);
+    // A host that decides itself what a tap means (the Switch: select or order) gets the tap instead
+    // of the left click. A hold released without moving then does nothing.
+    void (*tap)(float x, float y) = nullptr;
 };
 
 // Pinch zoom (lane C16): two fingers whose span changes become a pinch while this is on (the
@@ -39,6 +42,8 @@ void set_pinch(bool on);
 // The hold's time (Enhancements > Long press time; 400 ms by default): a finger held still this
 // long is a hold (the selection box after a drag, a right click when released, a cameo's right click).
 void set_hold_ms(int ms);
+// How far a finger may stray, times the default game pixels (1): more for a small, dense screen.
+void set_slop_scale(float scale);
 void set_window_point(float wx, float wy);
 
 // The game picture's size in game pixels and the sidebar's left edge (no sidebar: <= 0).
@@ -50,6 +55,10 @@ void finger_up(uint64_t id, float x, float y, uint64_t ms, Output const &out);
 void tick(uint64_t ms, Output const &out);
 // Fingers are down (the host keeps the pointer where the gesture left it).
 bool active();
+// Fingers are down or a tap still waits for a second finger.
+bool busy();
+// Drops the gesture and any waiting tap (the host's mode changed); a selection box ends where it is.
+void cancel(Output const &out);
 // The fingers the gestures hold as down (ids), and dropping one whose lift never came
 // (the host compares them with SDL's own list; Scout1274).
 int finger_list(uint64_t *ids, int max);
