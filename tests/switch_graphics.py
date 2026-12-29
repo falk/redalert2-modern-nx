@@ -44,7 +44,7 @@ params.bind_to_uniform_block(0)
 
 
 def render(zoom=1, enhanced=True, menu=False, layer=0, crt=0, cursor=None, center=(500, 300),
-           radar_src=(0, 0, 0, 0), radar_dst=(0, 0, 0, 0), detail=1):
+           radar_src=(0, 0, 0, 0), radar_dst=(0, 0, 0, 0), detail=1, progress=(-1, -1)):
     mode = gl.LINEAR if enhanced else gl.NEAREST
     tex.filter = (mode, mode)
     pointer = (0, 0, 0, detail)
@@ -53,7 +53,7 @@ def render(zoom=1, enhanced=True, menu=False, layer=0, crt=0, cursor=None, cente
         pointer = (x + .5 - (HOT[0] + .5) * size, y + .5 - (HOT[1] + .5) * size, size, detail)
     params.write(struct.pack("40f", 0, 0, 1, 1, -1, -1, 1, 1, *pointer,
                              .35 if enhanced else 0, 1/w, 1/h, (13 if enhanced else 0) + 16 * crt,
-                             -1, -1, 0, 0, menu, *center, layer,
+                             *progress, 0, 0, menu, *center, layer,
                              0, 0, 1112, 688, 0, 0, 1112/zoom, 688/zoom,
                              *radar_src, *radar_dst))
     quad.render(gl.TRIANGLE_STRIP, vertices=4)
@@ -82,9 +82,14 @@ for zoom in (1, 1.15, 1.5, 2, 3):
     assert pixel(wheel, 500, 300) == b"\x51\x66\x77"
     assert pixel(wheel, 747, 300) == pixel(filtered, 747, 300)
     assert pixel(wheel, 500, 514) == pixel(filtered, 500, 514)
-    status = render(zoom, layer=-68)
-    assert pixel(status, 20, 40) == b"\x51\x66\x77"
-    assert pixel(status, 20, 68) == pixel(frame, 20, 68)
+    status = render(zoom, layer=-68, center=(0, 620))
+    # The bottom 68 rows of the map. The game's messages at the top and the command bar stay clear.
+    assert pixel(status, 20, 620) == pixel(status, 20, 687) == HUD
+    for y in (5, 40, 619, 688):
+        assert pixel(status, 20, y) == pixel(frame, 20, y)
+    bars = render(zoom, progress=(.5, .5))
+    changed = {i // 3 // w for i in range(0, len(bars), 3) if bars[i:i+3] != frame[i:i+3]}
+    assert min(changed) > 666 and max(changed) < 688, (min(changed), max(changed))
     # The larger wheel: same picture, wider rim, only inside its own shape.
     large = render(zoom, layer=328, crt=2)
     for x, y in ((500, 300), (825, 300), (174, 300), (500, 582)):
@@ -93,7 +98,7 @@ for zoom in (1, 1.15, 1.5, 2, 3):
         assert pixel(large, x, y) == pixel(filtered, x, y)
     # The game's cursor is as large at any map zoom, exact on its hot spot,
     # and over everything: the map, the sidebar, prompts, the wheel, the radar.
-    scenes = {}, {"layer": -68}, {"layer": 328}, {"radar_src": (1126, 49, 140, 108), "radar_dst": (206, 102, 700, 540)}
+    scenes = {}, {"layer": -68, "center": (0, 620)}, {"layer": 328}, {"radar_src": (1126, 49, 140, 108), "radar_dst": (206, 102, 700, 540)}
     for scene in scenes:
         below = render(zoom, **scene)
         assert render(zoom, cursor=(500, 300, 0), **scene) == below

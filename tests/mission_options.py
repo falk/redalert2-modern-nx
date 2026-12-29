@@ -20,13 +20,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_process  # noqa: E402
 
 W, H = 1280, 720
-# The middle of the 800x600 layout's button column, its slots from the top and the one at the bottom (Resume, Back,
-# Cancel). The main menu's pages have taller buttons than those in a mission.
+# The middle of the 800x600 layout's button column and its slots from the top. The main menu's pages have taller buttons than those in a mission.
 COLUMN = 720
 MENU = [220, 262, 304]
-SLOTS, BOTTOM = [240, 265, 290], 515
+SLOTS = [240, 265, 290]
 # The first visit is made with the D-pad (port/src/user32.cpp ra2port_menu_jump): the controls each Down must reach.
 GAME_CONTROLS, SOUND, KEYBOARD, ENHANCEMENTS, OK, ORIGINAL, ENHANCED, CANCEL = 1313, 1325, 1324, 32640, 32514, 32512, 32513, 32515
+BACK = 1670      # Back and Resume Mission
 DOWN = [[GAME_CONTROLS], [SOUND, KEYBOARD, ENHANCEMENTS], [OK, ORIGINAL, ENHANCED, CANCEL]]
 
 
@@ -53,9 +53,11 @@ def script(game):
              's8+1500 click %d %d' % (COLUMN, SLOTS[2]),                # Enhanced
              's8+2200 dump',
              's8+2500 click %d %d' % (COLUMN, SLOTS[0]),                # OK
-             's9+1500 click %d %d' % (COLUMN, BOTTOM),                  # Back
+             's9+1500 jump back',                                       # Plus: Back
+             's9+1600 press',
              's10+1200 dump',
-             's10+1500 click %d %d' % (COLUMN, BOTTOM),                 # Resume Mission
+             's10+1500 jump back',                                      # Plus: Resume Mission
+             's10+1600 press',
              '260 dump']
     return '\n'.join(lines) + '\n'
 
@@ -103,8 +105,9 @@ def main():
     if closed != ['cancel', 'accept']:
         failures.append('the page was closed by %s, want cancel then accept' % closed)
     reached = [int(n) for n in re.findall(r'^menu jump: \S+ (\d+) ', text, re.M)]
-    if reached != sum(DOWN, []):
-        failures.append('the D-pad went to %s, want %s' % (reached, sum(DOWN, [])))
+    want = sum(DOWN, []) + [BACK, BACK]
+    if reached != want:
+        failures.append('the D-pad and Plus went to %s, want %s' % (reached, want))
     frames = re.search(r'^run-to:   frames run (\d+)$', text, re.M)
     if not frames or int(frames.group(1)) < 280:
         failures.append('the game did not go on after Resume Mission')

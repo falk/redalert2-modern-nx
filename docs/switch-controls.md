@@ -2,9 +2,9 @@
 
 [Install on Switch](../README.md#install-on-switch) · [Battlefield](#battlefield) · [Production](#production) · [Graphics](#graphics) · [HD artwork](#hd-artwork)
 
-Move the cursor with the **left stick** and the map with the **right stick**. **A** does what the cursor shows: it selects your units, and with units selected it moves, attacks or enters. **ZR** only selects and **ZL** only orders, so both thumbs can stay on the sticks. **B** clears the selection, **X** deploys and **Y** places a finished building. The line at the top of the map names the buttons that work at that moment.
+Move the cursor with the **left stick** and the map with the **right stick**. **A** does what the cursor shows: it selects your units, and with units selected it moves, attacks or enters. **ZR** only selects and **ZL** only orders, so both thumbs can stay on the sticks. **B** clears the selection, **X** deploys and **Y** places a finished building. The line at the bottom of the map names the buttons that work at that moment.
 
-In menus, the **D-pad** jumps from one button, list or slider to the next, and either stick moves the pointer freely. **A** or **ZR** clicks, **B** or **ZL** right-clicks, **Minus** confirms and **Plus** cancels. In a list, D-pad up and down go through the rows. On a slider, left and right change the value. Between sliders side by side, such as the volumes, up and down go to the next one. Hold the D-pad to repeat. When a text box (such as a save name) is focused, press **X** to open the Switch keyboard or **Y** for Backspace.
+In menus, the **D-pad** jumps from one button, list or slider to the next, and either stick moves the pointer freely. **A** or **ZR** clicks, **B** or **ZL** right-clicks, **Minus** confirms and **Plus** goes back: it presses the menu's own Back, Cancel or Resume button. In a list, D-pad up and down go through the rows. On a slider, left and right change the value. Between sliders side by side, such as the volumes, up and down go to the next one. Hold the D-pad to repeat. When a text box (such as a save name) is focused, press **X** to open the Switch keyboard or **Y** for Backspace.
 
 **L3** and **R3** mean pressing the left and right sticks. To move the cursor with the right stick instead, change **Cursor stick** under **Options → Enhancements**. The two clicks then trade places in the tables below, and zoom moves to L3 + X/Y.
 
@@ -37,7 +37,7 @@ In menus, the **D-pad** jumps from one button, list or slider to the next, and e
 | Pick up the newest ready building | Y |
 | Go back to the fight after placing | Y, within 20 seconds |
 | Center the map on the selected units | Y with no building ready |
-| Jump to your base, then on to the next part of it | L + Y, or Y with nothing selected or ready |
+| Jump to your base, then on to the next part of it. Without a base: to your units | L + Y, or Y with nothing selected or ready |
 | Set a rally point | Select a barracks or factory and press ZL on the ground |
 | Reach the sidebar or command bar | Hold L and push the cursor over the edge of the map |
 | Open or close the large radar | Minus |
@@ -132,7 +132,7 @@ Choose **Original** for nearest-neighbor pixels without effects or **Enhanced** 
 
 **Map zoom** sets 1×, 1.5× or 2× when you resume, start or load a game. **Zoom steps** controls R3 + D-pad up/down during play. Normal goes through the same three levels. Fine uses smaller 15% steps up to 2×. The shortcuts zoom around the pointer and leave the saved value unchanged.
 
-**Cursor size** draws the game's cursor at 1×, 1.5× or 2×, independent of map zoom. **Button help** turns the line at the top of the map on or off. **Cursor stick** chooses the stick that moves the cursor. Presets leave these three unchanged.
+**Cursor size** draws the game's cursor at 1×, 1.5× or 2×, independent of map zoom. **Button help** turns the line at the bottom of the map on or off. **Cursor stick** chooses the stick that moves the cursor. Presets leave these three unchanged.
 
 Adjust individual effects if desired. OK saves to `switch-graphics.cfg` in the game's save directory. Cancel discards the edits. With both sticks centered, hold L3 and press R3 to switch temporarily between the two presets. Presets leave zoom settings unchanged.
 

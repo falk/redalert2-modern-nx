@@ -11,7 +11,7 @@ layout(std140, binding = 0) uniform PresentUBO {
     vec4 cursor_info; // (left, top, texel size) in frame pixels; size <= 0 hides it. Then rows per game row
     vec4 filter_info; // (rcas_sharpness, inv_tex_w, inv_tex_h, effect bits and CRT strength)
     vec4 hud_info;    // (bldg_frac [-1=idle, 0..1, 2=READY], unit_frac [-1=idle, 0..1, 2=READY], slowmo, time_s)
-    vec4 ui_info; // menu, wheel center, radius or negative status height
+    vec4 ui_info; // menu, wheel center or top of the status strip, radius or negative strip height
     vec4 map_full;
     vec4 map_shown;
     vec4 radar_src;
@@ -51,8 +51,9 @@ bool hud_pixel(vec2 tc, vec2 footprint, out vec3 rgb) {
         rgb = textureLod(u_hud, sharp_uv(delta + floor(size / 2.0) + 0.5, footprint / scale, 1.0 / size), 0.0).rgb;
         return true;
     }
-    if (tc.y < -ui_info.w && tc.x < float(textureSize(u_hud, 0).x)) {
-        rgb = texelFetch(u_hud, ivec2(tc), 0).rgb;
+    float row = tc.y - ui_info.z;
+    if (row >= 0.0 && row < -ui_info.w && tc.x < float(textureSize(u_hud, 0).x)) {
+        rgb = texelFetch(u_hud, ivec2(tc.x, row), 0).rgb;
         return any(greaterThan(rgb, vec3(0.0)));
     }
     return false;
@@ -258,13 +259,15 @@ void main() {
         }
     }
 
-    // Building and unit production progress at the top left.
-    if (in_uv.y >= 0.008 && in_uv.y <= 0.023) {
+    // Building and unit production progress at the bottom left of the map.
+    float map_end = (map_full.z > 0.0 ? map_full.y + map_full.w : 1.0 / inv_size.y - 32.0) * inv_size.y;
+    float bar_y = in_uv.y - map_end + 0.031;
+    if (bar_y >= 0.008 && bar_y <= 0.023) {
         float pulse = 0.65 + 0.35 * sin(hud_info.w * 8.0);
         // Left bar: Buildings
         if (hud_info.x >= -0.5 && in_uv.x >= 0.012 && in_uv.x <= 0.148) {
             float t = (in_uv.x - 0.012) / (0.148 - 0.012);
-            bool bdr = (in_uv.y < 0.010 || in_uv.y > 0.021 || in_uv.x < 0.014 || in_uv.x > 0.146);
+            bool bdr = (bar_y < 0.010 || bar_y > 0.021 || in_uv.x < 0.014 || in_uv.x > 0.146);
             bool ready = (hud_info.x > 1.5);
             if (bdr) {
                 c.rgb = mix(c.rgb, ready ? vec3(0.35, 1.0, 0.45) : vec3(0.95, 0.72, 0.18), 0.85);
@@ -279,7 +282,7 @@ void main() {
         // Right bar: Units
         if (hud_info.y >= -0.5 && in_uv.x >= 0.158 && in_uv.x <= 0.294) {
             float t = (in_uv.x - 0.158) / (0.294 - 0.158);
-            bool bdr = (in_uv.y < 0.010 || in_uv.y > 0.021 || in_uv.x < 0.160 || in_uv.x > 0.292);
+            bool bdr = (bar_y < 0.010 || bar_y > 0.021 || in_uv.x < 0.160 || in_uv.x > 0.292);
             bool ready = (hud_info.y > 1.5);
             if (bdr) {
                 c.rgb = mix(c.rgb, vec3(0.25, 0.85, 1.0), 0.85);

@@ -37,7 +37,7 @@ For optional 2× artwork, [generate a Waifu2x pack](docs/switch-controls.md#gene
 
 ## First skirmish
 
-Move the cursor with the **left stick** and the map with the **right stick**. **A** selects your units and gives them orders, **B** clears the selection, **X** deploys and **Y** places a finished building. The game's own cursor shows what a click will do and jumps onto units close to it. A line at the top of the map names the buttons that work at that moment. In menus, use the **D-pad** or either stick and click with **A**. Touch works as an extra in handheld mode.
+Move the cursor with the **left stick** and the map with the **right stick**. **A** selects your units and gives them orders, **B** clears the selection, **X** deploys and **Y** places a finished building. The game's own cursor shows what a click will do and jumps onto units close to it. A line at the bottom of the map names the buttons that work at that moment. In menus, use the **D-pad** or either stick and click with **A**. Touch works as an extra in handheld mode.
 
 1. **Deploy.** Aim at your construction vehicle, select it with **ZR** or **A**, then press **X**.
 2. **Build.** Hold **R**, point at the power plant with either stick and tap **ZR** or **A**. Release **R**. When the plant is ready, press **Y**, aim at a green site and confirm with **ZR** or **A**. The **D-pad** moves it by one square.

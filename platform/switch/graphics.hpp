@@ -29,7 +29,7 @@ struct Graphics {
          {"Waifu2x", "Yuri HD-2D", "Off"}},
         {"Cursor stick", "The stick that moves the cursor. The other one moves the map.", 2, {"Left", "Right"}},
         {"Cursor size", "Size of the game's cursor. It stays the same at any map zoom.", 3, {"1x", "1.5x", "2x"}},
-        {"Button help", "Show what the buttons do now at the top of the map.", 2, {"Off", "On"}}};
+        {"Button help", "Show what the buttons do now at the bottom of the map.", 2, {"Off", "On"}}};
     using Settings = std::array<int, 6>;
     inline static constexpr Settings presets[] = {
         {2, 1, 1, 0, 1, 0}, {0, 0, 0, 0, 0, 0}};

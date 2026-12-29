@@ -52,6 +52,7 @@ struct ProductionWheel {
 };
 
 constexpr int hud_width = 512, hud_height = 448;
+constexpr int status_height = 68; // the strip at the bottom of the map without the wheel
 
 namespace wheel_art
 {
@@ -292,8 +293,9 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
         }
     };
     if (!w.layer) {
-        // Below the two existing progress bars, clear of the command bar.
-        int top = 22;
+        // Above the two progress bars at the bottom of the map. The game's own
+        // messages have the top.
+        int top = 24;
         auto status = [&](const char *str, uint16_t color) {
             int length = 0;
             while (str[length])
@@ -302,7 +304,7 @@ inline void draw_wheel(const ProductionWheel &w, uint16_t *dst, int width, int h
             box(15, top, size, 22, dark);
             box(15, top, 3, 22, color);
             text(16 + size / 2, top + 4, str, 14, color, std::max(1, size - 14));
-            top += 23;
+            top -= 23;
         };
         if (w.prompt)
             status(w.prompt, gold);
@@ -496,7 +498,7 @@ inline int draw_hud(ProductionWheel wheel, uint16_t *dst, int width, int height,
     if (!src || !dst || width < 500 || height < 440 ||
         (!wheel.layer && !wheel.prompt && !wheel.waiting[0] && !wheel.waiting[1]))
         return 0;
-    int rows = wheel.layer ? hud_height : 68;
+    int rows = wheel.layer ? hud_height : status_height;
     if (!wheel.layer)
         std::fill_n(dst, rows * hud_width, uint16_t(0));
     else {

@@ -422,6 +422,19 @@ extern "C" int ra2port_menu_jump(int direction, int repeat, int *x, int *y)
     return 1;
 }
 
+// The dialog's Back or Cancel, for Plus.
+int test_back = 0, menu_backs = 0;
+::ra2port::menu_nav::Box test_back_box{600, 500, 700, 520};
+extern "C" int ra2port_menu_back(int *x, int *y)
+{
+    ++menu_backs;
+    if (test_back > 0) {
+        *x = (test_back_box.x0 + test_back_box.x1) / 2;
+        *y = (test_back_box.y0 + test_back_box.y1) / 2;
+    }
+    return test_back;
+}
+
 #include "../platform/switch/controls.inc"
 
 int kept_units = 0;
@@ -674,9 +687,28 @@ void play()
     tick(ZR);
     tick();
     CHECK(control_mode == ControlMode::Pause && g_game_w == 800 && g_cursor_x == 400);
+    // Plus clicks the dialog's Back once, also when it is held, and is Escape
+    // on a screen without one. It does nothing while a slider is dragged.
+    logbook.clear();
+    test_back = 1;
+    wait_ms(400, Plus);
+    tick();
+    wait_ms(60);
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && count(kWM_LBUTTONUP) == 1 && !g_lbutton_down && menu_backs == 1);
+    CHECK(last(kWM_LBUTTONDOWN).x == 650 && last(kWM_LBUTTONUP).y == 510 && g_cursor_x == 650);
+    CHECK(!count(kWM_KEYDOWN) && !count(kWM_KEYUP));
+    test_back = -1;
+    tap(Plus);
+    CHECK(count(kWM_LBUTTONDOWN) == 1 && !count(kWM_KEYDOWN));
+    test_back = 0;
+    tap(Plus);
+    tick();
+    CHECK(last(kWM_KEYDOWN).key == kVK_ESCAPE && count(kWM_KEYDOWN) == 1 && count(kWM_KEYUP) == 1);
+    CHECK(count(kWM_LBUTTONDOWN) == 1);
+    const float menu_x = g_cursor_x;
     int before = pans;
     tick(0, 0, 0, 32767);
-    CHECK(pans == before && g_cursor_x > 400);
+    CHECK(pans == before && g_cursor_x > menu_x);
     tick(A | Down);
     int release_x = g_cursor_x;
     set_dialog_box(0, 0);

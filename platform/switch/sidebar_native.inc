@@ -501,12 +501,16 @@ static bool sw_find_site(TechnoClass *base, Cell &site)
     return nearest < none || nearest_tight < none;
 }
 
+static bool sw_own_unit(TechnoClass *unit);
+
 static Cell sw_site;
 static bool sw_site_found = false;
 
 // Shows the nearest construction yard, or an MCV. Used again without moving the
 // view, it steps through the other yards and factories. With a building in hand
-// it prefers those with room for it. Returns 2 if ra2_switch_site knows where.
+// it prefers those with room for it. Structures the player hasn't seen yet, which
+// some missions hide on the map, don't count. Without a base it shows the units,
+// nearest first. Returns 2 if ra2_switch_site knows where.
 extern "C" int ra2_switch_cycle_base(void)
 {
     sw_site_found = false;
@@ -517,13 +521,17 @@ extern "C" int ra2_switch_cycle_base(void)
     TechnoClass *list[32];
     int n = 0, yards = 0;
     // Pass 0: Construction Yards & MCVs; Pass 1: production structures.
-    // Pass 2: with neither, whatever is left of the base.
-    for (int pass = 0; pass < 2 || (pass == 2 && !n); ++pass) {
+    // Pass 2: with neither, whatever is left of the base; Pass 3: the units.
+    for (int pass = 0; pass < 2 || (pass < 4 && !n); ++pass) {
+        if (pass == 3 && sw_building_in_hand())
+            break;
         for (int k = 0; k < Technos.Count() && n < 32; ++k) {
             TechnoClass *t = Technos[k];
             if (!t || t->IsInLimbo || !t->IsActive || t->House != PlayerPtr)
                 continue;
             const RTTIType kind = t->Fetch_RTTI();
+            if (kind == RTTI_BUILDING && Map.Is_Shrouded(t->Center_Coord()))
+                continue;
             bool yard = false, factory = false, other = false;
             if (kind == RTTI_BUILDING && ((BuildingClass *)t)->Class) {
                 yard = ((BuildingClass *)t)->Class->IsConstructionYard;
@@ -533,7 +541,7 @@ extern "C" int ra2_switch_cycle_base(void)
                 BuildingTypeClass const *deployed = ((UnitClass *)t)->Class->DeploysInto;
                 yard = deployed && deployed->IsConstructionYard;
             }
-            if (pass == 0 ? yard : pass == 1 ? factory : other)
+            if (pass == 0 ? yard : pass == 1 ? factory : pass == 2 ? other : sw_own_unit(t))
                 list[n++] = t;
         }
         if (!pass)

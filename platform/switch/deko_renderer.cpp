@@ -433,7 +433,9 @@ void DekoRenderer::present(const void *pixels, int width, int height, int pitch,
         impl_->hud_rows = hud_rows;
     const bool show_wheel = impl_->hud_rows && overlay->wheel.layer;
     ubo->ui_info[1] = show_wheel ? overlay->wheel.x : 0;
-    ubo->ui_info[2] = show_wheel ? overlay->wheel.y : 0;
+    // The status strip ends where the map does.
+    const float map_bottom = overlay && overlay->map.full.h > 0 ? overlay->map.full.y + overlay->map.full.h : height - 32;
+    ubo->ui_info[2] = show_wheel ? overlay->wheel.y : map_bottom - impl_->hud_rows;
     ubo->ui_info[3] = show_wheel ? ProductionWheel::radius * overlay->wheel.scale : -impl_->hud_rows;
     ubo->map = overlay ? overlay->map : MapView{};
     if (overlay && overlay->radar.active()) {

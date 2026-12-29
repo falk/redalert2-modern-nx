@@ -140,6 +140,7 @@ bool switch_text_input_active();
 bool switch_focus_at(int x, int y);
 void switch_open_keyboard();
 extern "C" int ra2port_menu_jump(int direction, int repeat, int *x, int *y);
+extern "C" int ra2port_menu_back(int *x, int *y);
 
 struct TouchPoint {
     bool down = false;
@@ -1163,6 +1164,8 @@ void release_selection(int cx, int cy)
     }
 }
 
+bool escape_down = false; // by Plus
+
 void release_menu_keys()
 {
     menu_pad = {};
@@ -2118,8 +2121,8 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
             post_lbutton(false, cx, cy);
             post_rbutton(false, cx, cy);
             release_menu_keys();
-            if (kHeld & ~kDown & HidNpadButton_Plus)
-                post_key(kVK_ESCAPE, false);
+            if (escape_down)
+                post_key(kVK_ESCAPE, escape_down = false);
             menu_touch = false;
             switch_open_keyboard();
             input_resume_ns = armTicksToNs(armGetSystemTick()) + keyboard_quiet_ns;
@@ -2220,6 +2223,23 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
                 menu_pad = {};
         }
         menu_key(HidNpadButton_Minus, kVK_RETURN);
+        // Plus presses the dialog's own Back, Cancel or Resume. Without one, and
+        // in movies, it is Escape (below).
+        if ((kDown & HidNpadButton_Plus) && !movie && !(kHeld & select_buttons)) {
+            finish_menu_click();
+            const int back = ra2port_menu_back(&cx, &cy);
+            if (back > 0) {
+                cx = std::clamp(cx, 0, g_game_w - 1);
+                cy = std::clamp(cy, 0, g_game_h - 1);
+                g_cursor_x = float(cx);
+                g_cursor_y = float(cy);
+                menu_cursor_dirty = true;
+                menu_click(true, cx, cy);
+                menu_click(false, cx, cy);
+            }
+            if (back)
+                kDown &= ~u64(HidNpadButton_Plus);
+        }
         poll_map_touch(false, touch, second_touch, false, armTicksToNs(now));
     } else {
         // ---- Battlefield controls ----
@@ -2415,9 +2435,9 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
 
     // Global Plus hotkey (Esc / Options menu)
     if (kDown & HidNpadButton_Plus)
-        post_key(kVK_ESCAPE, true);
-    if (kUp & HidNpadButton_Plus)
-        post_key(kVK_ESCAPE, false);
+        post_key(kVK_ESCAPE, escape_down = true);
+    if ((kUp & HidNpadButton_Plus) && escape_down)
+        post_key(kVK_ESCAPE, escape_down = false);
 
     // Fast pan and precise aim can be used together without changing graphics.
     constexpr u64 clicks = HidNpadButton_StickL | HidNpadButton_StickR;

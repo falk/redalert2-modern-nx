@@ -2575,6 +2575,49 @@ extern "C" int ra2port_menu_jump(int direction, int repeat, int *x, int *y)
     return tell(targets[to], "from", current >= 0 ? (int)win(targets[current])->id : -1);
 }
 
+// The way out of the topmost dialog, for the Switch's Plus: the middle of its Cancel, No, Back or Resume button, or of
+// a lone OK or Continue, in screen pixels. Of an open drop-down list: its box, where a click closes it. Returns 0 if there is
+// none (the main menu, the score screen) and -1 while something is being dragged.
+extern "C" int ra2port_menu_back(int *x, int *y)
+{
+    static const bool log = getenv("RA2_NATIVE_DIALOG_LOG") != nullptr;        // tests/menu_dpad.py reads it
+    auto go = [&](HWND h) {
+        menu_place(h, x, y);
+        if (log) fprintf(stderr, "menu jump: %s %d back 0 at %d,%d\n", win(h)->cls.c_str(), (int)win(h)->id, *x, *y);
+        return 1;
+    };
+    if (is_class(capture_hwnd, "ComboDropWin")) {
+        MenuRows rows(capture_hwnd, true);
+        return rows.owner ? go(rows.owner) : -1;
+    }
+    HWND out = nullptr, only = nullptr;
+    int buttons = 0;
+    bool score = false;
+    size_t best = SIZE_MAX;
+    // Cancel, No, the Enhancements page's Cancel, the games' other Cancels, Resume Mission and Back.
+    static const int ways_out[] = {2, 7, 32515, 1472, 1738, 1653, 1670};
+    for (HWND h : menu_targets()) {
+        Window *w = win(h);
+        int kind = w->style & 0xF;
+        if (!is_class(h, "Button") || (kind != 0 && kind != 1 && kind != 11)) continue;    // push buttons only
+        if (w->id == 1006) return 0;                     // the main menu, where 1670 is the movies
+        score |= w->id == 1745;                          // Continue; beside it 1472 quits
+        ++buttons;
+        only = h;
+        size_t rank = std::find(std::begin(ways_out), std::end(ways_out), (int)w->id) - std::begin(ways_out);
+        if (rank < std::size(ways_out) && rank < best) {
+            best = rank;
+            out = h;
+        }
+    }
+    if (score) out = nullptr;
+    // OK, Return or Continue on its own.
+    static const int notices[] = {1, 1454, 1473, 1059, 1745};
+    if (!out && buttons == 1 && std::find(std::begin(notices), std::end(notices), (int)win(only)->id) != std::end(notices)) out = only;
+    if (!out) return 0;
+    return capture_hwnd ? -1 : go(out);
+}
+
 // Scripted input (platform/sdl/host.cpp): the time the k-th dialog (1-based)
 // was shown, in the port's millisecond clock, and that clock's now; -1 while
 // fewer have been shown (Scout1119, M14).

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The D-pad in the games' menus (port/src/user32.cpp ra2port_menu_jump), as the Switch uses it.
 
-The input script's `jump` presses it and `press` clicks where it put the pointer, so no position is written here: the
+The input script's `jump` presses it, `jump back` finds the button that Plus presses (ra2port_menu_back), and `press`
+clicks where they put the pointer, so no position is written here: the
 main menu, the Options with their row of volume sliders, the Enhancements page, the campaign's sides and difficulty, and
 Skirmish with a drop-down and the map list. The sound goes nowhere. The window pictures stay in --work.
 
@@ -18,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_process  # noqa: E402
 
+NOTHING = -1     # Plus finds no button
 SINGLE, OPTIONS, CAMPAIGN, SKIRMISH, BACK = 1667, 1372, 1672, 1401, 1670
 ALLIES, BOOT_CAMP, SOVIETS, DIFFICULTY = 1770, 1771, 1772, 1295
 NAME, COUNTRY, COLOUR, START, MAP, SKIRMISH_BACK = 1696, 1697, 1698, 1559, 1450, 1472
@@ -25,7 +27,7 @@ TYPES, MAPS, USE_MAP, RANDOM_MAP = 1771, 1363, 1733, 1411
 KEYBOARD, NETWORK, ENHANCEMENTS, HIDDEN_OBJECTS, MUSIC, SOUND, VOICE = 1486, 1485, 32640, 1540, 1327, 1330, 1334
 OK, ORIGINAL, ENHANCED, CANCEL = 32514, 32512, 32513, 32515
 
-D, U, L, R = 'down', 'up', 'left', 'right'
+D, U, L, R, PLUS = 'down', 'up', 'left', 'right', 'back'
 
 
 def steps(game):
@@ -38,25 +40,25 @@ def steps(game):
     if not ra2:
         campaign += [(D, SOVIETS)]
     column = [(D, KEYBOARD), (D, NETWORK), (D, ENHANCEMENTS)]
-    page = [(D, OK), (D, ORIGINAL), (D, ENHANCED), (D, CANCEL)]
+    page = [(D, OK), (D, ORIGINAL), (D, ENHANCED), (D, CANCEL), (U, ENHANCED), (PLUS, CANCEL)]
     return [
         # The two network games between Single Player and Options.
-        ['move 1279 100', (D, SINGLE), (D, None), (D, None), (D, OPTIONS), 'press'],
+        ['move 1279 100', (PLUS, NOTHING), (D, SINGLE), (D, None), (D, None), (D, OPTIONS), 'press'],
         # Across the volumes with Up and Down, and past the last one's end back to the column.
         ['move 1279 100'] + column + [(D, BACK), (L, VOICE), (L, VOICE, 'value'), (U, SOUND), (U, MUSIC),
          (U, HIDDEN_OBJECTS), (D, MUSIC), (D, SOUND), (D, VOICE), (R, VOICE, 'value'), 'dump', 'move 1279 100'] + column + ['press'],
         ['move 1279 100'] + page + ['dump', 'press'],
-        ['move 1279 100'] + column + [(D, BACK), 'press'],
+        ['move 1279 100'] + column + [(PLUS, BACK), 'press'],
         ['move 1279 100', (D, SINGLE), 'press'],
         [(D, CAMPAIGN), 'press'],
-        campaign + ['dump', (D, BACK), 'press'],
+        campaign + ['dump', (PLUS, BACK), 'press'],
         [(D, CAMPAIGN), (U, BACK), (U, SKIRMISH), 'press'],
-        [(D, NAME), (R, COUNTRY), 'press', (D, COUNTRY, 'row 2'), (D, COUNTRY, 'row 3'), (U, COUNTRY, 'row 2'), 'dump',
+        [(D, NAME), (R, COUNTRY), 'press', (D, COUNTRY, 'row 2'), (PLUS, COUNTRY), 'press', 'press', (D, COUNTRY, 'row 2'), (D, COUNTRY, 'row 3'), (U, COUNTRY, 'row 2'), 'dump',
          'press', (R, COLOUR), (L, COUNTRY), 'move 1279 100', (D, START), (D, MAP), 'press'],
         [(D, TYPES), (R, MAPS)] + [(D, MAPS, 'row %d' % n) for n in (1, 2, 3)] +
         [('down repeat', MAPS, 'row %d' % n) for n in range(4, 24)] +
-        ['dump', (U, MAPS, 'row 22'), (R, None), 'move 1279 100', (D, USE_MAP), (D, RANDOM_MAP), (D, SKIRMISH_BACK), 'press'],
-        ['move 1279 100', (D, START), (D, MAP), (D, SKIRMISH_BACK), 'press'],
+        ['dump', (U, MAPS, 'row 22'), (R, None), 'move 1279 100', (D, USE_MAP), (D, RANDOM_MAP), (PLUS, SKIRMISH_BACK), 'press'],
+        ['move 1279 100', (D, START), (D, MAP), (PLUS, SKIRMISH_BACK), 'press'],
     ]
 
 
@@ -123,7 +125,10 @@ def main():
             got = done[n] if n < len(done) else 'not played'
             n += 1
             what = s[2] if len(s) > 2 else ''
-            if got == 'not played' or (s[1] and (not got or got[0] != s[1] or not got[1].startswith(what))):
+            if s[1] == NOTHING:
+                if got is not None:
+                    failures.append('screen %d: %s went to %s, want nothing' % (k, s[0], got))
+            elif got == 'not played' or (s[1] and (not got or got[0] != s[1] or not got[1].startswith(what))):
                 failures.append('screen %d: %s went to %s, want %s %s' % (k, s[0], got, s[1], what))
     for f in failures[:12]:
         print('FAIL: ' + f)
