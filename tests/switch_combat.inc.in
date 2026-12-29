@@ -11,8 +11,9 @@ void combat_test_start()
     setenv("RA2_NATIVE_ORDERS", R"orders(@combat_orders@)orders", 1);
 }
 
-// Harness orders execute after game_frame. Attribute the interval ending
-// at the next presentation to the loop that issued the order.
+// Harness orders execute after game_frame, and each loop presents before its
+// game step. Attribute the interval that holds the next step to the loop that
+// issued the order.
 struct CombatSample { unsigned work_us, interval_us; };
 static CombatSample combat_samples[1500];
 static int combat_loop;
@@ -20,8 +21,8 @@ void combat_sample(uint64_t previous, uint64_t start, uint64_t end)
 {
     // A modal wheel may present several times in one simulation loop.
     // Keep the worst interval and its corresponding work measurement.
-    if (combat_loop > 0 && combat_loop < 1500) {
-        auto &sample = combat_samples[combat_loop];
+    if (combat_loop > 1 && combat_loop <= 1500) {
+        auto &sample = combat_samples[combat_loop - 1];
         unsigned interval = unsigned(armTicksToNs(end-previous)/1000);
         if (interval > sample.interval_us)
             sample = {unsigned(armTicksToNs(start-previous)/1000), interval};
@@ -31,8 +32,8 @@ void combat_sample(uint64_t previous, uint64_t start, uint64_t end)
 void combat_test_frame(int frame)
 {
     combat_loop = frame;
-    if (frame == 1500) {
-        for (int i = 91; i < frame; ++i) {
+    if (frame == 1501) {
+        for (int i = 91; i < 1500; ++i) {
             const auto &s = combat_samples[i];
             if (s.interval_us > 18000 || i % 120 == 0 || i == 141 ||
                 i == 421 || i == 701 || i == 961)

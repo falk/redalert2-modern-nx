@@ -11,6 +11,7 @@
 #include <cstring>
 #include <cstdint>
 #include <tuple>
+#include <type_traits>
 #include <vector>
 #include <zlib.h>
 #ifdef __ARM_FEATURE_CRC32
@@ -248,7 +249,7 @@ bool enable(bool enabled)
 const void *compose(const void *src, int width, int height, int &pitch, MapView &map)
 {
     if (!pack.active || !src || width<=0 || height<=0 || width>W || height>H ||
-        pitch<width*2 || pitch%2 || !map.valid(width,height) || map.scale()>.5f) return src;
+        pitch<width*2 || pitch%2 || !map.valid(width,height) || !map.shows_artwork()) return src;
     const auto &f=map.full;
     auto &v=map.shown;
     int dx=int(f.x), dy=int(f.y), sx=int(std::floor(v.x)), sy=int(std::floor(v.y));
@@ -256,13 +257,23 @@ const void *compose(const void *src, int width, int height, int &pitch, MapView 
     // A zoom anchored at the cursor can start on the second half of a
     // texel. Drop that first subpixel without ever writing into the HUD.
     int left = int(2*(v.x-sx)), top = int(2*(v.y-sy));
+    const bool half_step=map.one_and_a_half();
+    if (half_step) {
+        // Work in pairs of game pixels, each three pixels on the screen. The
+        // crop starts on a screen pixel, so it may begin inside a pair.
+        int x=int(std::lround(v.x*1.5f)), y=int(std::lround(v.y*1.5f));
+        if (x<0 || y<0) return src;
+        left=x%3; top=y%3;
+        sx=x/3*2; sy=y/3*2;
+        cols=(left+int(f.w)+2)/3*2; rows=(top+int(f.h)+2)/3*2;
+    }
     if (sx<0 || sy<0 || sx+cols>width || sy+rows>height ||
-        cols*2-left>int(f.w)+1 || rows*2-top>int(f.h)+1) return src;
+        (!half_step && (cols*2-left>int(f.w)+1 || rows*2-top>int(f.h)+1))) return src;
     auto *pixels=static_cast<const uint16_t*>(src);
     int stride=pitch/2;
     pack.output.resize(width*height);
-    const int outW=std::min(int(f.w),2*cols-left);
-    const int outH=std::min(int(f.h),2*rows-top);
+    const int outW=half_step ? int(f.w) : std::min(int(f.w),2*cols-left);
+    const int outH=half_step ? int(f.h) : std::min(int(f.h),2*rows-top);
     if (outW<=0 || outH<=0) return src;
     // The map is fully overwritten below. Copy only the surrounding UI.
     for (int j=0; j<height; ++j) {
@@ -299,12 +310,32 @@ const void *compose(const void *src, int width, int height, int &pitch, MapView 
         }
         return matches;
     };
+    auto half_band=[=](int first,int end) {
+        int matches=0;
+        alignas(16) uint16_t expanded[4][W*4/3+8];
+        const uint16_t *const lines[4]={expanded[0]+left,expanded[1]+left,expanded[2]+left,expanded[3]+left};
+        for (int j=first; j<end; ++j) {
+            for (int k=0; k<2; ++k) {
+                int offset=(sy+2*j+k)*W+sx;
+                matches+=expand_row<true>(pixels+(sy+2*j+k)*stride+sx,cols,pack.detail.colors.data()+offset,
+                    pack.detail.pixels.data()+4*offset,pack.terrain.colors.data()+offset,
+                    pack.terrain.pixels.data()+4*offset,expanded[2*k],expanded[2*k+1]);
+            }
+            for (auto &line : expanded) shrink_row<true>(line,cols/2);
+            for (int part=0; part<3; ++part) {
+                int y=3*j+part-top;
+                if (y>=0 && y<outH) shrink_column(lines,part,outW,pack.output.data()+(dy+y)*width+dx);
+            }
+        }
+        return matches;
+    };
+    auto run_bands=[&](auto &band, int rows) {
     int matches=0;
 #if defined(__SWITCH__) || defined(RA2_TEST_WORKERS)
     // Each job owns both output rows and the matching detail stamps.
     // Join before changing the view or letting the game draw again.
-    if (cols*rows>=32768) {
-        struct Job { decltype(band) *fn; int first,end,result; };
+    if (outW*outH>=131072) {
+        struct Job { std::remove_reference_t<decltype(band)> *fn; int first,end,result; };
         Job jobs[]={{&band,0,rows/3,0},{&band,rows/3,2*rows/3,0}};
         auto run=[](void *ctx) {
             auto &j=*static_cast<Job *>(ctx);
@@ -323,6 +354,10 @@ const void *compose(const void *src, int width, int height, int &pitch, MapView 
     {
         matches=band(0,rows);
     }
+    return matches;
+    };
+    // The wider view needs more of the stamps, but no larger picture.
+    int matches=half_step ? run_bands(half_band,rows/2) : run_bands(band,rows);
     if (!matches) return src;
     if (!pack.logged) {
 #ifdef __SWITCH__
@@ -332,7 +367,8 @@ const void *compose(const void *src, int width, int height, int &pitch, MapView 
         std::fprintf(stderr,"Enhanced 2x: %d map pixels matched\n",matches);
         pack.logged=true;
     }
-    v={dx+2*(v.x-sx)-left,dy+2*(v.y-sy)-top,2*v.w,2*v.h};
+    if (half_step) v={float(dx),float(dy),f.w,f.h};
+    else v={dx+2*(v.x-sx)-left,dy+2*(v.y-sy)-top,2*v.w,2*v.h};
     pitch=width*2;
     return pack.output.data();
 }

@@ -128,9 +128,9 @@ In the main menu these settings are under **Options → Enhancements**. During a
 
 Choose **Original** for nearest-neighbor pixels without effects or **Enhanced** for sharp scaling, low RCAS sharpening, subtle debanding and vibrance. Enhanced is the default for new settings. Glow is off in both presets. Map zoom leaves the sidebar, command bar, notifications and wheel at their usual size.
 
-**Desktop CRT** simulates a flat PC monitor on the battlefield. Light and Medium blend a small amount of horizontal detail. At 720p the effect skips the grille and adds subtle scanlines only at 2× and 3×. Both presets leave it off. Menus, the wheel, sidebar and command bar stay clear.
+**Desktop CRT** simulates a flat PC monitor on the battlefield. Light and Medium blend a small amount of horizontal detail. At 720p the effect skips the grille and adds subtle scanlines only at 2×. Both presets leave it off. Menus, the wheel, sidebar and command bar stay clear.
 
-**Map zoom** sets 1×, 2× or 3× when you resume, start or load a game. **Zoom steps** controls R3 + D-pad up/down during play. Integer switches between 1× and 2× by default. Choose 3× in Map zoom to include it in the shortcut range. Fine uses smaller 15% steps. The shortcuts zoom around the pointer and leave the saved value unchanged.
+**Map zoom** sets 1×, 1.5× or 2× when you resume, start or load a game. **Zoom steps** controls R3 + D-pad up/down during play. Normal goes through the same three levels. Fine uses smaller 15% steps up to 2×. The shortcuts zoom around the pointer and leave the saved value unchanged.
 
 **Cursor size** draws the game's cursor at 1×, 1.5× or 2×, independent of map zoom. **Button help** turns the line at the top of the map on or off. **Cursor stick** chooses the stick that moves the cursor. Presets leave these three unchanged.
 
@@ -148,10 +148,10 @@ Both games can use the same optional 2× packs. Choose one to display at a time.
 ### Install and enable a pack
 
 1. Before launching either game, copy one or both `.r2hd` files to `/switch/redalert2_saves/` on the SD card. Use this folder for both games, including Yuri’s Revenge. Keep the original game files installed.
-2. Open **Options → Enhancements**, or **Plus → Game Controls → Enhancements** during a mission. Choose **Enhanced**, set **Map zoom** to **2×** and select **Waifu2x** or **Yuri HD-2D** under **HD artwork**.
+2. Open **Options → Enhancements**, or **Plus → Game Controls → Enhancements** during a mission. Set **Map zoom** to **1.5×** or **2×** and select **Waifu2x** or **Yuri HD-2D** under **HD artwork**.
 3. Press **OK**. Each game saves its own choice. To disable a pack, select **Off**.
 
-At 3× the game scales the same 2× detail. Below 2× or with **Original** or **Custom**, the game uses the regular artwork. Changing an effect such as **Desktop CRT** switches the preset to **Custom**. To compare Enhanced with Original at 2×, center both sticks, hold L3 and press R3.
+The artwork shows at 1.5× and 2×, with any effects. At 1× and between the levels, where only Fine zoom steps go, and with the **Original** preset, the game uses the regular artwork. To compare Enhanced with Original at 2×, center both sticks, hold L3 and press R3.
 
 ### PC requirements
 
@@ -215,7 +215,10 @@ Run the controller simulator from the repository root.
 c++ -std=c++17 -O2 tests/switch_controls.cpp -o /tmp/switch-controls
 /tmp/switch-controls --trace
 for ms in 1 4 8 16 17 33; do /tmp/switch-controls "$ms" || exit 1; done
+for ms in 1 4 8 16; do /tmp/switch-controls "$ms" --mission || exit 1; done
 ```
+
+With `--mission` the game steps come 30 times a second instead of 60.
 
 The simulator runs the Switch input handler, construction queues and wheel renderer with a simulated clock, controller, factories and match. It checks stick response at every degree, how the cursor jumps onto and follows units, clicks while it moves, selection boxes on a scrolling map, attack-moves on the map and the large radar, orders through a selected group, both stick layouts, touch beside the buttons, zoomed drag boundaries, wheel navigation, thumb reach during combat, held inputs, pause transitions, queue ordering, placement cancellation, the trip to the base and back, moving a building square by square, the D-pad in menus and pixel boundaries. It does not measure console latency or run the game AI.
 
@@ -227,7 +230,15 @@ Run `python3 -B tests/switch_graphics.py` with ModernGL and EGL to check the dis
 
 Launch in full application mode for archive caching. The port keeps read-only copies of the original game and language MIX archives in RAM. The tested installation uses about 320 MiB for RA2 or 595 MiB for YR, capped at 640 MiB. This is separate from the optional compressed artwork and its 32 MiB decoded cache. The first menu can take longer to appear. The game reads other files including saves, movies and music through their usual paths. Applet mode skips these archive copies.
 
-Normal-speed gameplay uses the display's refresh interval. Tactical slow motion retains the game timer. Performance measurements from nxlink or the diagnostic log are CPU submission intervals after presentation. Long intervals can interrupt pacing even when a one-second average rounds to 60 FPS. Test without taking screenshots during the measured interval.
+The cursor and the map move at 60 pictures a second. The game itself advances in steps: 60 a second in a skirmish at the fastest speeds, and 30 in a mission, where the original engine fixes the speed. Units, effects and building progress move once per step.
+
+Missions, slower skirmish speeds and tactical slow motion give each step two or more display refreshes. For the refreshes in between, `platform/switch/step_pacer.hpp` shows the last picture again with the cursor in its new place, or has the game draw the map again if you have scrolled. A picture that could delay the next step is left out, so big battles still slow down to the game's own rate. Network games keep their own pacing.
+
+Steps follow the display, at 16.7 ms for each 16 ms of the original timer. A mission runs at 30 steps a second instead of 31.25, which is 4% slower.
+
+In nxlink or the diagnostic log, `fps` counts pictures and `steps` counts game steps. `work` is the average time a step takes, and `map` the current estimate for an extra picture of the map. The `pace` values are the intervals between pictures on the CPU. Nothing is drawn between steps while neither the cursor nor the map moves, so 30 FPS is normal then. Test without taking screenshots during the measured interval.
+
+Run `c++ -std=c++17 tests/switch_pacing.cpp -o /tmp/pacing && /tmp/pacing` to check the pacing against a simulated display.
 
 On Switch, both games preload construction art, reusable warhead effects and destruction animations for placed buildings when a scenario starts. The first shroud refresh scans the map. Subsequent refreshes revisit changed cells and their neighbours in the original order. Run the standalone comparison with `c++ -std=c++17 -O2 tests/switch_shroud.cpp -o /tmp/switch-shroud && /tmp/switch-shroud`.
 

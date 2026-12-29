@@ -22,10 +22,10 @@ struct Graphics {
         {"Debanding", "Smooth gradients in smoke, water and fog.", 2, {"Off", "On"}},
         {"Selective glow", "Add a halo to bright lights and explosions.", 2, {"Off", "On"}},
         {"Vibrance", "Increase contrast and boost muted colors.", 2, {"Off", "On"}},
-        {"Desktop CRT", "Tight beam focus and subtle scanlines at 2x and 3x. Map only.", 3, {"Off", "Light", "Medium"}},
-        {"Map zoom", "Set the map size now and for new games. The interface stays at 1x.", 3, {"1x", "2x", "3x"}},
-        {"Zoom steps", "The zoom buttons switch between 1x and 2x or go in smaller steps.", 2, {"Integer", "Fine"}},
-        {"HD artwork", "Use Enhanced and 2x or 3x map zoom. OK loads the selected pack.", 3,
+        {"Desktop CRT", "Tight beam focus, and subtle scanlines at 2x. Map only.", 3, {"Off", "Light", "Medium"}},
+        {"Map zoom", "Set the map size now and for new games. The interface stays at 1x.", 3, {"1x", "1.5x", "2x"}},
+        {"Zoom steps", "The zoom buttons go through 1x, 1.5x and 2x or in smaller steps.", 2, {"Normal", "Fine"}},
+        {"HD artwork", "Shows at 1.5x and 2x map zoom, not with Original. OK loads it.", 3,
          {"Waifu2x", "Yuri HD-2D", "Off"}},
         {"Cursor stick", "The stick that moves the cursor. The other one moves the map.", 2, {"Left", "Right"}},
         {"Cursor size", "Size of the game's cursor. It stays the same at any map zoom.", 3, {"1x", "1.5x", "2x"}},
@@ -37,13 +37,16 @@ struct Graphics {
     // Zoom is independent of the two appearance presets.
     struct Zoom {
         int level = 0, fine = 0;
-        double factor() const { return level + 1.0; }
+        double factor() const { return 1.0 + .5 * level; }
         double step(double current, bool in) const
         {
-            double limit = level == 2 ? 3.0 : 2.0;
             if (fine)
-                return std::clamp(current * (in ? 1.15 : 1.0 / 1.15), 1.0, limit);
-            return in ? (current < 2.0 ? 2.0 : limit) : (current > 2.0 ? 2.0 : 1.0);
+                return std::clamp(current * (in ? 1.15 : 1.0 / 1.15), 1.0, 2.0);
+            // The next level from here, also after fine steps. The game
+            // multiplies its zoom, so allow for rounding.
+            constexpr double slack = 1e-6;
+            if (in) return current < 1.5 - slack ? 1.5 : 2.0;
+            return current > 1.5 + slack ? 1.5 : 1.0;
         }
     } zoom, pending_zoom;
     static constexpr int zoom_row = 6, steps_row = 7, art_row = 8, controls_row = 9;
@@ -107,7 +110,7 @@ struct Graphics {
                        &s[3], &s[4], &z.level, &z.fine, &s[5], &art, &c[0], &c[1], &c[2]);
         fclose(f);
         if (!((version == 1 && n == 6) || (version == 2 && n == 8) || (version == 3 && n == 9) ||
-              (version == 4 && n == 10) || (version == 5 && n == 13)) || !valid(art_row, art))
+              (version == 4 && n == 10) || ((version == 5 || version == 6) && n == 13)) || !valid(art_row, art))
             return;
         for (int i = 0; i < int(c.size()); ++i)
             if (!valid(controls_row + i, c[i]))
@@ -116,6 +119,8 @@ struct Graphics {
             if (!valid(i, s[i]))
                 return;
         if (!valid(zoom_row, z.level) || !valid(steps_row, z.fine)) return;
+        // Up to version 5 the levels were 1x, 2x and 3x.
+        if (version < 6 && z.level) z.level = 2;
         current = s;
         zoom = z;
         artwork = art;
@@ -133,10 +138,13 @@ struct Graphics {
         FILE *f = fopen(file.c_str(), "w");
         if (!f)
             return false;
-        int n = fprintf(f, "v5 %d %d %d %d %d %d %d %d %d %d %d %d\n", current[0], current[1], current[2], current[3],
+        int n = fprintf(f, "v6 %d %d %d %d %d %d %d %d %d %d %d %d\n", current[0], current[1], current[2], current[3],
                         current[4], zoom.level, zoom.fine, current[5], artwork, controls[0], controls[1], controls[2]);
         return fclose(f) == 0 && n > 0;
     }
+    // The HD artwork row alone decides, whatever the effects are set to. Only
+    // the Original preset, for comparing, also hides the artwork.
+    bool shows_artwork() const { return current != presets[1]; }
     void cycle()
     {
         current = current == presets[0] ? presets[1] : presets[0];

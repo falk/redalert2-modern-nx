@@ -1,6 +1,6 @@
 # Red Alert 2 & Yuri’s Revenge for Nintendo Switch
 
-This Switch port is a fork of [meastes/redalert2-modern](https://github.com/meastes/redalert2-modern). Both games run natively with dual-stick controls, radial menus and integer map zoom.
+This Switch port is a fork of [meastes/redalert2-modern](https://github.com/meastes/redalert2-modern). Both games run natively with dual-stick controls, radial menus and map zoom.
 
 **Source preview.** Play the campaigns or battle the AI in skirmishes. Campaign testing is still underway. Multiplayer is disabled and isn’t a current goal for the Switch port.
 

@@ -111,6 +111,7 @@ u64 armTicksToNs(u64 t)
     return t;
 }
 int step_ms = 16;
+u64 frame_ns = 16666666; // a game step: twice as long in a mission
 bool trace = false, dialog = false, movie = false;
 struct Event {
     unsigned msg, key;
@@ -219,7 +220,6 @@ extern "C" int ra2_switch_view(int *x, int *y)
 double test_zoom = 1.0;
 double ra2_native_zoom() { return test_zoom; }
 void ra2_native_zoom_by(double factor, double, double) { test_zoom *= factor; }
-void ra2_switch_set_slowmo(int) {}
 int last_army_scope = -1;
 int ra2_switch_select_army(int all_map)
 {
@@ -466,12 +466,12 @@ bool attacks() { return undispatched ? attack_mode : dispatched_attack; }
 TouchPoint test_second_touch{};
 void tick(u64 buttons = 0, int rx = 0, int ry = 0, int lx = 0, int ly = 0, TouchPoint touch = {})
 {
-    static u64 frame_deadline = clock_ns + 16666666;
+    static u64 frame_deadline = clock_ns + frame_ns;
     clock_ns += step_ms * 1000000ull;
     if (clock_ns >= frame_deadline && battlefield_active()) {
         run_frame();
         update_construction();
-        frame_deadline = clock_ns + 16666666;
+        frame_deadline = clock_ns + frame_ns;
     }
     u64 change = held ^ buttons;
     held = buttons;
@@ -1400,7 +1400,7 @@ void boxes()
     tick(ZR);
     push(500, 32767, 9000, ZR);
     CHECK(selecting && test_view_x > 100);
-    wait_ms(20, ZR);
+    wait_ms(40, ZR);
     CHECK(std::abs(test_corner_x - (1000 - test_view_x)) <= 1 && std::abs(test_corner_y - (300 - test_view_y)) <= 1);
     CHECK(!boxes_added);
     const int end_x = int(g_cursor_x), end_y = int(g_cursor_y);
@@ -3058,10 +3058,11 @@ void graphics_and_aim()
         graphics.accept();
         CHECK(graphics.effects() == 13 + 16 * strength && graphics.zoom.factor() == 1);
     }
-    for (auto key : {X, X, Y, Y}) {
+    // Through the levels and back, stopping at both ends.
+    for (auto [key, zoom] : {std::pair{X, 1.5}, {X, 2.}, {X, 2.}, {Y, 1.5}, {Y, 1.}, {Y, 1.}}) {
         tap(HidNpadButton_StickL | key);
         zoom_request.apply();
-        CHECK(test_zoom == (key == X ? 2.0 : 1.0));
+        CHECK(std::abs(test_zoom - zoom) < 1e-9);
     }
     CHECK(!count(kWM_KEYDOWN));
     graphics.begin();
@@ -3071,13 +3072,17 @@ void graphics_and_aim()
     CHECK(graphics.value(G::zoom_row) == 0);
     graphics.set_value(G::zoom_row, 2);
     graphics.accept();
+    CHECK(graphics.zoom.factor() == 2.0);
+    // Two quick taps count from the level that is on its way.
+    test_zoom = 1;
     tap(HidNpadButton_StickL | X);
     tap(HidNpadButton_StickL | X);
-    zoom_request.apply();
-    CHECK(test_zoom == 3.0);
-    tap(HidNpadButton_StickL | Y);
     zoom_request.apply();
     CHECK(test_zoom == 2.0);
+    // After fine steps the buttons continue at the next level.
+    CHECK(graphics.zoom.step(1.15, true) == 1.5 && graphics.zoom.step(1.15, false) == 1.0);
+    CHECK(graphics.zoom.step(1.75, true) == 2.0 && graphics.zoom.step(1.75, false) == 1.5);
+    CHECK(graphics.zoom.step(1.5 - 1e-12, true) == 2.0 && graphics.zoom.step(1.5 + 1e-12, false) == 1.0);
     graphics.begin();
     graphics.set_value(G::zoom_row, 0);
     graphics.set_value(G::steps_row, 1);
@@ -3093,7 +3098,7 @@ void graphics_and_aim()
     for (auto key : {HidNpadButton_Up, HidNpadButton_Down}) {
         tap(HidNpadButton_StickR | key);
         zoom_request.apply();
-        CHECK(test_zoom == (key == HidNpadButton_Up ? 2.0 : 1.0));
+        CHECK(std::abs(test_zoom - (key == HidNpadButton_Up ? 1.5 : 1.0)) < 1e-9);
     }
     CHECK(!recalled);
     // The three rows for the controls: cancel, accept, save and load, old files.
@@ -3121,14 +3126,46 @@ void graphics_and_aim()
             fclose(f);
             G old;
             old.load(dir);
-            CHECK(old.controls == G{}.controls && (old.zoom.level == 1) == (text[1] == '4'));
+            // The 2x of an older file is still 2x.
+            CHECK(old.controls == G{}.controls && old.zoom.factor() == (text[1] == '4' ? 2. : 1.));
         }
+        for (auto [text, zoom] : {std::pair{"v5 1 2 0 1 0 0 1 2 1 0 1 1\n", 1.}, {"v5 1 2 0 1 0 2 1 2 1 0 1 1\n", 2.},
+                                  {"v6 1 2 0 1 0 1 1 2 1 0 1 1\n", 1.5}, {"v6 1 2 0 1 0 2 1 2 1 0 1 1\n", 2.}}) {
+            FILE *f = fopen(path.c_str(), "w");
+            fputs(text, f);
+            fclose(f);
+            G one;
+            one.load(dir);
+            CHECK(one.zoom.factor() == zoom && one.zoom.fine == 1);
+            one.accept();
+            G two;
+            two.load(dir);
+            CHECK(two.zoom.factor() == zoom);
+        }
+        // Any effect may change without losing the HD artwork.
+        G custom;
+        CHECK(custom.shows_artwork());
+        for (int row = 0; row < 6; ++row)
+            for (int v = 0; G::valid(row, v); ++v) {
+                custom.begin();
+                custom.set_value(row, v);
+                custom.accept();
+                CHECK(custom.shows_artwork());
+            }
+        custom.current = G::presets[1];
+        CHECK(!custom.shows_artwork());
         remove(path.c_str());
         rmdir(dir);
     }
     graphics.controls[0] = graphics.pending_controls[0] = 1;
     test_zoom = 1;
     map_view.full = {0, 0, 1112, 688};
+    map_view.crop(.4, .6, 1112 / 1.5, 688 / 1.5);
+    CHECK(map_view.one_and_a_half() && map_view.shows_artwork());
+    for (auto [zoom, hd] : {std::pair{1., false}, {1.15, false}, {1.52, false}, {1.75, false}, {2., true}}) {
+        map_view.crop(0, 0, 1112 / zoom, 688 / zoom);
+        CHECK(map_view.shows_artwork() == hd && !map_view.one_and_a_half());
+    }
     map_view.crop(.4, .6, 556, 344);
     CHECK(map_view.valid(1280, 720) && !map_view.valid(800, 600));
     CHECK(map_view.shows_game_pixel(0, 0) && map_view.shows_game_pixel(555, 343));
@@ -4124,6 +4161,8 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++)
         if (!strcmp(argv[i], "--trace"))
             trace = true;
+        else if (!strcmp(argv[i], "--mission"))
+            frame_ns = 33333333;
         else
             step_ms = atoi(argv[i]);
     CHECK(step_ms >= 1 && step_ms <= 33);
@@ -4160,5 +4199,5 @@ int main(int argc, char **argv)
     map_touch_gestures();
     touch_beside_buttons();
     capacity();
-    printf("PASS simulated skirmish at %d ms per poll\n", step_ms);
+    printf("PASS simulated %s at %d ms per poll\n", frame_ns > 17000000 ? "mission" : "skirmish", step_ms);
 }

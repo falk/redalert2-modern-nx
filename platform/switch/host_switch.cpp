@@ -10,6 +10,7 @@
 #include "workers.hpp"
 #include "construction.hpp"
 #include "deko_renderer.hpp"
+#include "step_pacer.hpp"
 #include "audio_switch.hpp"
 #include "../sdl/touch.hpp"
 #include "ra2port/win32_port.hpp"
@@ -36,7 +37,7 @@ extern "C" double ra2_native_zoom(void);
 extern "C" void ra2_switch_deselect_all(void);
 extern "C" int ra2_switch_select_army(int);
 extern "C" int ra2_switch_query_hud(int *, int *, int *, int *, int *, int *);
-extern "C" void ra2_switch_set_slowmo(int);
+extern "C" bool ra2_switch_draw_map(void);
 
 extern "C" int ra2_switch_tab_count(int);
 extern "C" int ra2_switch_open_tab(int);
@@ -235,6 +236,8 @@ static double g_win_present_ms_max = 0.0;
 static double g_win_upload_ms_sum = 0.0;
 static double g_win_vsync_ms_sum = 0.0;
 static double g_win_frame_ms_max = 0.0;
+static uint32_t g_win_steps = 0;
+static double g_win_work_ms_sum = 0.0;
 static uint64_t g_last_post_present_tick = 0;
 static double g_post_dts[60] = {};
 static uint32_t g_post_dt_count = 0;
@@ -342,6 +345,15 @@ void dump_frame_ppm(const char *path, const void *pixels, int width, int height,
 #include "switch_combat.inc"
 #endif
 
+// Waits for the next game step and shows the cursor and map view moving until then.
+ra2switch::StepPacer pacer;
+// The last battlefield picture, and the cursor picture in it: its pixels change with the serial.
+ra2switch::DekoRenderer::OverlayState shown;
+uint32_t shown_cursor = 0;
+bool shown_battlefield = false;
+
+void count_picture(uint64_t started, uint64_t done);
+
 void present_now(const void *pixels, int width, int height, int pitch, int bits)
 {
     uint64_t t_now = armGetSystemTick();
@@ -388,6 +400,8 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
             g_win_upload_ms_sum = 0.0;
             g_win_vsync_ms_sum = 0.0;
             g_win_frame_ms_max = 0.0;
+            g_win_steps = 0;
+            g_win_work_ms_sum = 0.0;
             g_last_post_present_tick = 0;
             g_post_dt_count = 0;
             fflush(stderr);
@@ -395,7 +409,6 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
             double dt_ms = (double)armTicksToNs(t_now - g_last_frame_tick) * 1e-6;
             g_last_frame_tick = t_now;
             if (dt_ms > g_win_frame_ms_max) g_win_frame_ms_max = dt_ms;
-            ++g_win_frames;
         }
         if (g_capture_enabled == 1 &&
             (g_play_present_count == 2 || g_play_present_count == 20 || g_play_present_count == 60)) {
@@ -451,24 +464,40 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
     overlay.hud_unit_frac  = battlefield ? (g_hud_unit_ready ? 2.0f : (g_hud_unit_pct >= 0 ? (float)g_hud_unit_pct * 0.01f : -1.0f)) : -1.0f;
     overlay.slowmo         = battlefield && g_slowmo;
     overlay.time_s         = (float)((double)armTicksToNs(t_now - g_host_init_tick) * 1e-9);
-    const bool use_pack = battlefield && bits == 16 && graphics.current == graphics.presets[0] &&
-                          overlay.map.valid(width,height) && overlay.map.scale() <= .5f;
+    const bool use_pack = battlefield && bits == 16 && graphics.shows_artwork() &&
+                          overlay.map.valid(width,height) && overlay.map.shows_artwork();
     if (battlefield) enable_hd_pack(use_pack);
-    if (use_pack)
+    if (use_pack) {
+        const float scale = overlay.map.scale();
         pixels = ra2switch::assets::compose(pixels, width, height, pitch, overlay.map);
+        overlay.map_detail = overlay.map.scale() / scale;
+    }
     bool linear_flt = (graphics.current[0] != 0);
     uint64_t t_p0 = armGetSystemTick();
     g_renderer.present(pixels, width, height, pitch, bits, linear_flt, &overlay);
-    uint64_t t_p1 = armGetSystemTick();
-    double p_ms = (double)armTicksToNs(t_p1 - t_p0) * 1e-6;
-    if (battlefield && g_logged_first_play && g_win_frames > 0) {
-        if (g_last_post_present_tick != 0 && g_post_dt_count < 60) {
-            g_post_dts[g_post_dt_count++] = (double)armTicksToNs(t_p1 - g_last_post_present_tick) * 1e-6;
-        }
+    shown = overlay;
+    shown_cursor = overlay.cursor ? overlay.cursor->serial : 0;
+    shown_battlefield = battlefield;
+    if (battlefield) {
+        const uint64_t t_p1 = armGetSystemTick();
 #ifdef RA2_SWITCH_COMBAT_TEST
         if (g_last_post_present_tick)
             combat_sample(g_last_post_present_tick, t_now, t_p1);
 #endif
+        count_picture(t_p0, t_p1);
+    }
+}
+
+// Every picture of the battlefield, with or without a new game step.
+void count_picture(uint64_t t_p0, uint64_t t_p1)
+{
+    pacer.submitted(armTicksToNs(t_p1));
+    double p_ms = (double)armTicksToNs(t_p1 - t_p0) * 1e-6;
+    if (g_logged_first_play) {
+        ++g_win_frames;
+        if (g_last_post_present_tick != 0 && g_post_dt_count < 60) {
+            g_post_dts[g_post_dt_count++] = (double)armTicksToNs(t_p1 - g_last_post_present_tick) * 1e-6;
+        }
         g_last_post_present_tick = t_p1;
         g_win_present_ms_sum += p_ms;
         g_win_upload_ms_sum  += g_renderer.last_upload_ms();
@@ -495,13 +524,16 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
                     if (g_post_dts[k] > 25.0) ++over25;
                 }
             }
+            const double steps = win_s > 0.0 ? g_win_steps / win_s : 0.0;
+            const double work_ms = g_win_steps ? g_win_work_ms_sum / g_win_steps : 0.0;
+            const double map_ms = double(pacer.cost[ra2switch::StepPacer::Map]) * 1e-6;
             if (g_autotest_enabled == 1)
-                fprintf(stderr, "perf: in-game f=%u fps=%.1f game=%.2fms up=%.2fms vsync=%.2fms | pace p50=%.2f p95=%.2f p99=%.2f max=%.2f (>18ms=%d >25ms=%d)\n",
-                    g_play_present_count, fps, avg_game_ms, avg_up_ms, avg_vs_ms, p50, p95, p99, pmax, over18, over25);
+                fprintf(stderr, "perf: in-game f=%u fps=%.1f game=%.2fms up=%.2fms vsync=%.2fms | pace p50=%.2f p95=%.2f p99=%.2f max=%.2f (>18ms=%d >25ms=%d) | steps=%.1f work=%.2fms map=%.2fms\n",
+                    g_play_present_count, fps, avg_game_ms, avg_up_ms, avg_vs_ms, p50, p95, p99, pmax, over18, over25, steps, work_ms, map_ms);
             if (g_autotest_enabled == 1 && g_play_present_count % 1800 == 1)
                 fflush(stderr);
-            printf("perf: in-game f=%u fps=%.1f game=%.2fms up=%.2fms vsync=%.2fms | pace p50=%.2f p95=%.2f p99=%.2f max=%.2f (>18ms=%d >25ms=%d)\n",
-                   g_play_present_count, fps, avg_game_ms, avg_up_ms, avg_vs_ms, p50, p95, p99, pmax, over18, over25);
+            printf("perf: in-game f=%u fps=%.1f game=%.2fms up=%.2fms vsync=%.2fms | pace p50=%.2f p95=%.2f p99=%.2f max=%.2f (>18ms=%d >25ms=%d) | steps=%.1f work=%.2fms map=%.2fms\n",
+                   g_play_present_count, fps, avg_game_ms, avg_up_ms, avg_vs_ms, p50, p95, p99, pmax, over18, over25, steps, work_ms, map_ms);
             g_win_start_tick = t_p1;
             g_win_frames = 0;
             g_win_present_ms_sum = 0.0;
@@ -509,6 +541,8 @@ void present_now(const void *pixels, int width, int height, int pitch, int bits)
             g_win_upload_ms_sum = 0.0;
             g_win_vsync_ms_sum = 0.0;
             g_win_frame_ms_max = 0.0;
+            g_win_steps = 0;
+            g_win_work_ms_sum = 0.0;
             g_post_dt_count = 0;
         }
     }
@@ -559,9 +593,72 @@ void pump_menu_frame()
         overlay.effects = graphics.effects();
         overlay_cursor(overlay);
         menu_cursor_dirty = false;
+        shown_battlefield = false;
         g_renderer.present(nullptr, g_game_w, g_game_h, 0, 0, graphics.current[0] != 0, &overlay);
     }
 }
+
+// The display as StepPacer uses it, on the battlefield.
+struct StepDisplay {
+    static uint64_t now() { return armTicksToNs(armGetSystemTick()); }
+
+    static Event event;
+    static bool has_event()
+    {
+        static const bool ready = [] {
+            ViDisplay display;
+            const bool ok = R_SUCCEEDED(viInitialize(ViServiceType_Default)) && R_SUCCEEDED(viOpenDefaultDisplay(&display)) &&
+                            R_SUCCEEDED(viGetDisplayVsyncEvent(&display, &event));
+            printf("host_switch: game steps follow the %s\n", ok ? "display" : "timer");
+            return ok;
+        }();
+        return ready;
+    }
+    static bool wait_event(uint64_t timeout) { return R_SUCCEEDED(eventWait(&event, timeout)); }
+    static void sleep(uint64_t time) { svcSleepThread(int64_t(time)); }
+
+    static void poll() { host_pump_events(); }
+
+    // Where the player has moved the camera so far. If the game moves it, that waits for the next step.
+    int view_x = 0, view_y = 0;
+    ra2switch::DekoRenderer::OverlayState overlay;
+
+    StepDisplay() { ra2_switch_view(&view_x, &view_y); }
+
+    bool moved(ra2switch::StepPacer::Picture kind)
+    {
+        if (!shown_battlefield || !battlefield_active())
+            return false;
+        if (kind == ra2switch::StepPacer::Map) {
+            int x = view_x, y = view_y;
+            return ra2_switch_view(&x, &y) && (x != view_x || y != view_y);
+        }
+        overlay = shown;
+        overlay.cursor = nullptr;
+        overlay_cursor(overlay);
+        return bool(overlay.cursor) != bool(shown.cursor) ||
+               (overlay.cursor && (overlay.cursor_u != shown.cursor_u || overlay.cursor_v != shown.cursor_v ||
+                                   overlay.cursor->serial != shown_cursor));
+    }
+
+    void draw(ra2switch::StepPacer::Picture kind)
+    {
+        if (kind == ra2switch::StepPacer::Map) {
+            ra2_switch_view(&view_x, &view_y);
+            track_box();
+            if (ra2_switch_draw_map())
+                host_frame(0);
+            return;
+        }
+        const uint64_t start = armGetSystemTick();
+        last_submit_tick = start;
+        shown = overlay;
+        shown_cursor = overlay.cursor ? overlay.cursor->serial : 0;
+        g_renderer.present(nullptr, g_game_w, g_game_h, 0, 0, graphics.current[0] != 0, &overlay);
+        count_picture(start, armGetSystemTick());
+    }
+};
+Event StepDisplay::event;
 
 void host_present(const void *pixels, int width, int height, int pitch, int bits)
 {
@@ -662,6 +759,24 @@ bool ra2_enh_game_in_play() { return g_in_play; }
 // ---- Enhancements & native hooks expected by ra2/glue/ ----------------------
 extern "C" {
 
+// The game has drawn the picture of this step. Show it before the step is worked out.
+void ra2_switch_picture_ready(void)
+{
+    host_frame(0);
+}
+
+// The end of a step, in missions and skirmishes: `speed` is the game speed, in refreshes per step.
+void ra2_switch_wait_step(int speed)
+{
+    ++g_win_steps;
+    g_win_work_ms_sum += double(std::min<uint64_t>(StepDisplay::now() - pacer.begun, 1000000000)) * 1e-6;
+    host_frame(0); // If the picture is still waiting
+    StepDisplay display;
+    pacer.wait(display, g_slowmo ? std::max(speed, 3) : speed);
+    if (speed > 0)
+        host_pump_events();
+}
+
 int ra2_enh_rows(void) { return (int)std::size(graphics.options); }
 const char *ra2_enh_label(int i) { return graphics.valid(i,0) ? graphics.options[i].label : ""; }
 const char *ra2_enh_help(int i) {
@@ -741,7 +856,7 @@ void ra2_enh_map_view(int, int, int, int, int x, int y, int w, int h)
 void ra2_enh_map_show(double x, double y, double w, double h)
 {
     map_view.crop(x, y, w, h);
-    enable_hd_pack(graphics.current == graphics.presets[0] && map_view.scale() <= .5f);
+    enable_hd_pack(graphics.shows_artwork() && map_view.shows_artwork());
     if (battlefield_active())
         post_mouse_move(int(g_cursor_x), int(g_cursor_y));
 }

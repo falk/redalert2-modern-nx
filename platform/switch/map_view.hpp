@@ -41,6 +41,10 @@ struct MapView {
         return !shown.w || shown.contains(x + .5f, y + .5f);
     }
     float scale() const { return shown.w > 0 ? shown.w / full.w : 1.f; }
+    // Two game pixels fill exactly three on the screen.
+    bool one_and_a_half() const { return std::abs(scale() - 2.f / 3.f) < 1e-4f; }
+    // The 2x artwork fits the screen's pixels at 1.5x, and from 2x on.
+    bool shows_artwork() const { return scale() <= .5f || one_and_a_half(); }
     void to_game(int &x, int &y) const
     {
         if (!contains(x, y) || !shown.w || !shown.h)

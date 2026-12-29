@@ -44,13 +44,13 @@ params.bind_to_uniform_block(0)
 
 
 def render(zoom=1, enhanced=True, menu=False, layer=0, crt=0, cursor=None, center=(500, 300),
-           radar_src=(0, 0, 0, 0), radar_dst=(0, 0, 0, 0)):
+           radar_src=(0, 0, 0, 0), radar_dst=(0, 0, 0, 0), detail=1):
     mode = gl.LINEAR if enhanced else gl.NEAREST
     tex.filter = (mode, mode)
-    pointer = (0, 0, 0, 0)
+    pointer = (0, 0, 0, detail)
     if cursor: # As DekoRenderer::present places it
         x, y, size = cursor
-        pointer = (x + .5 - (HOT[0] + .5) * size, y + .5 - (HOT[1] + .5) * size, size, 0)
+        pointer = (x + .5 - (HOT[0] + .5) * size, y + .5 - (HOT[1] + .5) * size, size, detail)
     params.write(struct.pack("40f", 0, 0, 1, 1, -1, -1, 1, 1, *pointer,
                              .35 if enhanced else 0, 1/w, 1/h, (13 if enhanced else 0) + 16 * crt,
                              -1, -1, 0, 0, menu, *center, layer,
@@ -115,6 +115,11 @@ for zoom in (1, 1.15, 1.5, 2, 3):
             for x in range(0, 1100, zoom * 17):
                 for i in range(zoom):
                     assert pixel(frame, x+i, y+i) == pixel(frame, x, y)
+# HD artwork arrives enlarged. The CRT still draws one scanline per game row.
+even, flat, crt = render(detail=2), render(crt=2), render(crt=2, detail=2)
+assert render() == even
+rows = [sum(crt[3*y*w:3*y*w + 3*1112]) - sum(flat[3*y*w:3*y*w + 3*1112]) for y in range(8, 680)]
+assert all((a > 0) != (b > 0) for a, b in zip(rows, rows[1:]))
 radar = render(zoom=2, radar_src=(1126, 49, 140, 108), radar_dst=(206, 102, 700, 540))
 for sy in (0, 17, 107):
     for sx in (0, 29, 139):

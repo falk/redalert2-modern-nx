@@ -1056,6 +1056,27 @@ extern "C" int ra2_switch_view(int *x, int *y)
     return 1;
 }
 
+// Between two game steps, as both games draw while they wait for a network game's other players.
+extern "C" bool ra2_switch_draw_map()
+{
+    if (!TacticalMap || !PlayerPtr || SpecialDialog != 0 || !GameInFocus)
+        return false;
+    Map.Render();
+    return true;
+}
+
+// Main_Loop calls these (fixups.json): after it draws, and to wait at the end of a step.
+extern "C" void ra2_switch_picture_ready(void);
+extern "C" void ra2_switch_wait_step(int speed);
+void SW_Picture_Ready(void)
+{
+    ra2_switch_picture_ready();
+}
+void SW_Wait_Step(int speed)
+{
+    ra2_switch_wait_step(speed);
+}
+
 // Pins the first corner of a selection box to the map while the camera moves.
 extern "C" void ra2_switch_box_corner(int x, int y)
 {

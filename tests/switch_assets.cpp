@@ -2,7 +2,9 @@
 // c++ -std=c++17 tests/switch_assets.cpp platform/switch/asset_pack.cpp -lz
 #include "../platform/switch/asset_pack.hpp"
 #include "../ra2/sdk/switch_detail.h"
+#include <algorithm>
 #include <cassert>
+#include <utility>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -168,6 +170,54 @@ int main(int argc, char **argv)
             assert(output[y*640+x]==(i==1 ? 0x4209 : large[i]));
         }
     }
+    // At 1.5x two game pixels cover three on the screen. Compare every phase of
+    // the crop with the same picture enlarged to 2x and weighed by area.
+    for (int pass=0; pass<36; ++pass) {
+        int kx=pass%6+1, ky=pass/6;
+        for (int i=0;i<642*480;++i) large[i]=uint16_t(i*2654435761u>>16);
+        large[4*642+7]=0;
+        assert(ra2_detail_begin(wide,0,33,1,7,4,0,0,642,480));
+        ra2_detail_before(large.data(),1284,0,0);
+        large[4*642+7]=0x4208;
+        ra2_detail_after(large.data(),1284,0,0);
+        pitch=1284;
+        // The map ends before the frame, and its size is no multiple of three.
+        MapView crop{{0,0,601,440},{}};
+        crop.crop(kx*2/3.,ky*2/3.,601/1.5,440/1.5);
+        assert(crop.one_and_a_half());
+        auto output=(const uint16_t*)assets::compose(large.data(),640,480,pitch,crop);
+        assert(output!=large.data() && pitch==1280);
+        assert(crop.shown.x==0 && crop.shown.y==0 && crop.shown.w==601 && crop.shown.h==440);
+        auto hd=[&](int x,int y,int shift,int mask) {
+            int color=large[y/2*642+x/2];
+            if (y/2==4 && x/2==7) color=0x4209; // one step of blue from the pack
+            return color>>shift&mask;
+        };
+        const int first[3]={0,1,2}, weight[3][2]={{3,1},{2,2},{1,3}};
+        bool stamped=false;
+        for (int y=0;y<480;++y) for (int x=0;x<640;++x) {
+            uint16_t got=output[y*640+x];
+            if (x>=601 || y>=440) { assert(got==large[y*642+x]); continue; }
+            int gx=x+kx, gy=y+ky, px=gx%3, py=gy%3;
+            for (auto [shift,mask] : {std::pair{11,31},{5,63},{0,31}}) {
+                int sum=0;
+                for (int j=0;j<2;++j) for (int i=0;i<2;++i)
+                    sum+=weight[px][i]*weight[py][j]*hd(gx/3*4+first[px]+i,gy/3*4+first[py]+j,shift,mask);
+                assert(std::abs((got>>shift&mask)-sum/16.)<=1.5);
+            }
+            stamped=stamped || got==0x4209;
+        }
+        assert(stamped);
+    }
+    // A flat color keeps its value.
+    std::fill(large.begin(),large.end(),0x7bcf);
+    large[4*642+7]=0x4208;
+    pitch=1284;
+    MapView level{{0,0,600,440},{}};
+    level.crop(0,0,400,440/1.5);
+    auto even=(const uint16_t*)assets::compose(large.data(),640,480,pitch,level);
+    assert(even!=large.data());
+    for (int y=20;y<440;++y) for (int x=0;x<600;++x) assert(even[y*640+x]==0x7bcf);
     assets::close();
     std::remove(path);
     assert(!assets::open(path));

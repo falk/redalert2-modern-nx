@@ -930,7 +930,6 @@ void issue_command(int slot)
         break;
     case ra2switch::Slow:
         g_slowmo = !g_slowmo;
-        ra2_switch_set_slowmo(g_slowmo);
         feedback(g_slowmo ? "SLOW MOTION ON" : "NORMAL SPEED");
         break;
     }
@@ -2094,10 +2093,8 @@ void poll_controls(u64 kDown, u64 kUp, u64 kHeld, HidAnalogStickState lstick, Hi
         finish_menu_click();
     if (!battlefield) {
         // ---- Menu controls ----
-        if (!g_in_play && g_slowmo) {
+        if (!g_in_play)
             g_slowmo = false;
-            ra2_switch_set_slowmo(0);
-        }
 
         const bool movie = ra2port::movie_playing();
         const bool use_left = lx * lx + ly * ly > rx * rx + ry * ry;

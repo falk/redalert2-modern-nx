@@ -29,6 +29,7 @@ public:
         float cursor_u = 0, cursor_v = 0;     // normalized [0,1] frame coordinates
         float cursor_scale = 1.5f;            // screen pixels per texel at 720p, at any zoom
         MapView map;
+        float map_detail = 1.0f; // rows in the picture per row the game drew, with HD artwork
         float rcas_sharpness = 0.0f; // > 0 enables RCAS
         int effects = 0;   // deband, glow, vibrance, sharp scaling, CRT strength
         float hud_bldg_frac = -1.0f; // -1=idle, 0..1=progress, 2=READY

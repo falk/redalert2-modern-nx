@@ -311,6 +311,18 @@
    "why": "A timer object passed to %d: VC6 pushed the object's bytes and the format read the first four as its value (the timer's first field); the cast reads the same four bytes."
   },
   {
+   "file": "src/mainloop.cpp",
+   "old": "\t\t\tUpdate_Fogged_Objects();\n\t\t\tMap.Render();\n",
+   "new": "\t\t\tUpdate_Fogged_Objects();\n\t\t\tMap.Render();\n#ifdef __SWITCH__\n\t\t\tvoid SW_Picture_Ready(void);   /* native: platform/switch/sidebar_native.inc */\n\t\t\tSW_Picture_Ready();\n#endif\n",
+   "why": "Native addition (Switch, not original behaviour): Main_Loop's picture goes to the display before the game step is worked out, not after the step and its wait."
+  },
+  {
+   "file": "src/mainloop.cpp",
+   "old": "\t\tif (FrameTimer) {\n\t\t\tWait_Blit();\n\t\t\twhile (FrameTimer) {\n\t\t\t\tSleep(FrameTimer);\n\t\t\t}\n\t\t}\n",
+   "new": "#ifdef __SWITCH__\n\t\tvoid SW_Wait_Step(int speed);   /* native: platform/switch/sidebar_native.inc */\n\t\tSW_Wait_Step(Options.GameSpeed);\n#else\n\t\tif (FrameTimer) {\n\t\t\tWait_Blit();\n\t\t\twhile (FrameTimer) {\n\t\t\t\tSleep(FrameTimer);\n\t\t\t}\n\t\t}\n#endif\n",
+   "why": "Native addition (Switch, not original behaviour): in missions and skirmishes Sync_Delay waits for the display's refresh, one for each 16 ms of the game speed, and shows the cursor and the map view moving meanwhile (platform/switch/step_pacer.hpp). Network games keep their own wait."
+  },
+  {
    "file": "src/overlay.cpp",
    "old": "DebugString(\"Overlay %s not really tiberium\\n\", otype->GivenName);",
    "new": "DebugString(\"Overlay %s not really tiberium\\n\", (const char *)otype->GivenName);",

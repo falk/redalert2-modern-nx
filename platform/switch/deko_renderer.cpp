@@ -66,6 +66,7 @@ struct DekoRenderer::Impl {
     dk::UniqueMemBlock cursor_mem;
     dk::Image cursor_tex;
     uint32_t cursor_serial = 0; // the picture last uploaded
+    int hud_rows = 0;           // of the HUD texture, as last drawn
     bool has_game_tex = false;
     std::vector<uint8_t> menu_pixels;
 
@@ -424,13 +425,16 @@ void DekoRenderer::present(const void *pixels, int width, int height, int pitch,
     } else {
         ubo->cursor_info[0] = ubo->cursor_info[1] = ubo->cursor_info[2] = 0.0f;
     }
-    ubo->cursor_info[3] = 0.0f;
+    ubo->cursor_info[3] = overlay ? overlay->map_detail : 1.0f;
 
     ubo->ui_info[0] = overlay && overlay->menu ? 1.0f : 0.0f;
-    const bool show_wheel = hud_rows && overlay->wheel.layer;
+    // The HUD texture stays as it is under a cursor-only update.
+    if (pixels || !overlay || overlay->menu)
+        impl_->hud_rows = hud_rows;
+    const bool show_wheel = impl_->hud_rows && overlay->wheel.layer;
     ubo->ui_info[1] = show_wheel ? overlay->wheel.x : 0;
     ubo->ui_info[2] = show_wheel ? overlay->wheel.y : 0;
-    ubo->ui_info[3] = show_wheel ? ProductionWheel::radius * overlay->wheel.scale : -hud_rows;
+    ubo->ui_info[3] = show_wheel ? ProductionWheel::radius * overlay->wheel.scale : -impl_->hud_rows;
     ubo->map = overlay ? overlay->map : MapView{};
     if (overlay && overlay->radar.active()) {
         ubo->radar_src[0] = float(overlay->radar.sx);

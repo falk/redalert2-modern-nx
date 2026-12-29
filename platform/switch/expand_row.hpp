@@ -59,4 +59,50 @@ inline int expand_row(const uint16_t *src, int count,
     }
     return matches;
 }
+
+// Halfway between two RGB565 colors, rounded down or up in each channel.
+inline uint16_t mix_down(uint16_t a, uint16_t b) { return uint16_t((a & b) + (((a ^ b) & 0xf7de) >> 1)); }
+inline uint16_t mix_up(uint16_t a, uint16_t b) { return uint16_t((a | b) - (((a ^ b) & 0xf7de) >> 1)); }
+
+// Four pixels of 2x artwork cover three on the screen at 1.5x. Weigh each by
+// its share: 3/4 + 1/4, 1/2 + 1/2, 1/4 + 3/4. Rounding once each way keeps the
+// brightness. A row shrinks in place, three pixels from every four.
+template<bool vectorize>
+inline void shrink_row(uint16_t *row, int groups)
+{
+    int i=0;
+#ifdef __ARM_NEON
+    if constexpr (vectorize) {
+        const auto mask=vdupq_n_u16(0xf7de);
+        auto half=[=](uint16x8_t a, uint16x8_t b){return vshrq_n_u16(vandq_u16(veorq_u16(a,b),mask),1);};
+        auto down=[=](uint16x8_t a, uint16x8_t b){return vaddq_u16(vandq_u16(a,b),half(a,b));};
+        auto up=[=](uint16x8_t a, uint16x8_t b){return vsubq_u16(vorrq_u16(a,b),half(a,b));};
+        for (; i+8<=groups; i+=8) {
+            auto q=vld4q_u16(row+4*i);
+            uint16x8x3_t out;
+            out.val[0]=up(q.val[0],down(q.val[0],q.val[1]));
+            out.val[1]=down(q.val[1],q.val[2]);
+            out.val[2]=up(q.val[3],down(q.val[2],q.val[3]));
+            vst3q_u16(row+3*i,out);
+        }
+    }
+#endif
+    for (; i<groups; ++i) {
+        uint16_t a=row[4*i], b=row[4*i+1], c=row[4*i+2], d=row[4*i+3];
+        row[3*i]=mix_up(a,mix_down(a,b));
+        row[3*i+1]=mix_down(b,c);
+        row[3*i+2]=mix_up(d,mix_down(c,d));
+    }
+}
+
+// One of the three screen rows from four rows that were shrunk like that.
+inline void shrink_column(const uint16_t *const rows[4], int part, int count, uint16_t *__restrict out)
+{
+    const uint16_t *__restrict a=rows[part==0 ? 0 : part==1 ? 1 : 3];
+    const uint16_t *__restrict b=rows[part==0 ? 1 : 2];
+    if (part==1)
+        for (int i=0; i<count; ++i) out[i]=mix_up(a[i],b[i]);
+    else
+        for (int i=0; i<count; ++i) out[i]=mix_up(a[i],mix_down(a[i],b[i]));
+}
 }

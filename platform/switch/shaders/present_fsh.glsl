@@ -8,7 +8,7 @@ layout(binding = 2) uniform sampler2D u_cursor; // premultiplied alpha
 layout(std140, binding = 0) uniform PresentUBO {
     vec4 uv_rect;
     vec4 ndc_rect;
-    vec4 cursor_info; // (left, top, texel size) in frame pixels; size <= 0 hides it
+    vec4 cursor_info; // (left, top, texel size) in frame pixels; size <= 0 hides it. Then rows per game row
     vec4 filter_info; // (rcas_sharpness, inv_tex_w, inv_tex_h, effect bits and CRT strength)
     vec4 hud_info;    // (bldg_frac [-1=idle, 0..1, 2=READY], unit_frac [-1=idle, 0..1, 2=READY], slowmo, time_s)
     vec4 ui_info; // menu, wheel center, radius or negative status height
@@ -195,7 +195,8 @@ vec3 desktop_crt(vec3 color, vec2 tc, vec2 footprint, vec2 inv_size, int strengt
 
     // Skip unresolved and fractional scanlines. Lock the pattern to the
     // display so it doesn't swim while panning. Highlights have a wider beam.
-    float rows = 1.0 / footprint.y;
+    // HD artwork has several rows for each one the game drew.
+    float rows = max(cursor_info.w, 1.0) / footprint.y;
     if (rows >= 1.999 && abs(rows - round(rows)) < 0.005) {
         float luma = dot(focused, vec3(0.2126, 0.7152, 0.0722));
         float phase = floor(gl_FragCoord.y) / round(rows);
