@@ -42,13 +42,6 @@ extern "C" int ra2port_original_save_mode = 0;
 extern "C" char __ImageBase;   // the linker's: the exe's IMAGE_DOS_HEADER
 #endif
 
-// No maps when the build has none (tools/original_layouts.py writes the strong
-// definitions into gen/original_layouts.cpp for the game).
-extern "C" __attribute__((weak)) const OriginalLayoutOp ra2port_original_ops[1] = {};
-extern "C" __attribute__((weak)) const OriginalLayout ra2port_original_layouts[1] = {};
-extern "C" __attribute__((weak)) const unsigned ra2port_original_layout_count = 0;
-extern "C" __attribute__((weak)) const char *const ra2port_original_vtable_names[1] = {nullptr};
-
 typedef int32_t (*ra2port_stream_read_fn)(void *stream, void *buffer, uint32_t size, uint32_t *read);
 typedef int32_t (*ra2port_stream_write_fn)(void *stream, void const *buffer, uint32_t size, uint32_t *written);
 

@@ -31,7 +31,7 @@ Without Bash, replace the last command with `docker build --platform linux/amd64
 | Red Alert 2 | `ra2-native.nro` | `game.exe` and `ra2.mix` |
 | Yuri’s Revenge | `yr-native.nro` | Base game files plus `gamemd.exe` and `ra2md.mix` |
 
-Saves and settings go in `/switch/redalert2_saves/`, with a separate `YR/` subfolder for the expansion.
+Saves and settings go in `/switch/redalert2_saves/`, with a separate `YR/` subfolder for the expansion. Games saved with a Switch build from before December 30, 2026 can’t be loaded.
 
 For optional 2× artwork, [generate a Waifu2x pack](docs/switch-controls.md#generate-a-waifu2x-pack-from-your-game) or [import Yuri HD-2D](docs/switch-controls.md#importing-yuri-hd-2d-20).
 

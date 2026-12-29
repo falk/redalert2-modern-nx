@@ -240,6 +240,12 @@ In nxlink or the diagnostic log, `fps` counts pictures and `steps` counts game s
 
 Run `c++ -std=c++17 tests/switch_pacing.cpp -o /tmp/pacing && /tmp/pacing` to check the pacing against a simulated display.
 
+Run this to check that saved games are written with the original game's field maps.
+
+```sh
+c++ -std=c++17 -O3 -Iport/include tests/save_layouts.cpp port/src/original_save.cpp port/src/original_layouts_none.cpp -o /tmp/save-layouts && /tmp/save-layouts
+```
+
 On Switch, both games preload construction art, reusable warhead effects and destruction animations for placed buildings when a scenario starts. The first shroud refresh scans the map. Subsequent refreshes revisit changed cells and their neighbours in the original order. Run the standalone comparison with `c++ -std=c++17 -O2 tests/switch_shroud.cpp -o /tmp/switch-shroud && /tmp/switch-shroud`.
 
 ### Switch Lite heavy combat
